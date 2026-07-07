@@ -1,0 +1,145 @@
+export type LifeAreaName = 'Business' | 'Craft' | 'Health' | 'Mind' | 'Learning';
+export type LifeAreaState = 'momentum' | 'attention' | 'neglect';
+
+export interface LifeArea {
+  id: string;
+  name: LifeAreaName;
+  state: LifeAreaState;
+  momentum: number; // 0-100
+  goalCount: number;
+  tasksDoneToday: number;
+}
+
+export type TaskStatus = 'todo' | 'doing' | 'done';
+export type TaskPriority = 'high' | 'medium' | 'low';
+
+export interface Task {
+  id: string;
+  projectId?: string;
+  lifeAreaId?: string;
+  title: string;
+  notes?: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  leverageScore: number; // 0-100
+  estimateMin?: number;
+  dueDate?: string;
+  scheduledFor?: string;
+  dependsOn?: string[];
+  sourceCaptureId?: string;
+  completedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Project {
+  id: string;
+  goalId?: string;
+  lifeAreaId?: string;
+  title: string;
+  description?: string;
+  status: 'active' | 'completed' | 'paused';
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Goal {
+  id: string;
+  lifeAreaId: string;
+  title: string;
+  why?: string;
+  targetDate?: string;
+  status: 'active' | 'completed' | 'paused';
+  createdAt: string;
+}
+
+export type CaptureStatus = 'raw' | 'processing' | 'reviewed' | 'done';
+export type CaptureType = 'text' | 'voice' | 'image';
+
+export interface ExtractedTask {
+  title: string;
+  priority?: TaskPriority;
+  notes?: string;
+  estimateMin?: number;
+  lifeAreaId?: string;
+}
+
+export interface ExtractedMemory {
+  type: MemoryType;
+  content: string;
+  tags?: string[];
+  importance?: number;
+}
+
+export interface Capture {
+  id: string;
+  rawText?: string;
+  transcript?: string;
+  type: CaptureType;
+  status: CaptureStatus;
+  summary?: string;
+  extractedTasks?: ExtractedTask[];
+  extractedMemories?: ExtractedMemory[];
+  createdAt: string;
+}
+
+export type MemoryType = 'idea' | 'decision' | 'lesson' | 'insight';
+export type MemoryMode = 'working' | 'project' | 'longterm' | 'identity';
+
+export interface Memory {
+  id: string;
+  type: MemoryType;
+  content: string;
+  tags: string[];
+  mode: MemoryMode;
+  importance: number; // 0-100
+  sourceCaptureId?: string;
+  createdAt: string;
+}
+
+export interface FocusSession {
+  id: string;
+  taskId: string;
+  startedAt: string;
+  endedAt?: string;
+  plannedMin: number;
+  actualMin?: number;
+}
+
+export interface JournalEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  content: string;
+  mood?: number; // 1-5
+  linkedMemoryIds: string[];
+  createdAt: string;
+}
+
+export interface DailyPlan {
+  id: string;
+  date: string; // YYYY-MM-DD
+  taskIds: string[];
+  protectItem?: string;
+  dropItem?: string;
+  atlasNote?: string;
+  generatedAt: string;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: 'user' | 'atlas';
+  content: string;
+  timestamp: string;
+}
+
+export interface AtlasBrief {
+  content: string;
+  observations: string[];
+  date: string;
+}
+
+export interface UnderstandResult {
+  summary: string;
+  tasks: ExtractedTask[];
+  memories: ExtractedMemory[];
+}

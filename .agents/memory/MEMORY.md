@@ -1,0 +1,3 @@
+- [Atlas app architecture](atlas-architecture.md) — full app built: Expo + Appwrite auth + AsyncStorage + api-server AI routes
+- [Atlas Appwrite setup](atlas-appwrite.md) — endpoint, project ID, platform requirements for Expo Go
+- [Atlas storage namespacing](atlas-storage.md) — all keys namespaced by user ID to prevent cross-user leakage
