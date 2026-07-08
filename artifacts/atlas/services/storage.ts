@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type {
   Task, Project, Goal, Capture, Memory, FocusSession,
-  JournalEntry, DailyPlan, ChatMessage, LifeArea, LifeAreaName
+  JournalEntry, DailyPlan, ChatMessage, LifeArea, LifeAreaName, Tag
 } from '@/types/atlas';
 
 // ─── User-scoped key prefix ───────────────────────────────────
@@ -23,6 +23,7 @@ const K = {
   dailyPlan: (date: string) => key(`plan:${date}`),
   chatMessages: () => key('chatMessages'),
   lifeAreas: () => key('lifeAreas'),
+  tags: () => key('tags'),
   seeded: () => key('seeded'),
 };
 
@@ -61,6 +62,38 @@ export const seedLifeAreas = async (): Promise<LifeArea[]> => {
   return areas;
 };
 
+// ─── Tags ─────────────────────────────────────────────────────
+export const getTags = () => getJson<Tag[]>(K.tags(), []);
+export const saveTags = (tags: Tag[]) => setJson(K.tags(), tags);
+
+export const addTag = async (tag: Omit<Tag, 'id' | 'createdAt'>): Promise<Tag> => {
+  const t: Tag = { ...tag, id: genId(), createdAt: new Date().toISOString() };
+  const tags = await getTags();
+  await setJson(K.tags(), [...tags, t]);
+  return t;
+};
+
+export const updateTag = async (id: string, updates: Partial<Tag>): Promise<void> => {
+  const tags = await getTags();
+  await setJson(K.tags(), tags.map(t => t.id === id ? { ...t, ...updates } : t));
+};
+
+export const deleteTag = async (id: string): Promise<void> => {
+  const tags = await getTags();
+  await setJson(K.tags(), tags.filter(t => t.id !== id));
+};
+
+export const seedTags = async (): Promise<Tag[]> => {
+  const tags: Tag[] = [
+    { id: genId(), name: 'Business', color: '#1B4D3E', createdAt: new Date().toISOString() },
+    { id: genId(), name: 'Craft', color: '#C87941', createdAt: new Date().toISOString() },
+    { id: genId(), name: 'Health', color: '#6B9E6E', createdAt: new Date().toISOString() },
+    { id: genId(), name: 'Learning', color: '#2C3E50', createdAt: new Date().toISOString() },
+  ];
+  await saveTags(tags);
+  return tags;
+};
+
 // ─── Tasks ────────────────────────────────────────────────────
 export const getTasks = () => getJson<Task[]>(K.tasks(), []);
 
@@ -97,6 +130,16 @@ export const addProject = async (project: Omit<Project, 'id' | 'createdAt' | 'up
   return p;
 };
 
+export const updateProject = async (id: string, updates: Partial<Project>): Promise<void> => {
+  const projects = await getProjects();
+  await setJson(K.projects(), projects.map(p => p.id === id ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p));
+};
+
+export const deleteProject = async (id: string): Promise<void> => {
+  const projects = await getProjects();
+  await setJson(K.projects(), projects.filter(p => p.id !== id));
+};
+
 // ─── Goals ────────────────────────────────────────────────────
 export const getGoals = () => getJson<Goal[]>(K.goals(), []);
 
@@ -105,6 +148,16 @@ export const addGoal = async (goal: Omit<Goal, 'id' | 'createdAt'>): Promise<Goa
   const goals = await getGoals();
   await setJson(K.goals(), [...goals, g]);
   return g;
+};
+
+export const updateGoal = async (id: string, updates: Partial<Goal>): Promise<void> => {
+  const goals = await getGoals();
+  await setJson(K.goals(), goals.map(g => g.id === id ? { ...g, ...updates } : g));
+};
+
+export const deleteGoal = async (id: string): Promise<void> => {
+  const goals = await getGoals();
+  await setJson(K.goals(), goals.filter(g => g.id !== id));
 };
 
 // ─── Captures ─────────────────────────────────────────────────
@@ -140,6 +193,16 @@ export const addFocusSession = async (session: Omit<FocusSession, 'id'>): Promis
   const sessions = await getFocusSessions();
   await setJson(K.focusSessions(), [...sessions, s]);
   return s;
+};
+
+export const updateFocusSession = async (id: string, updates: Partial<FocusSession>): Promise<void> => {
+  const sessions = await getFocusSessions();
+  await setJson(K.focusSessions(), sessions.map(s => s.id === id ? { ...s, ...updates } : s));
+};
+
+export const deleteFocusSession = async (id: string): Promise<void> => {
+  const sessions = await getFocusSessions();
+  await setJson(K.focusSessions(), sessions.filter(s => s.id !== id));
 };
 
 // ─── Journal ──────────────────────────────────────────────────

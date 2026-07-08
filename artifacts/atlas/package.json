@@ -56,6 +56,12 @@
     "zod-validation-error": "^3.4.0"
   },
   "dependencies": {
-    "react-native-appwrite": "^0.33.0"
+    "@react-native-community/datetimepicker": "8.4.4",
+    "@react-navigation/bottom-tabs": "^7.18.7",
+    "expo-device": "~8.0.10",
+    "expo-notifications": "~0.32.17",
+    "react-native-appwrite": "^0.33.0",
+    "react-native-calendars": "^1.1314.0",
+    "react-native-chart-kit": "^7.0.1"
   }
 }

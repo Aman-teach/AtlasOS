@@ -14,6 +14,7 @@ import {
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider } from '@/context/AuthContext';
+import { AtlasProvider } from '@/context/AtlasContext';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -42,12 +43,15 @@ export default function RootLayout() {
           <GestureHandlerRootView style={{ flex: 1 }}>
             <KeyboardProvider>
               <AuthProvider>
-                <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
-                  <Stack.Screen name="(tabs)" />
-                  <Stack.Screen name="(auth)" />
-                  <Stack.Screen name="task/[id]" options={{ animation: 'slide_from_right' }} />
-                  <Stack.Screen name="memory/[id]" options={{ animation: 'slide_from_right' }} />
-                </Stack>
+                <AtlasProvider>
+                  <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
+                    <Stack.Screen name="(tabs)" />
+                    <Stack.Screen name="(auth)" />
+                    <Stack.Screen name="task/[id]" options={{ animation: 'slide_from_right' }} />
+                    <Stack.Screen name="memory/[id]" options={{ animation: 'slide_from_right' }} />
+                    <Stack.Screen name="focus/[id]" options={{ animation: 'slide_from_bottom' }} />
+                  </Stack>
+                </AtlasProvider>
               </AuthProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>

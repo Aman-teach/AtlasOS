@@ -12,17 +12,20 @@ export interface LifeArea {
 
 export type TaskStatus = 'todo' | 'doing' | 'done';
 export type TaskPriority = 'high' | 'medium' | 'low';
+export type RecurrenceRule = 'daily' | 'weekly' | 'monthly' | 'none';
 
 export interface Task {
   id: string;
   projectId?: string;
   lifeAreaId?: string;
+  tagIds?: string[];
   title: string;
   notes?: string;
   status: TaskStatus;
   priority: TaskPriority;
   leverageScore: number; // 0-100
   estimateMin?: number;
+  accumulatedFocusMin?: number;
   dueDate?: string;
   scheduledFor?: string;
   dependsOn?: string[];
@@ -30,6 +33,9 @@ export interface Task {
   completedAt?: string;
   createdAt: string;
   updatedAt: string;
+  recurrenceRule?: RecurrenceRule;
+  reminderTime?: string;
+  reminderNotificationId?: string;
 }
 
 export interface Project {
@@ -41,6 +47,13 @@ export interface Project {
   status: 'active' | 'completed' | 'paused';
   createdAt: string;
   updatedAt: string;
+}
+
+export interface Tag {
+  id: string;
+  name: string;
+  color: string;
+  createdAt: string;
 }
 
 export interface Goal {

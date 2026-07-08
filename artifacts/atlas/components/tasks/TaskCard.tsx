@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
-import type { Task, LifeArea } from '@/types/atlas';
+import type { Task, Tag } from '@/types/atlas';
 import * as Haptics from 'expo-haptics';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 
@@ -11,12 +11,14 @@ const PRIORITY_LABEL = { high: 'High', medium: 'Med', low: 'Low' };
 
 interface Props {
   task: Task;
-  lifeArea?: LifeArea;
+  tags?: Tag[];
   onComplete: () => void;
   onPress: () => void;
+  onFocus: () => void;
+  onDelete?: () => void;
 }
 
-export function TaskCard({ task, lifeArea, onComplete, onPress }: Props) {
+export function TaskCard({ task, tags = [], onComplete, onPress, onFocus, onDelete }: Props) {
   const colors = useColors();
   const scale = useSharedValue(1);
   const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
@@ -62,13 +64,13 @@ export function TaskCard({ task, lifeArea, onComplete, onPress }: Props) {
             {task.title}
           </Text>
           <View style={styles.meta}>
-            {lifeArea && (
-              <View style={[styles.badge, { backgroundColor: getAreaColor(lifeArea.name, colors) + '20' }]}>
-                <Text style={[styles.badgeText, { color: getAreaColor(lifeArea.name, colors) }]}>
-                  {lifeArea.name}
+            {tags.map(tag => (
+              <View key={tag.id} style={[styles.badge, { backgroundColor: tag.color + '20' }]}>
+                <Text style={[styles.badgeText, { color: tag.color }]}>
+                  {tag.name}
                 </Text>
               </View>
-            )}
+            ))}
             <View style={[styles.badge, { backgroundColor: PRIORITY_COLOR[task.priority] + '15' }]}>
               <Text style={[styles.badgeText, { color: PRIORITY_COLOR[task.priority] }]}>
                 {PRIORITY_LABEL[task.priority]}
@@ -82,27 +84,32 @@ export function TaskCard({ task, lifeArea, onComplete, onPress }: Props) {
                 </Text>
               </View>
             )}
+            {!!task.accumulatedFocusMin && (
+              <View style={styles.estimate}>
+                <Ionicons name="flash-outline" size={11} color={colors.primary} />
+                <Text style={[styles.estimateText, { color: colors.primary }]}>
+                  {task.accumulatedFocusMin}m focused
+                </Text>
+              </View>
+            )}
           </View>
         </View>
 
-        <Pressable onPress={onPress} style={styles.focusBtn} hitSlop={8}>
-          <Ionicons name="timer-outline" size={18} color={colors.mutedForeground} />
-        </Pressable>
+        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+          <Pressable onPress={onFocus} style={styles.focusBtn} hitSlop={8}>
+            <Ionicons name="timer-outline" size={20} color={colors.primary} />
+          </Pressable>
+          {onDelete && (
+            <Pressable onPress={onDelete} style={styles.focusBtn} hitSlop={8}>
+              <Ionicons name="trash-outline" size={18} color="#e74c3c" />
+            </Pressable>
+          )}
+        </View>
       </Pressable>
     </Animated.View>
   );
 }
 
-function getAreaColor(name: string, colors: ReturnType<typeof useColors>): string {
-  const map: Record<string, string> = {
-    Business: colors.businessColor,
-    Craft: colors.craftColor,
-    Health: colors.healthColor,
-    Mind: colors.mindColor,
-    Learning: colors.learningColor,
-  };
-  return map[name] ?? colors.primary;
-}
 
 const styles = StyleSheet.create({
   card: {

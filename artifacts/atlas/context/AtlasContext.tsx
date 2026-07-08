@@ -1,12 +1,27 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type {
   Task, Project, Goal, Capture, Memory, FocusSession,
-  JournalEntry, DailyPlan, ChatMessage, LifeArea, ExtractedTask, ExtractedMemory
+  JournalEntry, DailyPlan, ChatMessage, LifeArea, ExtractedTask, ExtractedMemory, Tag
 } from '@/types/atlas';
 import * as storage from '@/services/storage';
 import { useAuth } from './AuthContext';
+import { schedulePomodoroNotification, cancelNotification } from '@/utils/notifications';
 
 const API_BASE = `https://${process.env.EXPO_PUBLIC_DOMAIN ?? 'localhost'}/api/atlas`;
+
+export type TimerState = 'idle' | 'running' | 'paused';
+export type TimerMode = 'focus' | 'break';
+
+export interface GlobalTimer {
+  activeTaskId: string | null;
+  activeSessionId: string | null;
+  state: TimerState;
+  mode: TimerMode;
+  remainingSeconds: number;
+  lastStartedAt: string | null;
+  plannedSeconds: number;
+  notificationId: string | null;
+}
 
 interface AtlasContextType {
   tasks: Task[];
@@ -15,6 +30,7 @@ interface AtlasContextType {
   captures: Capture[];
   memories: Memory[];
   lifeAreas: LifeArea[];
+  tags: Tag[];
   chatMessages: ChatMessage[];
   focusSessions: FocusSession[];
   isLoading: boolean;
@@ -23,6 +39,14 @@ interface AtlasContextType {
   deleteTask: (id: string) => Promise<void>;
   completeTask: (id: string) => Promise<void>;
   addProject: (p: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Project>;
+  updateProject: (id: string, updates: Partial<Project>) => Promise<void>;
+  deleteProject: (id: string) => Promise<void>;
+  addTag: (t: Omit<Tag, 'id' | 'createdAt'>) => Promise<Tag>;
+  updateTag: (id: string, updates: Partial<Tag>) => Promise<void>;
+  deleteTag: (id: string) => Promise<void>;
+  addGoal: (g: Omit<Goal, 'id' | 'createdAt'>) => Promise<Goal>;
+  updateGoal: (id: string, updates: Partial<Goal>) => Promise<void>;
+  deleteGoal: (id: string) => Promise<void>;
   addCapture: (c: Omit<Capture, 'id' | 'createdAt'>) => Promise<Capture>;
   understandCapture: (captureId: string, rawText: string) => Promise<void>;
   approveCapture: (captureId: string, tasks: ExtractedTask[], memories: ExtractedMemory[]) => Promise<void>;
@@ -31,9 +55,18 @@ interface AtlasContextType {
   saveJournalEntry: (entry: Omit<JournalEntry, 'id' | 'createdAt'>) => Promise<JournalEntry>;
   getJournalEntries: () => Promise<JournalEntry[]>;
   addFocusSession: (s: Omit<FocusSession, 'id'>) => Promise<FocusSession>;
+  updateFocusSession: (id: string, updates: Partial<FocusSession>) => Promise<void>;
+  deleteFocusSession: (id: string) => Promise<void>;
   sendChatMessage: (content: string) => Promise<void>;
   clearChat: () => Promise<void>;
   fetchDailyBrief: () => Promise<string>;
+  globalTimer: GlobalTimer;
+  setGlobalTimer: React.Dispatch<React.SetStateAction<GlobalTimer>>;
+  startGlobalTimer: (taskId: string, plannedMin: number) => Promise<void>;
+  startGlobalBreak: (taskId: string, breakMin: number) => void;
+  pauseGlobalTimer: () => void;
+  resumeGlobalTimer: () => void;
+  stopGlobalTimer: (actualMin: number) => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -47,9 +80,21 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
   const [captures, setCaptures] = useState<Capture[]>([]);
   const [memories, setMemories] = useState<Memory[]>([]);
   const [lifeAreas, setLifeAreas] = useState<LifeArea[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+
+  const [globalTimer, setGlobalTimer] = useState<GlobalTimer>({
+    activeTaskId: null,
+    activeSessionId: null,
+    state: 'idle',
+    mode: 'focus',
+    remainingSeconds: 0,
+    lastStartedAt: null,
+    plannedSeconds: 0,
+    notificationId: null,
+  });
 
   const loadAll = useCallback(async () => {
     if (!user) return;
@@ -60,15 +105,17 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
       const seeded = await storage.isSeeded();
       if (!seeded) {
         await storage.seedLifeAreas();
+        await storage.seedTags();
         await storage.markSeeded();
       }
-      const [t, p, g, c, m, la, cm, fs] = await Promise.all([
+      const [t, p, g, c, m, la, tagsList, cm, fs] = await Promise.all([
         storage.getTasks(),
         storage.getProjects(),
         storage.getGoals(),
         storage.getCaptures(),
         storage.getMemories(),
         storage.getLifeAreas(),
+        storage.getTags(),
         storage.getChatMessages(),
         storage.getFocusSessions(),
       ]);
@@ -78,6 +125,7 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
       setCaptures(c);
       setMemories(m);
       setLifeAreas(la);
+      setTags(tagsList);
       setChatMessages(cm);
       setFocusSessions(fs);
     } finally {
@@ -91,7 +139,7 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
     } else {
       storage.clearStorageUser();
       setTasks([]); setProjects([]); setGoals([]); setCaptures([]);
-      setMemories([]); setLifeAreas([]); setChatMessages([]); setFocusSessions([]);
+      setMemories([]); setLifeAreas([]); setTags([]); setChatMessages([]); setFocusSessions([]);
       setIsLoading(false);
     }
   }, [user, loadAll]);
@@ -114,14 +162,38 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
   };
 
   const completeTask = async (id: string) => {
+    const task = tasks.find(t => t.id === id);
+    if (!task) return;
+
     await storage.completeTask(id);
     const now = new Date().toISOString();
     setTasks(prev => prev.map(t => t.id === id ? { ...t, status: 'done', completedAt: now } : t));
-    const task = tasks.find(t => t.id === id);
-    if (task?.lifeAreaId) {
+    
+    if (task.lifeAreaId) {
       setLifeAreas(prev => prev.map(la =>
         la.id === task.lifeAreaId ? { ...la, tasksDoneToday: la.tasksDoneToday + 1 } : la
       ));
+    }
+
+    // Handle Recurrence
+    if (task.recurrenceRule && task.recurrenceRule !== 'none') {
+      const currentDueDate = task.dueDate ? new Date(task.dueDate) : new Date();
+      const nextDueDate = new Date(currentDueDate);
+      
+      if (task.recurrenceRule === 'daily') {
+        nextDueDate.setDate(nextDueDate.getDate() + 1);
+      } else if (task.recurrenceRule === 'weekly') {
+        nextDueDate.setDate(nextDueDate.getDate() + 7);
+      } else if (task.recurrenceRule === 'monthly') {
+        nextDueDate.setMonth(nextDueDate.getMonth() + 1);
+      }
+      
+      const { id: _oldId, createdAt: _ca, updatedAt: _ua, completedAt: _compAt, ...restOfTask } = task;
+      await addTask({
+        ...restOfTask,
+        status: 'todo',
+        dueDate: nextDueDate.toISOString().split('T')[0],
+      });
     }
   };
 
@@ -130,6 +202,50 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
     const proj = await storage.addProject(p);
     setProjects(prev => [...prev, proj]);
     return proj;
+  };
+
+  const updateProject = async (id: string, updates: Partial<Project>) => {
+    await storage.updateProject(id, updates);
+    setProjects(prev => prev.map(p => p.id === id ? { ...p, ...updates } : p));
+  };
+
+  const deleteProject = async (id: string) => {
+    await storage.deleteProject(id);
+    setProjects(prev => prev.filter(p => p.id !== id));
+  };
+
+  // ─── Tags ─────────────────────────────────────────────────────
+  const addTag = async (t: Omit<Tag, 'id' | 'createdAt'>) => {
+    const tag = await storage.addTag(t);
+    setTags(prev => [...prev, tag]);
+    return tag;
+  };
+
+  const updateTag = async (id: string, updates: Partial<Tag>) => {
+    await storage.updateTag(id, updates);
+    setTags(prev => prev.map(tag => tag.id === id ? { ...tag, ...updates } : tag));
+  };
+
+  const deleteTag = async (id: string) => {
+    await storage.deleteTag(id);
+    setTags(prev => prev.filter(tag => tag.id !== id));
+  };
+
+  // ─── Goals ────────────────────────────────────────────────────
+  const addGoal = async (g: Omit<Goal, 'id' | 'createdAt'>) => {
+    const goal = await storage.addGoal(g);
+    setGoals(prev => [...prev, goal]);
+    return goal;
+  };
+
+  const updateGoal = async (id: string, updates: Partial<Goal>) => {
+    await storage.updateGoal(id, updates);
+    setGoals(prev => prev.map(g => g.id === id ? { ...g, ...updates } : g));
+  };
+
+  const deleteGoal = async (id: string) => {
+    await storage.deleteGoal(id);
+    setGoals(prev => prev.filter(g => g.id !== id));
   };
 
   // ─── Captures ─────────────────────────────────────────────────
@@ -217,11 +333,126 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
 
   const getJournalEntries = () => storage.getJournalEntries();
 
-  // ─── Focus sessions ───────────────────────────────────────────
+  // ─── Focus sessions & Global Timer ────────────────────────────
   const addFocusSession = async (s: Omit<FocusSession, 'id'>) => {
     const session = await storage.addFocusSession(s);
     setFocusSessions(prev => [...prev, session]);
     return session;
+  };
+
+  const updateFocusSession = async (id: string, updates: Partial<FocusSession>) => {
+    await storage.updateFocusSession(id, updates);
+    setFocusSessions(prev => prev.map(s => s.id === id ? { ...s, ...updates } : s));
+  };
+
+  const deleteFocusSession = async (id: string) => {
+    await storage.deleteFocusSession(id);
+    setFocusSessions(prev => prev.filter(s => s.id !== id));
+  };
+
+  const startGlobalTimer = async (taskId: string, plannedMin: number) => {
+    const session = await addFocusSession({
+      taskId,
+      startedAt: new Date().toISOString(),
+      plannedMin,
+    });
+    const task = tasks.find(t => t.id === taskId);
+    const title = task ? `Focus Complete: ${task.title}` : 'Focus Session Complete!';
+    const notifId = await schedulePomodoroNotification(title, 'Great job! Time to mark it done or take a break.', plannedMin);
+    
+    setGlobalTimer({
+      activeTaskId: taskId,
+      activeSessionId: session.id,
+      state: 'running',
+      mode: 'focus',
+      remainingSeconds: plannedMin * 60,
+      plannedSeconds: plannedMin * 60,
+      lastStartedAt: new Date().toISOString(),
+      notificationId: notifId || null,
+    });
+  };
+
+  const startGlobalBreak = async (taskId: string, breakMin: number) => {
+    const notifId = await schedulePomodoroNotification('Break Complete!', 'Ready to jump back in?', breakMin);
+    setGlobalTimer({
+      activeTaskId: taskId,
+      activeSessionId: null,
+      state: 'running',
+      mode: 'break',
+      remainingSeconds: breakMin * 60,
+      plannedSeconds: breakMin * 60,
+      lastStartedAt: new Date().toISOString(),
+      notificationId: notifId || null,
+    });
+  };
+
+  const pauseGlobalTimer = () => {
+    setGlobalTimer(prev => {
+      if (prev.state !== 'running' || !prev.lastStartedAt) return prev;
+      if (prev.notificationId) {
+        cancelNotification(prev.notificationId); // fire and forget
+      }
+      const elapsed = Math.floor((Date.now() - new Date(prev.lastStartedAt).getTime()) / 1000);
+      return {
+        ...prev,
+        state: 'paused',
+        remainingSeconds: Math.max(0, prev.remainingSeconds - elapsed),
+        lastStartedAt: null,
+        notificationId: null,
+      };
+    });
+  };
+
+  const resumeGlobalTimer = async () => {
+    setGlobalTimer(prev => {
+      if (prev.state !== 'paused') return prev;
+      // We need to schedule a new notification for the remaining time
+      let newNotifId = null;
+      schedulePomodoroNotification('Timer Complete!', 'Time is up.', Math.ceil(prev.remainingSeconds / 60))
+        .then(id => { if (id) setGlobalTimer(g => ({ ...g, notificationId: id })) });
+
+      return {
+        ...prev,
+        state: 'running',
+        lastStartedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const stopGlobalTimer = async (actualMin: number) => {
+    const { activeSessionId, activeTaskId, mode, notificationId } = globalTimer;
+    
+    if (notificationId) {
+      await cancelNotification(notificationId);
+    }
+
+    // Only log focus sessions to history, not breaks
+    if (mode === 'focus' && activeSessionId) {
+      await updateFocusSession(activeSessionId, {
+        endedAt: new Date().toISOString(),
+        actualMin,
+      });
+      // Also update task accumulated time
+      if (activeTaskId) {
+        const t = tasks.find(x => x.id === activeTaskId);
+        if (t) {
+          await updateTask(activeTaskId, {
+            accumulatedFocusMin: (t.accumulatedFocusMin || 0) + actualMin
+          });
+        }
+      }
+    }
+
+    setGlobalTimer({
+      activeTaskId: null,
+      activeSessionId: null,
+      state: 'idle',
+      mode: 'focus',
+      remainingSeconds: 0,
+      plannedSeconds: 0,
+      lastStartedAt: null,
+      notificationId: null,
+    });
   };
 
   // ─── Chat ─────────────────────────────────────────────────────
@@ -286,16 +517,20 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AtlasContext.Provider value={{
-      tasks, projects, goals, captures, memories, lifeAreas,
+      tasks, projects, goals, captures, memories, lifeAreas, tags,
       chatMessages, focusSessions, isLoading,
       addTask, updateTask, deleteTask, completeTask,
-      addProject,
+      addProject, updateProject, deleteProject,
+      addTag, updateTag, deleteTag,
+      addGoal, updateGoal, deleteGoal,
       addCapture, understandCapture, approveCapture, discardCapture,
       addMemory,
       saveJournalEntry, getJournalEntries,
-      addFocusSession,
+      addFocusSession, updateFocusSession, deleteFocusSession,
       sendChatMessage, clearChat,
       fetchDailyBrief,
+      globalTimer, setGlobalTimer,
+      startGlobalTimer, startGlobalBreak, pauseGlobalTimer, resumeGlobalTimer, stopGlobalTimer,
       refresh: loadAll,
     }}>
       {children}

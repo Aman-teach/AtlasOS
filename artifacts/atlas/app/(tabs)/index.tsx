@@ -17,7 +17,7 @@ export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { tasks, lifeAreas, fetchDailyBrief, refresh, isLoading, completeTask } = useAtlas();
+  const { tasks, lifeAreas, tags, fetchDailyBrief, refresh, isLoading, completeTask } = useAtlas();
   const [brief, setBrief] = useState('');
   const [briefLoading, setBriefLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -185,17 +185,18 @@ export default function HomeScreen() {
             </View>
           ) : (
             todaysTasks.map(task => {
-              const lifeArea = lifeAreas.find(la => la.id === task.lifeAreaId);
+              const taskTags = tags.filter(tag => task.tagIds?.includes(tag.id));
               return (
                 <TaskCard
                   key={task.id}
                   task={task}
-                  lifeArea={lifeArea}
+                  tags={taskTags}
                   onComplete={async () => {
                     await completeTask(task.id);
                     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                   }}
                   onPress={() => router.push(`/task/${task.id}`)}
+                  onFocus={() => {}}
                 />
               );
             })
