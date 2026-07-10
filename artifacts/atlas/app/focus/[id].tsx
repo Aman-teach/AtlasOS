@@ -1,5 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal, Alert, Animated } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, Pressable, StyleSheet, Modal } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -14,6 +14,7 @@ export default function FocusScreen() {
   
   const { 
     tasks, 
+    lifeAreas,
     globalTimer, 
     startGlobalTimer, 
     startGlobalBreak,
@@ -31,10 +32,6 @@ export default function FocusScreen() {
   const [showStopModal, setShowStopModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [completedSessions, setCompletedSessions] = useState(0);
-
-  // Animation values
-  const pulseAnim = useRef(new Animated.Value(0)).current;
-  const scaleAnim = useRef(new Animated.Value(1)).current;
 
   // Sync with global timer
   useEffect(() => {
@@ -67,32 +64,11 @@ export default function FocusScreen() {
     }
   }, [globalTimer, isThisTaskActive, defaultSeconds]);
 
-  // Pulse animation when running
-  useEffect(() => {
-    if (isThisTaskActive && globalTimer.state === 'running') {
-      Animated.loop(
-        Animated.parallel([
-          Animated.sequence([
-            Animated.timing(pulseAnim, { toValue: 1, duration: 1500, useNativeDriver: true }),
-            Animated.timing(pulseAnim, { toValue: 0, duration: 0, useNativeDriver: true }),
-          ]),
-          Animated.sequence([
-            Animated.timing(scaleAnim, { toValue: 1.2, duration: 1500, useNativeDriver: true }),
-            Animated.timing(scaleAnim, { toValue: 1, duration: 0, useNativeDriver: true }),
-          ])
-        ])
-      ).start();
-    } else {
-      pulseAnim.setValue(0);
-      scaleAnim.setValue(1);
-    }
-  }, [isThisTaskActive, globalTimer.state, pulseAnim, scaleAnim]);
-
   const handleStart = async () => {
     if (!task) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     if (globalTimer.activeTaskId && globalTimer.activeTaskId !== id) {
-       Alert.alert("Another session is running", "Please stop your current focus session first.");
+       alert("Please stop your current focus session first.");
        return;
     }
     await startGlobalTimer(task.id, task.estimateMin || 25);
@@ -117,7 +93,6 @@ export default function FocusScreen() {
       setCompletedSessions(prev => prev + 1);
       setShowSuccessModal(true);
     } else {
-      // If a break completes, just show a notification or reset
       setDisplaySeconds(defaultSeconds);
     }
   };
@@ -173,119 +148,106 @@ export default function FocusScreen() {
   const showPause = isThisTaskActive && globalTimer.state === 'running';
   const showContinueStop = isThisTaskActive && globalTimer.state === 'paused';
 
+  const lifeArea = lifeAreas.find(la => la.id === task?.lifeAreaId);
+  const lifeAreaColor = lifeArea ? colors[`${lifeArea.id}Color` as keyof typeof colors] as string : colors.primary;
+
+  const targetSessions = task.sessionCount || 1;
+  const planned = globalTimer.state === 'idle' ? defaultSeconds : globalTimer.plannedSeconds;
+  const progressRatio = Math.max(0, Math.min(1, displaySeconds / (planned || 1)));
+
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       
-      {/* Top Header Section */}
-      <View style={[styles.header, { paddingTop: insets.top + 10 }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.backBtn}>
-          <Ionicons name="chevron-down" size={28} color={colors.foreground} />
-        </Pressable>
-        <View style={styles.headerLabelContainer}>
-          <View style={[
-            styles.headerBadge, 
-            { backgroundColor: globalTimer.mode === 'break' ? colors.healthColor + '15' : colors.primary + '15' }
-          ]}>
-            <Text style={[
-              styles.headerBadgeText, 
-              { color: globalTimer.mode === 'break' ? colors.healthColor : colors.primary }
-            ]}>
-              {globalTimer.mode === 'break' ? 'BREAK TIMER' : 'FOCUS TIMER'}
-            </Text>
-          </View>
-        </View>
-        <View style={{ width: 36 }} /> {/* Balance for back button */}
-      </View>
+      {/* Draining Background Fill */}
+      <View style={[
+        styles.drainingFill, 
+        { 
+          backgroundColor: lifeAreaColor + '20',
+          height: `${progressRatio * 100}%` 
+        }
+      ]} />
 
-      <View style={styles.content}>
+      <View style={[styles.content, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 20 }]}>
         
-        {/* Task Info Pushed Up */}
-        <View style={styles.taskInfoContainer}>
-          <Text style={[styles.taskTitle, { color: colors.foreground }]} numberOfLines={3}>
-            {task.title}
-          </Text>
-          {!!task.accumulatedFocusMin && (
-            <Text style={[styles.focusedTimeText, { color: colors.mutedForeground }]}>
-              Already focused for <Text style={{ color: colors.primary, fontFamily: 'Inter_600SemiBold' }}>{task.accumulatedFocusMin}m</Text>
-            </Text>
-          )}
+        <View style={[styles.topHeader, { borderBottomColor: colors.border }]}>
+           <Pressable onPress={() => router.back()} hitSlop={20} style={{ marginBottom: 20 }}>
+             <Ionicons name="chevron-down" size={32} color={colors.foreground} />
+           </Pressable>
+
+           <View style={[styles.taskBox, { borderColor: colors.border }]}>
+             <View style={[styles.taskBoxLine, { backgroundColor: lifeAreaColor }]} />
+             
+             <View style={styles.taskBoxContent}>
+               <View>
+                 <Text style={[styles.currentTaskLabel, { color: colors.mutedForeground }]}>CURRENT TASK</Text>
+                 <Text style={[styles.taskTitle, { color: colors.foreground }]} numberOfLines={2}>
+                   {task.title}
+                 </Text>
+               </View>
+               
+               <View style={[styles.pomodoroBadge, { borderColor: colors.border, backgroundColor: colors.card }]}>
+                 <Text style={[styles.pomodoroBadgeText, { color: colors.foreground }]}>
+                   POMODORO {completedSessions}/{targetSessions}
+                 </Text>
+               </View>
+             </View>
+           </View>
         </View>
 
-        {/* Huge Premium Timer */}
-        <View style={styles.timerWrapper}>
-          {/* Animated Pulse Ring */}
-          <Animated.View 
-            style={[
-              styles.pulseRing, 
-              { 
-                borderColor: globalTimer.mode === 'break' ? colors.healthColor : colors.primary, 
-                opacity: pulseAnim.interpolate({
-                  inputRange: [0, 0.5, 1],
-                  outputRange: [0.6, 0, 0]
-                }),
-                transform: [{ scale: scaleAnim }]
-              }
-            ]} 
-          />
-          
-          <View style={[styles.timerCircle, { 
-            backgroundColor: colors.background, 
-            shadowColor: globalTimer.mode === 'break' ? colors.healthColor : colors.primary, 
-            elevation: isThisTaskActive && globalTimer.state === 'running' ? 20 : 0 
-          }]}>
-            <Text style={[styles.timerText, { color: globalTimer.mode === 'break' ? colors.healthColor : colors.foreground }]}>
-              {mins}:{secs}
-            </Text>
-          </View>
+        <View style={styles.timerContainer}>
+           <Text style={[styles.timerTextHuge, { color: colors.foreground, opacity: 0.95 }]}>
+             {mins}
+           </Text>
+           <Text style={[styles.timerTextHuge, { color: colors.foreground, marginTop: -30, opacity: 0.6 }]}>
+             {secs}
+           </Text>
         </View>
 
-        {/* Circular Action Buttons */}
-        <View style={styles.controlsWrapper}>
+        <View style={styles.bottomControls}>
           {showStart && (
-            <View style={styles.actionColumn}>
-              <Pressable 
-                style={[styles.bigPlayBtn, { backgroundColor: globalTimer.mode === 'break' ? colors.healthColor : colors.primary, shadowColor: globalTimer.mode === 'break' ? colors.healthColor : colors.primary }]} 
-                onPress={handleStart}
-              >
-                <Ionicons name="play" size={40} color="#fff" style={{ marginLeft: 6 }} />
-              </Pressable>
-              <Text style={[styles.actionLabel, { color: colors.foreground }]}>Start Focus</Text>
-            </View>
+             <Pressable 
+               style={[styles.actionBtn, { backgroundColor: lifeAreaColor, flex: 1 }]} 
+               onPress={handleStart}
+             >
+               <Ionicons name="play" size={24} color="#fff" />
+               <Text style={[styles.actionBtnText, { color: '#fff' }]}>START FOCUS</Text>
+             </Pressable>
           )}
 
           {showPause && (
-            <View style={styles.actionColumn}>
-              <Pressable style={[styles.bigPauseBtn, { backgroundColor: colors.card, borderColor: colors.border }]} onPress={handlePause}>
-                <Ionicons name="pause" size={32} color={colors.foreground} />
+            <View style={styles.rowControls}>
+              <Pressable style={[styles.actionBtn, styles.actionBtnOutline, { borderColor: colors.border, flex: 1 }]} onPress={handlePause}>
+                <Ionicons name="pause" size={24} color={colors.foreground} />
+                <Text style={[styles.actionBtnText, { color: colors.foreground }]}>PAUSE</Text>
               </Pressable>
-              <Text style={[styles.actionLabel, { color: colors.foreground }]}>Pause</Text>
+              
+              <Pressable style={[styles.actionBtn, styles.actionBtnOutline, { borderColor: colors.border, flex: 1 }]} onPress={() => setShowStopModal(true)}>
+                <Ionicons name="stop" size={24} color={colors.destructive} />
+                <Text style={[styles.actionBtnText, { color: colors.destructive }]}>STOP</Text>
+              </Pressable>
             </View>
           )}
 
           {showContinueStop && (
             <View style={styles.rowControls}>
-              <View style={styles.actionColumn}>
-                <Pressable style={[styles.equalBtn, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]} onPress={() => setShowStopModal(true)}>
-                  <Ionicons name="stop" size={32} color={colors.destructive} />
-                </Pressable>
-                <Text style={[styles.actionLabel, { color: colors.destructive }]}>Stop</Text>
-              </View>
-              
-              <View style={styles.actionColumn}>
-                <Pressable 
-                  style={[styles.equalBtn, { backgroundColor: globalTimer.mode === 'break' ? colors.healthColor : colors.primary, shadowColor: globalTimer.mode === 'break' ? colors.healthColor : colors.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.3, shadowRadius: 16, elevation: 8 }]} 
-                  onPress={handleResume}
-                >
-                  <Ionicons name="play" size={36} color="#fff" style={{ marginLeft: 4 }} />
-                </Pressable>
-                <Text style={[styles.actionLabel, { color: colors.foreground }]}>Resume</Text>
-              </View>
+               <Pressable 
+                 style={[styles.actionBtn, { backgroundColor: lifeAreaColor, flex: 1 }]} 
+                 onPress={handleResume}
+               >
+                 <Ionicons name="play" size={24} color="#fff" />
+                 <Text style={[styles.actionBtnText, { color: '#fff' }]}>RESUME</Text>
+               </Pressable>
+               
+               <Pressable style={[styles.actionBtn, styles.actionBtnOutline, { borderColor: colors.border, flex: 1 }]} onPress={() => setShowStopModal(true)}>
+                 <Ionicons name="stop" size={24} color={colors.destructive} />
+                 <Text style={[styles.actionBtnText, { color: colors.destructive }]}>STOP</Text>
+               </Pressable>
             </View>
           )}
         </View>
+
       </View>
 
-      {/* Stop Modal */}
       <Modal visible={showStopModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -315,7 +277,6 @@ export default function FocusScreen() {
         </View>
       </Modal>
 
-      {/* Success Modal */}
       <Modal visible={showSuccessModal} transparent animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -354,7 +315,7 @@ export default function FocusScreen() {
                 style={[styles.verticalBtn, { backgroundColor: 'transparent', marginTop: 8 }]} 
                 onPress={() => { setShowSuccessModal(false); router.back(); }}
               >
-                <Text style={[styles.verticalBtnText, { color: colors.mutedForeground, fontSize: 14 }]}>Done for Now (Stay Incomplete)</Text>
+                <Text style={[styles.verticalBtnText, { color: colors.mutedForeground, fontSize: 14 }]}>Done for Now</Text>
               </Pressable>
             </View>
           </View>
@@ -366,125 +327,106 @@ export default function FocusScreen() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  header: { 
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16, 
-    paddingBottom: 10,
+  root: { 
+    flex: 1,
+    position: 'relative',
   },
-  backBtn: { padding: 4 },
-  headerLabelContainer: { flex: 1, alignItems: 'center' },
-  headerBadge: {
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 16,
-  },
-  headerBadgeText: {
-    fontSize: 11,
-    fontFamily: 'Inter_700Bold',
-    letterSpacing: 1,
+  drainingFill: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    width: '100%',
   },
   content: {
     flex: 1,
-    alignItems: 'center',
-    justifyContent: 'space-between', // Spreads elements out perfectly
     paddingHorizontal: 24,
-    paddingBottom: 60,
-    paddingTop: 20,
+    justifyContent: 'space-between',
   },
-  taskInfoContainer: {
-    alignItems: 'center',
+  topHeader: {
     width: '100%',
-    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    paddingBottom: 24,
+  },
+  taskBox: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    padding: 16,
+    borderRadius: 0,
+  },
+  taskBoxLine: {
+    width: 4,
+    height: '100%',
+    marginRight: 12,
+  },
+  taskBoxContent: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  currentTaskLabel: {
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+    letterSpacing: 2,
+    marginBottom: 4,
   },
   taskTitle: {
-    fontSize: 24,
-    fontFamily: 'Inter_600SemiBold',
-    textAlign: 'center',
-    marginBottom: 12,
-    lineHeight: 32,
-  },
-  focusedTimeText: {
-    fontSize: 14,
-    fontFamily: 'Inter_400Regular',
-  },
-  timerWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginVertical: 20,
-  },
-  pulseRing: {
-    position: 'absolute',
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    borderWidth: 2,
-  },
-  timerCircle: {
-    width: 280,
-    height: 280,
-    borderRadius: 140,
-    alignItems: 'center',
-    justifyContent: 'center',
-    // We add a very subtle inner shadow effect by setting elevation or shadow
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.15,
-    shadowRadius: 20,
-  },
-  timerText: {
-    fontSize: 84,
-    fontFamily: 'Inter_700Bold',
-    fontVariant: ['tabular-nums'],
-    letterSpacing: -3,
-  },
-  controlsWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    height: 140,
-  },
-  actionColumn: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 12,
-  },
-  actionLabel: {
-    fontSize: 14,
+    fontSize: 18,
     fontFamily: 'Inter_500Medium',
+    maxWidth: 180,
   },
-  bigPlayBtn: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    alignItems: 'center',
-    justifyContent: 'center',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.3,
-    shadowRadius: 16,
-    elevation: 8,
-  },
-  bigPauseBtn: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+  pomodoroBadge: {
     borderWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 4,
   },
-  equalBtn: {
-    width: 88,
-    height: 88,
-    borderRadius: 44,
+  pomodoroBadgeText: {
+    fontSize: 10,
+    fontFamily: 'Inter_700Bold',
+    letterSpacing: 1,
+  },
+  timerContainer: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+    paddingTop: 10,
+  },
+  timerTextHuge: {
+    fontSize: 220,
+    fontFamily: 'Teko_600SemiBold',
+    fontVariant: ['tabular-nums'],
+    letterSpacing: 4,
+    includeFontPadding: false,
+    lineHeight: 220,
+  },
+  bottomControls: {
+    width: '100%',
+    paddingBottom: 20,
   },
   rowControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 40,
+    gap: 16,
   },
-  // Modal styles remain mostly the same
+  actionBtn: {
+    flexDirection: 'row',
+    height: 64,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 4,
+    gap: 12,
+  },
+  actionBtnOutline: {
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+  },
+  actionBtnText: {
+    fontSize: 14,
+    fontFamily: 'Inter_700Bold',
+    letterSpacing: 2,
+  },
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',

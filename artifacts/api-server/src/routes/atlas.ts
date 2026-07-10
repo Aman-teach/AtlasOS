@@ -50,46 +50,56 @@ Rules:
 - If nothing is worth saving, return empty arrays
 - importance is 0-100; decisions and lessons are higher (60-90), ideas vary (30-70)`;
 
-const BRIEF_SYSTEM = `You are Atlas's morning intelligence engine. Generate a brief, personal daily observation.
+const BRIEF_SYSTEM = `You are Atlas, generating a personal daily brief.
 
-Keep it to 2-3 sentences. Be specific to the user's actual context. Focus on what matters most today.
-Never be generic. Reference their real data. Start with an observation, end with a direction.`;
+If it is Morning:
+- Review the tasks and plan for today.
+- Highlight the most critical task or area needing attention.
+- Provide a brief, actionable direction to start the day.
+
+If it is Night:
+- Review what was accomplished today.
+- Highlight focus hours, completed tasks, and deep work.
+- Provide a brief reflection on the day's momentum.
+
+Keep it to 3-4 sentences. Be specific to the user's actual context and use their actual stats. Never be generic.`;
+
+const DEEP_INSIGHTS_SYSTEM = `You are Atlas's pattern recognition engine. The user has provided 14 days of raw life data (tasks, focus sessions, captures).
+Do NOT summarize what they did. Identify hidden psychological, behavioral, or productivity patterns. Cross-reference their life areas.
+
+Return valid JSON only (no markdown, no explanation). Structure:
+{
+  "patterns": [
+    "You consistently avoid High Leverage Business tasks on days where Health momentum drops below 30%.",
+    "Observation 2"
+  ],
+  "directive": "One highly strategic, actionable directive for TODAY based on the patterns to optimize their focus."
+}`;
+
+import OpenAI from "openai";
 
 async function callOpenRouter(messages: Array<{ role: string; content: string }>, system: string): Promise<string> {
-  const apiKey = process.env["OPENROUTER_API_KEY"];
+  const apiKey = process.env.GITHUB_PAT;
   if (!apiKey) {
-    throw new Error("OPENROUTER_API_KEY not configured");
+    throw new Error("GITHUB_PAT not configured");
   }
 
-  const response = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Authorization": `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-      "HTTP-Referer": "https://atlas.app",
-      "X-Title": "Atlas Personal Intelligence OS",
-    },
-    body: JSON.stringify({
-      model: MODEL,
-      messages: [
-        { role: "system", content: system },
-        ...messages,
-      ],
-      max_tokens: 800,
-      temperature: 0.7,
-    }),
+  const client = new OpenAI({
+    baseURL: "https://models.inference.ai.azure.com",
+    apiKey: apiKey,
   });
 
-  if (!response.ok) {
-    const err = await response.text();
-    throw new Error(`OpenRouter error ${response.status}: ${err}`);
-  }
+  const response = await client.chat.completions.create({
+    messages: [
+      { role: "system", content: system },
+      // @ts-ignore
+      ...messages
+    ],
+    model: "gpt-4o",
+    temperature: 0.7,
+  });
 
-  const data = await response.json() as {
-    choices: Array<{ message: { content: string } }>;
-  };
-
-  return data.choices[0]?.message?.content ?? "";
+  return response.choices[0]?.message?.content ?? "";
 }
 
 function buildContextBlock(context: unknown): string {
@@ -224,6 +234,39 @@ atlasRouter.post("/brief", async (req, res) => {
     res.json({ brief });
   } catch (err) {
     req.log.error({ err }, "Atlas brief error");
+    res.status(500).json({ error: err instanceof Error ? err.message : "Unknown error" });
+  }
+});
+
+// POST /api/atlas/brief/deep-insights
+atlasRouter.post("/brief/deep-insights", async (req, res) => {
+  try {
+    const { payload } = req.body as { payload: unknown };
+
+    const messages = [
+      {
+        role: "user",
+        content: `Here is my 14-day history payload:\n${JSON.stringify(payload, null, 2)}`,
+      },
+    ];
+
+    const raw = await callOpenRouter(messages, DEEP_INSIGHTS_SYSTEM);
+
+    let parsed: unknown;
+    try {
+      const cleaned = raw.replace(/^```json\n?/, "").replace(/\n?```$/, "").trim();
+      parsed = JSON.parse(cleaned);
+    } catch {
+      req.log.warn({ raw }, "Failed to parse deep insights as JSON");
+      parsed = { 
+        patterns: ["Keep logging your activity to reveal deeper patterns."], 
+        directive: "Focus on maintaining your baseline routines today and capturing your thoughts."
+      };
+    }
+
+    res.json(parsed);
+  } catch (err) {
+    req.log.error({ err }, "Atlas deep insights error");
     res.status(500).json({ error: err instanceof Error ? err.message : "Unknown error" });
   }
 });

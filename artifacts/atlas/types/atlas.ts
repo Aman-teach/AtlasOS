@@ -6,6 +6,8 @@ export interface LifeArea {
   name: LifeAreaName;
   state: LifeAreaState;
   momentum: number; // 0-100
+  level?: number;
+  xp?: number;
   goalCount: number;
   tasksDoneToday: number;
 }
@@ -25,6 +27,7 @@ export interface Task {
   priority: TaskPriority;
   leverageScore: number; // 0-100
   estimateMin?: number;
+  defaultFocusMin?: number;
   accumulatedFocusMin?: number;
   dueDate?: string;
   scheduledFor?: string;
@@ -44,7 +47,10 @@ export interface Project {
   lifeAreaId?: string;
   title: string;
   description?: string;
+  dueDate?: string;
+  reminderTime?: string;
   status: 'active' | 'completed' | 'paused';
+  completedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -60,9 +66,14 @@ export interface Goal {
   id: string;
   lifeAreaId: string;
   title: string;
+  type?: 'boolean' | 'numeric';
+  numericCurrent?: number;
+  numericTarget?: number;
+  numericUnit?: string;
   why?: string;
   targetDate?: string;
   status: 'active' | 'completed' | 'paused';
+  completedAt?: string;
   createdAt: string;
 }
 
@@ -119,6 +130,36 @@ export interface FocusSession {
   actualMin?: number;
 }
 
+export type ReviewType = 'daily' | 'weekly' | 'monthly' | 'yearly';
+
+export interface DraftLesson {
+  id: string;
+  content: string;
+}
+
+export interface DraftGoal {
+  id: string;
+  title: string;
+  lifeAreaId?: string;
+}
+
+export interface Review {
+  id: string;
+  type: ReviewType;
+  date: string; // YYYY-MM-DD
+  periodStart: string; // YYYY-MM-DD
+  periodEnd: string; // YYYY-MM-DD
+  title?: string;
+  atlasRecap: string;
+  journalContent: string;
+  aiAnalysis?: string;
+  draftLessons: DraftLesson[];
+  draftGoals: DraftGoal[];
+  status: 'draft' | 'approved';
+  mood?: number; // 1-5
+  createdAt: string;
+}
+
 export interface JournalEntry {
   id: string;
   date: string; // YYYY-MM-DD
@@ -151,8 +192,39 @@ export interface AtlasBrief {
   date: string;
 }
 
+export interface DailyDirective {
+  date: string; // YYYY-MM-DD
+  directive: string;
+  patterns: string[];
+  read: boolean;
+}
+
 export interface UnderstandResult {
   summary: string;
   tasks: ExtractedTask[];
   memories: ExtractedMemory[];
+}
+
+export interface Habit {
+  id: string;
+  habitName: string;
+  description?: string;
+  frequency: string;
+  habitType?: 'build' | 'quit';
+  durationMinutes?: number;
+  Color?: string;
+  lifeAreaId?: string;
+  createdAt: string;
+}
+
+export interface HabitLog {
+  id: string;
+  habitId: string;
+  date: string;
+  completionStatus?: string;
+  actualDurationMinutes?: number;
+  motivationLevel?: number;
+  notes?: string;
+  mood?: number;
+  createdAt: string;
 }

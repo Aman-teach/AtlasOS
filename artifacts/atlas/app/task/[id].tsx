@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet, TextInput,
-  Platform, Alert, AppState,
+  Platform, Alert, AppState, Modal
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -22,16 +22,18 @@ export default function TaskDetailScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tasks, lifeAreas, updateTask, completeTask, addFocusSession } = useAtlas();
+  const { tasks, lifeAreas, updateTask, completeTask, addFocusSession, deleteTask } = useAtlas();
 
   const task = tasks.find(t => t.id === id);
   const lifeArea = lifeAreas.find(la => la.id === task?.lifeAreaId);
 
   const [notes, setNotes] = useState(task?.notes ?? '');
+  const [title, setTitle] = useState(task?.title ?? '');
   const [notesChanged, setNotesChanged] = useState(false);
   const [timerState, setTimerState] = useState<TimerState>('idle');
-  const [secondsLeft, setSecondsLeft] = useState(DEFAULT_FOCUS_MIN * 60);
-  const [focusMin, setFocusMin] = useState(DEFAULT_FOCUS_MIN);
+  const [focusMin, setFocusMin] = useState(task?.defaultFocusMin ?? DEFAULT_FOCUS_MIN);
+  const [secondsLeft, setSecondsLeft] = useState((task?.defaultFocusMin ?? DEFAULT_FOCUS_MIN) * 60);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sessionStartRef = useRef<string | null>(null);
   const sessionIdRef = useRef<string | null>(null);
@@ -117,6 +119,14 @@ export default function TaskDetailScreen() {
     progress.value = 0;
   };
 
+  const handleSaveTitle = () => {
+    if (title.trim() && title.trim() !== task?.title) {
+      updateTask(id ?? '', { title: title.trim() });
+    } else {
+      setTitle(task?.title ?? ''); // reset if empty
+    }
+  };
+
   const handleComplete = async () => {
     reset();
     await completeTask(id ?? '');
@@ -128,6 +138,16 @@ export default function TaskDetailScreen() {
     await updateTask(id ?? '', { notes });
     setNotesChanged(false);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+  };
+
+  const handleDelete = () => {
+    setShowDeleteModal(true);
+  };
+
+  const confirmDelete = async () => {
+    setShowDeleteModal(false);
+    await deleteTask(id ?? '');
+    router.replace('/(tabs)');
   };
 
   if (!task) {
@@ -172,17 +192,48 @@ export default function TaskDetailScreen() {
             </Text>
           </View>
         </View>
-        {task.status !== 'done' ? (
-          <Pressable onPress={handleComplete} hitSlop={8}>
-            <Ionicons name="checkmark-circle-outline" size={26} color={colors.craftColor} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
+          <Pressable onPress={() => router.push(`/tasks/new?editTaskId=${id}`)} hitSlop={8}>
+            <Ionicons name="pencil" size={20} color={colors.foreground} />
           </Pressable>
-        ) : (
-          <View style={[styles.doneBadge, { backgroundColor: colors.craftColor + '18' }]}>
-            <Ionicons name="checkmark-circle" size={16} color={colors.craftColor} />
-            <Text style={[styles.doneText, { color: colors.craftColor }]}>Done</Text>
-          </View>
-        )}
+          <Pressable onPress={handleDelete} hitSlop={8}>
+            <Ionicons name="trash-outline" size={20} color={'#e74c3c'} />
+          </Pressable>
+          {task.status !== 'done' ? (
+            <Pressable onPress={handleComplete} hitSlop={8}>
+              <Ionicons name="checkmark-circle-outline" size={26} color={colors.craftColor} />
+            </Pressable>
+          ) : (
+            <View style={[styles.doneBadge, { backgroundColor: colors.craftColor + '18' }]}>
+              <Ionicons name="checkmark-circle" size={16} color={colors.craftColor} />
+              <Text style={[styles.doneText, { color: colors.craftColor }]}>Done</Text>
+            </View>
+          )}
+        </View>
       </View>
+
+      {/* Delete Confirmation Modal */}
+      <Modal visible={showDeleteModal} transparent animationType="fade" onRequestClose={() => setShowDeleteModal(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.modalIconWrap, { backgroundColor: '#e74c3c20' }]}>
+              <Ionicons name="trash" size={32} color="#e74c3c" />
+            </View>
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Delete Task?</Text>
+            <Text style={[styles.modalDesc, { color: colors.mutedForeground }]}>
+              This action cannot be undone. Are you sure you want to permanently delete this task?
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable style={[styles.modalBtn, { backgroundColor: colors.muted }]} onPress={() => setShowDeleteModal(false)}>
+                <Text style={[styles.modalBtnText, { color: colors.foreground }]}>Cancel</Text>
+              </Pressable>
+              <Pressable style={[styles.modalBtn, { backgroundColor: '#e74c3c' }]} onPress={confirmDelete}>
+                <Text style={[styles.modalBtnText, { color: '#fff' }]}>Delete</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
 
       <ScrollView
         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, gap: 24 }}
@@ -190,77 +241,39 @@ export default function TaskDetailScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {/* Task title */}
-        <Text style={[styles.taskTitle, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>
-          {task.title}
-        </Text>
+        <TextInput
+          value={title}
+          onChangeText={setTitle}
+          onBlur={handleSaveTitle}
+          onSubmitEditing={handleSaveTitle}
+          multiline
+          style={[styles.taskTitle, { color: colors.foreground, fontFamily: 'Inter_700Bold', padding: 0 }]}
+        />
 
-        {/* Focus Timer */}
+        {/* Focus Mode Call to Action */}
         {task.status !== 'done' && (
-          <View style={[styles.timerCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Text style={[styles.timerLabel, { color: colors.mutedForeground, fontFamily: 'Inter_600SemiBold' }]}>
-              {timerState === 'focus' ? 'Focus session'
-                : timerState === 'break' ? 'Break time'
-                : timerState === 'done' ? 'Session done'
-                : 'Focus timer'}
-            </Text>
-
-            {/* Clock display */}
-            <View style={styles.clockWrap}>
-              <View style={[styles.clockRing, { borderColor: colors.border }]}>
-                <Animated.View style={[styles.clockProgress, { borderColor: colors.primary }, progressAnim]} />
-                <Text style={[styles.clockTime, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>
-                  {timeStr}
+          <Pressable 
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+              router.push(`/focus/${id}`);
+            }}
+            style={[styles.focusCta, { backgroundColor: colors.primary }]}
+          >
+            <View style={styles.focusCtaContent}>
+              <View style={[styles.focusIconWrap, { backgroundColor: colors.primaryForeground + '20' }]}>
+                <Ionicons name="scan-outline" size={24} color={colors.primaryForeground} />
+              </View>
+              <View>
+                <Text style={[styles.focusCtaTitle, { color: colors.primaryForeground }]}>
+                  Enter Focus Mode
                 </Text>
-                <Text style={[styles.clockSub, { color: colors.mutedForeground }]}>
-                  {timerState === 'focus' ? 'focus' : timerState === 'break' ? 'break' : 'ready'}
+                <Text style={[styles.focusCtaSub, { color: colors.primaryForeground, opacity: 0.8 }]}>
+                  Start a dedicated session for this task
                 </Text>
               </View>
             </View>
-
-            {/* Controls */}
-            <View style={styles.timerControls}>
-              {timerState === 'idle' || timerState === 'done' ? (
-                <Pressable onPress={startFocus} style={[styles.startBtn, { backgroundColor: colors.primary }]}>
-                  <Ionicons name="play" size={18} color={colors.primaryForeground} />
-                  <Text style={[styles.startBtnText, { color: colors.primaryForeground, fontFamily: 'Inter_600SemiBold' }]}>
-                    {timerState === 'done' ? 'New session' : 'Start focus'}
-                  </Text>
-                </Pressable>
-              ) : (
-                <View style={{ flexDirection: 'row', gap: 10 }}>
-                  <Pressable onPress={pauseFocus} style={[styles.controlBtn, { backgroundColor: colors.secondary }]}>
-                    <Ionicons name="pause" size={18} color={colors.secondaryForeground} />
-                  </Pressable>
-                  <Pressable onPress={reset} style={[styles.controlBtn, { backgroundColor: colors.secondary }]}>
-                    <Ionicons name="refresh" size={18} color={colors.secondaryForeground} />
-                  </Pressable>
-                </View>
-              )}
-            </View>
-
-            {/* Duration picker */}
-            {timerState === 'idle' && (
-              <View style={styles.durationRow}>
-                {[15, 25, 45, 60].map(m => (
-                  <Pressable
-                    key={m}
-                    onPress={() => { setFocusMin(m); setSecondsLeft(m * 60); }}
-                    style={[styles.durationBtn, {
-                      backgroundColor: focusMin === m ? colors.primary + '20' : 'transparent',
-                      borderColor: focusMin === m ? colors.primary : colors.border,
-                    }]}
-                  >
-                    <Text style={[styles.durationText, {
-                      color: focusMin === m ? colors.primary : colors.mutedForeground,
-                      fontFamily: focusMin === m ? 'Inter_600SemiBold' : 'Inter_400Regular',
-                    }]}>
-                      {m}m
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
-            )}
-          </View>
+            <Ionicons name="chevron-forward" size={20} color={colors.primaryForeground} opacity={0.6} />
+          </Pressable>
         )}
 
         {/* Notes */}
@@ -340,36 +353,49 @@ const styles = StyleSheet.create({
   doneBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   doneText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
   taskTitle: { fontSize: 22, lineHeight: 30, letterSpacing: -0.3 },
-  timerCard: { borderRadius: 16, borderWidth: StyleSheet.hairlineWidth, padding: 20, alignItems: 'center', gap: 16 },
-  timerLabel: { fontSize: 12, letterSpacing: 0.5, textTransform: 'uppercase' },
-  clockWrap: { alignItems: 'center', justifyContent: 'center' },
-  clockRing: {
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    borderWidth: 6,
+  metaText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
+  },
+  focusCta: {
+    borderRadius: 16,
+    padding: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    ...Platform.select({
+      ios: {
+        shadowColor: '#000',
+        shadowOffset: { width: 0, height: 4 },
+        shadowOpacity: 0.1,
+        shadowRadius: 12,
+      },
+      android: {
+        elevation: 4,
+      }
+    })
+  },
+  focusCtaContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+  },
+  focusIconWrap: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  clockProgress: {
-    position: 'absolute',
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    borderWidth: 6,
-    borderTopColor: 'transparent',
-    borderRightColor: 'transparent',
-    borderBottomColor: 'transparent',
+  focusCtaTitle: {
+    fontFamily: 'Inter_700Bold',
+    fontSize: 16,
+    marginBottom: 4,
   },
-  clockTime: { fontSize: 40, letterSpacing: -1 },
-  clockSub: { fontSize: 12, fontFamily: 'Inter_400Regular', marginTop: 2 },
-  timerControls: { alignItems: 'center' },
-  startBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 28, paddingVertical: 12, borderRadius: 30 },
-  startBtnText: { fontSize: 16 },
-  controlBtn: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  durationRow: { flexDirection: 'row', gap: 8 },
-  durationBtn: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: 8, borderWidth: 1 },
-  durationText: { fontSize: 13 },
+  focusCtaSub: {
+    fontFamily: 'Inter_400Regular',
+    fontSize: 13,
+  },
   section: { gap: 10 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   sectionTitle: { fontSize: 16 },

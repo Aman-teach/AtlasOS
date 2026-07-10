@@ -1,8 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, Platform, useColorScheme } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Ionicons } from '@expo/vector-icons';
-type IconName = React.ComponentProps<typeof Ionicons>['name'];
+import { Home, CheckCircle2, Mic, MessageSquare, Library, LucideIcon } from 'lucide-react-native';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
@@ -11,19 +10,17 @@ import * as Haptics from 'expo-haptics';
 
 type TabConfig = {
   name: string;
-  icon: string;
-  activeIcon: string;
+  Icon: LucideIcon;
   label: string;
   isCenter?: boolean;
 };
 
 const TAB_CONFIG: TabConfig[] = [
-  { name: 'index', icon: 'home-outline', activeIcon: 'home', label: 'Home' },
-  { name: 'tasks', icon: 'checkmark-circle-outline', activeIcon: 'checkmark-circle', label: 'Tasks' },
-  { name: 'capture', icon: 'add', activeIcon: 'add', label: '', isCenter: true },
-  { name: 'atlas', icon: 'chatbubble-ellipses-outline', activeIcon: 'chatbubble-ellipses', label: 'Atlas' },
-  { name: 'brain', icon: 'library-outline', activeIcon: 'library', label: 'Brain' },
-  { name: 'reflect', icon: 'moon-outline', activeIcon: 'moon', label: 'Reflect' },
+  { name: 'index', Icon: Home, label: 'Home' },
+  { name: 'tasks', Icon: CheckCircle2, label: 'Tasks' },
+  { name: 'capture', Icon: Mic, label: '', isCenter: true },
+  { name: 'atlas', Icon: MessageSquare, label: 'Atlas' },
+  { name: 'brain', Icon: Library, label: 'Brain' },
 ];
 
 function AnimatedTabItem({
@@ -43,7 +40,7 @@ function AnimatedTabItem({
     return (
       <Pressable onPress={handle} style={styles.centerWrapper}>
         <Animated.View style={[styles.centerBtn, { backgroundColor: colors.primary }, animStyle]}>
-          <Ionicons name="add" size={26} color={colors.primaryForeground} />
+          <tab.Icon size={26} color={colors.primaryForeground} strokeWidth={2.5} />
         </Animated.View>
       </Pressable>
     );
@@ -53,11 +50,7 @@ function AnimatedTabItem({
   return (
     <Pressable onPress={handle} style={styles.tabItem}>
       <Animated.View style={[styles.tabInner, animStyle]}>
-        <Ionicons
-          name={(isActive ? tab.activeIcon : tab.icon) as IconName}
-          size={21}
-          color={iconColor}
-        />
+        <tab.Icon size={22} color={iconColor} strokeWidth={isActive ? 2.5 : 2} />
         <Text style={[styles.label, { color: iconColor }]}>{tab.label}</Text>
       </Animated.View>
     </Pressable>

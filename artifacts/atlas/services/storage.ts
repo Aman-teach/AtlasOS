@@ -1,52 +1,43 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { ID, Query, Permission, Role } from 'react-native-appwrite';
+import { databases, storage as appwriteStorage, DATABASE_ID, VOICE_NOTES_BUCKET_ID } from './appwrite';
 import type {
   Task, Project, Goal, Capture, Memory, FocusSession,
-  JournalEntry, DailyPlan, ChatMessage, LifeArea, LifeAreaName, Tag
+  JournalEntry, DailyPlan, ChatMessage, LifeArea, LifeAreaName, Tag, DailyDirective, Review,
+  Habit, HabitLog
 } from '@/types/atlas';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
-// ─── User-scoped key prefix ───────────────────────────────────
-// Set on login / cleared on logout to prevent cross-user data leakage.
 let _uid = 'anon';
 export function initStorage(userId: string) { _uid = userId; }
 export function clearStorageUser() { _uid = 'anon'; }
 
-function key(name: string) { return `@atlas:${_uid}:${name}`; }
-
-const K = {
-  tasks: () => key('tasks'),
-  projects: () => key('projects'),
-  goals: () => key('goals'),
-  captures: () => key('captures'),
-  memories: () => key('memories'),
-  focusSessions: () => key('focusSessions'),
-  journal: () => key('journal'),
-  dailyPlan: (date: string) => key(`plan:${date}`),
-  chatMessages: () => key('chatMessages'),
-  lifeAreas: () => key('lifeAreas'),
-  tags: () => key('tags'),
-  seeded: () => key('seeded'),
-};
-
-async function getJson<T>(k: string, fallback: T): Promise<T> {
-  try {
-    const raw = await AsyncStorage.getItem(k);
-    return raw ? (JSON.parse(raw) as T) : fallback;
-  } catch {
-    return fallback;
-  }
+function getUserPerms() {
+    if (_uid === 'anon' || _uid.startsWith('local_')) return [];
+    return [
+        Permission.read(Role.user(_uid)),
+        Permission.update(Role.user(_uid)),
+        Permission.delete(Role.user(_uid))
+    ];
 }
 
-async function setJson<T>(k: string, value: T): Promise<void> {
-  await AsyncStorage.setItem(k, JSON.stringify(value));
-}
-
+// Ensure local ID compatibility while giving unique IDs for Appwrite
 export function genId(): string {
-  return Date.now().toString(36) + Math.random().toString(36).substr(2, 6);
+  return ID.unique();
 }
 
 // ─── Life Areas ───────────────────────────────────────────────
-export const getLifeAreas = () => getJson<LifeArea[]>(K.lifeAreas(), []);
-export const saveLifeAreas = (areas: LifeArea[]) => setJson(K.lifeAreas(), areas);
+export const getLifeAreas = async (): Promise<LifeArea[]> => {
+  try {
+    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:lifeAreas`);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) {
+    return [];
+  }
+};
+
+export const saveLifeAreas = async (areas: LifeArea[]) => {
+  await AsyncStorage.setItem(`@atlas:${_uid}:lifeAreas`, JSON.stringify(areas));
+};
 
 export const LIFE_AREA_NAMES: LifeAreaName[] = ['Business', 'Craft', 'Health', 'Mind', 'Learning'];
 
@@ -63,178 +54,476 @@ export const seedLifeAreas = async (): Promise<LifeArea[]> => {
 };
 
 // ─── Tags ─────────────────────────────────────────────────────
-export const getTags = () => getJson<Tag[]>(K.tags(), []);
-export const saveTags = (tags: Tag[]) => setJson(K.tags(), tags);
+export const getTags = async (): Promise<Tag[]> => {
+    try {
+        const res = await databases.listDocuments(DATABASE_ID, 'tags');
+        return res.documents.map(d => ({ id: d.$id, name: d.name, color: d.color, createdAt: d.$createdAt })) as Tag[];
+    } catch { return []; }
+};
+
+export const saveTags = async (tags: Tag[]) => {}; // Handled individually
 
 export const addTag = async (tag: Omit<Tag, 'id' | 'createdAt'>): Promise<Tag> => {
-  const t: Tag = { ...tag, id: genId(), createdAt: new Date().toISOString() };
-  const tags = await getTags();
-  await setJson(K.tags(), [...tags, t]);
-  return t;
+    const doc = await databases.createDocument(DATABASE_ID, 'tags', genId(), {
+        name: tag.name,
+        color: tag.color
+    }, getUserPerms());
+    return { id: doc.$id, name: doc.name, color: doc.color, createdAt: doc.$createdAt };
 };
 
 export const updateTag = async (id: string, updates: Partial<Tag>): Promise<void> => {
-  const tags = await getTags();
-  await setJson(K.tags(), tags.map(t => t.id === id ? { ...t, ...updates } : t));
+    await databases.updateDocument(DATABASE_ID, 'tags', id, updates);
 };
 
 export const deleteTag = async (id: string): Promise<void> => {
-  const tags = await getTags();
-  await setJson(K.tags(), tags.filter(t => t.id !== id));
+    await databases.deleteDocument(DATABASE_ID, 'tags', id);
 };
 
 export const seedTags = async (): Promise<Tag[]> => {
-  const tags: Tag[] = [
-    { id: genId(), name: 'Business', color: '#1B4D3E', createdAt: new Date().toISOString() },
-    { id: genId(), name: 'Craft', color: '#C87941', createdAt: new Date().toISOString() },
-    { id: genId(), name: 'Health', color: '#6B9E6E', createdAt: new Date().toISOString() },
-    { id: genId(), name: 'Learning', color: '#2C3E50', createdAt: new Date().toISOString() },
-  ];
-  await saveTags(tags);
-  return tags;
+  return [];
 };
 
 // ─── Tasks ────────────────────────────────────────────────────
-export const getTasks = () => getJson<Task[]>(K.tasks(), []);
+export const getTasks = async (): Promise<Task[]> => {
+    try {
+        const res = await databases.listDocuments(DATABASE_ID, 'tasks', [Query.limit(500)]);
+        return res.documents.map(d => {
+            let lifeAreaId = undefined;
+            let projectId = undefined;
+            const cleanTags = (d.tagIds || []).filter((t: string) => {
+                if (t.startsWith('lifeAreaId:')) {
+                    lifeAreaId = t.split(':')[1];
+                    return false;
+                }
+                if (t.startsWith('projectId:')) {
+                    projectId = t.split(':')[1];
+                    return false;
+                }
+                return true;
+            });
+            return {
+                ...d,
+                id: d.$id,
+                tagIds: cleanTags,
+                lifeAreaId,
+                projectId
+            };
+        }) as unknown as Task[];
+    } catch(e) {
+        console.error('Failed to get tasks:', e);
+        return [];
+    }
+};
 
 export const addTask = async (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>): Promise<Task> => {
-  const now = new Date().toISOString();
-  const newTask: Task = { ...task, id: genId(), createdAt: now, updatedAt: now };
-  const tasks = await getTasks();
-  await setJson(K.tasks(), [...tasks, newTask]);
-  return newTask;
+    let tags = task.tagIds ? [...task.tagIds] : [];
+    if (task.lifeAreaId) tags.push(`lifeAreaId:${task.lifeAreaId}`);
+    if (task.projectId) tags.push(`projectId:${task.projectId}`);
+
+    // Strictly send ONLY fields that are known to exist in the Appwrite schema
+    const payload = {
+        title: task.title,
+        status: task.status,
+        priority: task.priority,
+        leverageScore: task.leverageScore || 50,
+        completedAt: task.completedAt || null,
+        scheduledFor: task.scheduledFor || null,
+        dueDate: task.dueDate || null,
+        recurrenceRule: task.recurrenceRule || null,
+        reminderTime: task.reminderTime || null,
+        tagIds: tags,
+        notes: task.notes || null,
+        sourceCaptureId: task.sourceCaptureId || null
+    };
+
+    const doc = await databases.createDocument(DATABASE_ID, 'tasks', genId(), payload, getUserPerms());
+    return { ...task, id: doc.$id, createdAt: doc.$createdAt, updatedAt: doc.$updatedAt } as unknown as Task;
 };
 
 export const updateTask = async (id: string, updates: Partial<Task>): Promise<void> => {
-  const tasks = await getTasks();
-  await setJson(K.tasks(), tasks.map(t => t.id === id ? { ...t, ...updates, updatedAt: new Date().toISOString() } : t));
+    const { lifeAreaId, ...restUpdates } = updates;
+    await databases.updateDocument(DATABASE_ID, 'tasks', id, restUpdates);
 };
 
 export const deleteTask = async (id: string): Promise<void> => {
-  const tasks = await getTasks();
-  await setJson(K.tasks(), tasks.filter(t => t.id !== id));
+    await databases.deleteDocument(DATABASE_ID, 'tasks', id);
 };
 
 export const completeTask = async (id: string): Promise<void> => {
   await updateTask(id, { status: 'done', completedAt: new Date().toISOString() });
 };
 
-// ─── Projects ─────────────────────────────────────────────────
-export const getProjects = () => getJson<Project[]>(K.projects(), []);
-
-export const addProject = async (project: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>): Promise<Project> => {
-  const now = new Date().toISOString();
-  const p: Project = { ...project, id: genId(), createdAt: now, updatedAt: now };
-  const projects = await getProjects();
-  await setJson(K.projects(), [...projects, p]);
-  return p;
-};
-
-export const updateProject = async (id: string, updates: Partial<Project>): Promise<void> => {
-  const projects = await getProjects();
-  await setJson(K.projects(), projects.map(p => p.id === id ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p));
-};
-
-export const deleteProject = async (id: string): Promise<void> => {
-  const projects = await getProjects();
-  await setJson(K.projects(), projects.filter(p => p.id !== id));
-};
-
-// ─── Goals ────────────────────────────────────────────────────
-export const getGoals = () => getJson<Goal[]>(K.goals(), []);
-
-export const addGoal = async (goal: Omit<Goal, 'id' | 'createdAt'>): Promise<Goal> => {
-  const g: Goal = { ...goal, id: genId(), createdAt: new Date().toISOString() };
-  const goals = await getGoals();
-  await setJson(K.goals(), [...goals, g]);
-  return g;
-};
-
-export const updateGoal = async (id: string, updates: Partial<Goal>): Promise<void> => {
-  const goals = await getGoals();
-  await setJson(K.goals(), goals.map(g => g.id === id ? { ...g, ...updates } : g));
-};
-
-export const deleteGoal = async (id: string): Promise<void> => {
-  const goals = await getGoals();
-  await setJson(K.goals(), goals.filter(g => g.id !== id));
-};
-
 // ─── Captures ─────────────────────────────────────────────────
-export const getCaptures = () => getJson<Capture[]>(K.captures(), []);
+export const getCaptures = async (): Promise<Capture[]> => {
+    try {
+        const res = await databases.listDocuments(DATABASE_ID, 'captures', [Query.limit(100), Query.orderDesc('$createdAt')]);
+        return res.documents.map(d => ({
+            ...d,
+            id: d.$id,
+            extractedTasks: d.extractedTasksJson ? JSON.parse(d.extractedTasksJson) : [],
+            extractedMemories: d.extractedMemoriesJson ? JSON.parse(d.extractedMemoriesJson) : [],
+            createdAt: d.$createdAt
+        })) as unknown as Capture[];
+    } catch { return []; }
+};
 
 export const addCapture = async (capture: Omit<Capture, 'id' | 'createdAt'>): Promise<Capture> => {
-  const c: Capture = { ...capture, id: genId(), createdAt: new Date().toISOString() };
-  const captures = await getCaptures();
-  await setJson(K.captures(), [c, ...captures]);
-  return c;
+    const doc = await databases.createDocument(DATABASE_ID, 'captures', genId(), {
+        type: capture.type,
+        status: capture.status,
+        rawText: capture.rawText || null,
+        transcript: capture.transcript || null,
+        summary: capture.summary || null,
+        extractedTasksJson: capture.extractedTasks ? JSON.stringify(capture.extractedTasks) : null,
+        extractedMemoriesJson: capture.extractedMemories ? JSON.stringify(capture.extractedMemories) : null
+    }, getUserPerms());
+    return { ...capture, id: doc.$id, createdAt: doc.$createdAt };
 };
 
 export const updateCapture = async (id: string, updates: Partial<Capture>): Promise<void> => {
-  const captures = await getCaptures();
-  await setJson(K.captures(), captures.map(c => c.id === id ? { ...c, ...updates } : c));
+    const payload: any = { ...updates };
+    if (updates.extractedTasks) payload.extractedTasksJson = JSON.stringify(updates.extractedTasks);
+    if (updates.extractedMemories) payload.extractedMemoriesJson = JSON.stringify(updates.extractedMemories);
+    delete payload.extractedTasks;
+    delete payload.extractedMemories;
+    
+    await databases.updateDocument(DATABASE_ID, 'captures', id, payload);
+};
+
+export const deleteCapture = async (id: string): Promise<void> => {
+    await databases.deleteDocument(DATABASE_ID, 'captures', id);
 };
 
 // ─── Memories ─────────────────────────────────────────────────
-export const getMemories = () => getJson<Memory[]>(K.memories(), []);
+export const getMemories = async (): Promise<Memory[]> => {
+    try {
+        const res = await databases.listDocuments(DATABASE_ID, 'memories', [Query.limit(500), Query.orderDesc('$createdAt')]);
+        return res.documents.map(d => ({
+            ...d,
+            id: d.$id,
+            createdAt: d.$createdAt
+        })) as unknown as Memory[];
+    } catch { return []; }
+};
 
 export const addMemory = async (memory: Omit<Memory, 'id' | 'createdAt'>): Promise<Memory> => {
-  const m: Memory = { ...memory, id: genId(), createdAt: new Date().toISOString() };
-  const memories = await getMemories();
-  await setJson(K.memories(), [m, ...memories]);
-  return m;
+    const doc = await databases.createDocument(DATABASE_ID, 'memories', genId(), {
+        type: memory.type,
+        content: memory.content,
+        mode: memory.mode,
+        importance: memory.importance,
+        tags: memory.tags || [],
+        sourceCaptureId: memory.sourceCaptureId || null
+    }, getUserPerms());
+    return { ...memory, id: doc.$id, createdAt: doc.$createdAt };
 };
 
-// ─── Focus Sessions ───────────────────────────────────────────
-export const getFocusSessions = () => getJson<FocusSession[]>(K.focusSessions(), []);
-
-export const addFocusSession = async (session: Omit<FocusSession, 'id'>): Promise<FocusSession> => {
-  const s: FocusSession = { ...session, id: genId() };
-  const sessions = await getFocusSessions();
-  await setJson(K.focusSessions(), [...sessions, s]);
-  return s;
+export const updateMemory = async (id: string, updates: Partial<Memory>): Promise<void> => {
+    await databases.updateDocument(DATABASE_ID, 'memories', id, updates);
 };
 
-export const updateFocusSession = async (id: string, updates: Partial<FocusSession>): Promise<void> => {
-  const sessions = await getFocusSessions();
-  await setJson(K.focusSessions(), sessions.map(s => s.id === id ? { ...s, ...updates } : s));
+export const deleteMemory = async (id: string): Promise<void> => {
+    await databases.deleteDocument(DATABASE_ID, 'memories', id);
 };
 
-export const deleteFocusSession = async (id: string): Promise<void> => {
-  const sessions = await getFocusSessions();
-  await setJson(K.focusSessions(), sessions.filter(s => s.id !== id));
+// ─── Chat Messages ──────────────────────────────────────────────
+export const getChatMessages = async (): Promise<ChatMessage[]> => {
+    try {
+        // Fallback to AsyncStorage for chat messages to save database space for now
+        const raw = await AsyncStorage.getItem(`@atlas:${_uid}:chatMessages`);
+        return raw ? JSON.parse(raw) : [];
+    } catch { return []; }
 };
-
-// ─── Journal ──────────────────────────────────────────────────
-export const getJournalEntries = () => getJson<JournalEntry[]>(K.journal(), []);
-
-export const saveJournalEntry = async (entry: Omit<JournalEntry, 'id' | 'createdAt'>): Promise<JournalEntry> => {
-  const e: JournalEntry = { ...entry, id: genId(), createdAt: new Date().toISOString() };
-  const entries = await getJournalEntries();
-  const existing = entries.findIndex(j => j.date === entry.date);
-  const updated = existing >= 0
-    ? entries.map((j, i) => i === existing ? e : j)
-    : [e, ...entries];
-  await setJson(K.journal(), updated);
-  return e;
-};
-
-// ─── Daily Plan ───────────────────────────────────────────────
-export const getDailyPlan = (date: string) => getJson<DailyPlan | null>(K.dailyPlan(date), null);
-export const saveDailyPlan = (plan: DailyPlan) => setJson(K.dailyPlan(plan.date), plan);
-
-// ─── Chat Messages ────────────────────────────────────────────
-export const getChatMessages = () => getJson<ChatMessage[]>(K.chatMessages(), []);
 
 export const addChatMessage = async (msg: Omit<ChatMessage, 'id' | 'timestamp'>): Promise<ChatMessage> => {
-  const m: ChatMessage = { ...msg, id: genId(), timestamp: new Date().toISOString() };
-  const msgs = await getChatMessages();
-  await setJson(K.chatMessages(), [...msgs, m]);
-  return m;
+    const m: ChatMessage = { ...msg, id: genId(), timestamp: new Date().toISOString() };
+    const msgs = await getChatMessages();
+    await AsyncStorage.setItem(`@atlas:${_uid}:chatMessages`, JSON.stringify([...msgs, m]));
+    return m;
 };
 
-export const clearChatMessages = () => setJson(K.chatMessages(), [] as ChatMessage[]);
+export const clearChatMessages = async (): Promise<void> => {
+    await AsyncStorage.removeItem(`@atlas:${_uid}:chatMessages`);
+};
 
-// ─── Seeding ──────────────────────────────────────────────────
-export const isSeeded = () => getJson<boolean>(K.seeded(), false);
-export const markSeeded = () => setJson(K.seeded(), true);
+// ─── Unimplemented / Stubbed ────────────────────────────────────
+// Keeping these in AsyncStorage for now to prevent massive schema bloat
+export const getProjects = async (): Promise<Project[]> => {
+  try {
+    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:projects`);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+};
+export const addProject = async (p: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>): Promise<Project> => {
+  const proj: Project = { ...p, id: genId(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+  const projs = await getProjects();
+  await AsyncStorage.setItem(`@atlas:${_uid}:projects`, JSON.stringify([...projs, proj]));
+  return proj;
+};
+export const updateProject = async (id: string, updates: Partial<Project>): Promise<void> => {
+  const projs = await getProjects();
+  const next = projs.map(p => p.id === id ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p);
+  await AsyncStorage.setItem(`@atlas:${_uid}:projects`, JSON.stringify(next));
+};
+export const deleteProject = async (id: string): Promise<void> => {
+  const projs = await getProjects();
+  await AsyncStorage.setItem(`@atlas:${_uid}:projects`, JSON.stringify(projs.filter(p => p.id !== id)));
+};
+
+export const getGoals = async (): Promise<Goal[]> => {
+  try {
+    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:goals`);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+};
+export const addGoal = async (g: Omit<Goal, 'id' | 'createdAt'>): Promise<Goal> => {
+  const goal: Goal = { ...g, id: genId(), createdAt: new Date().toISOString() };
+  const goals = await getGoals();
+  await AsyncStorage.setItem(`@atlas:${_uid}:goals`, JSON.stringify([...goals, goal]));
+  return goal;
+};
+export const updateGoal = async (id: string, updates: Partial<Goal>): Promise<void> => {
+  const goals = await getGoals();
+  const next = goals.map(g => g.id === id ? { ...g, ...updates } : g);
+  await AsyncStorage.setItem(`@atlas:${_uid}:goals`, JSON.stringify(next));
+};
+export const deleteGoal = async (id: string): Promise<void> => {
+  const goals = await getGoals();
+  await AsyncStorage.setItem(`@atlas:${_uid}:goals`, JSON.stringify(goals.filter(g => g.id !== id)));
+};
+
+export const getFocusSessions = async () => [];
+export const addFocusSession = async (s: any) => s;
+export const updateFocusSession = async () => {};
+
+export const getReviews = async (): Promise<Review[]> => {
+  try {
+    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:reviews`);
+    if (!raw) {
+      // Fallback: migrate old journals to reviews if needed, though they were stubbed.
+      return [];
+    }
+    return JSON.parse(raw);
+  } catch { return []; }
+};
+
+export const addReview = async (r: Omit<Review, 'id' | 'createdAt'>): Promise<Review> => {
+  const review: Review = { ...r, id: genId(), createdAt: new Date().toISOString() };
+  const reviews = await getReviews();
+  await AsyncStorage.setItem(`@atlas:${_uid}:reviews`, JSON.stringify([...reviews, review]));
+  return review;
+};
+
+export const updateReview = async (id: string, updates: Partial<Review>): Promise<void> => {
+  const reviews = await getReviews();
+  const next = reviews.map(r => r.id === id ? { ...r, ...updates } : r);
+  await AsyncStorage.setItem(`@atlas:${_uid}:reviews`, JSON.stringify(next));
+};
+
+export const deleteReview = async (id: string): Promise<void> => {
+  const reviews = await getReviews();
+  await AsyncStorage.setItem(`@atlas:${_uid}:reviews`, JSON.stringify(reviews.filter(r => r.id !== id)));
+};
+
+export const getDailyPlan = async () => null;
+export const saveDailyPlan = async () => {};
+
+export const getDailyDirective = async (): Promise<DailyDirective | null> => {
+  try {
+    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:dailyDirective`);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+};
+export const saveDailyDirective = async (d: DailyDirective) => {
+  await AsyncStorage.setItem(`@atlas:${_uid}:dailyDirective`, JSON.stringify(d));
+};
+
+export const isSeeded = async () => {
+    const val = await AsyncStorage.getItem(`@atlas:${_uid}:seeded`);
+    return val === 'true';
+};
+export const markSeeded = async () => {
+    await AsyncStorage.setItem(`@atlas:${_uid}:seeded`, 'true');
+};
+
+// ─── Habits ───────────────────────────────────────────────────
+export const getHabits = async (): Promise<Habit[]> => {
+    try {
+        const res = await databases.listDocuments(DATABASE_ID, 'habits', [Query.limit(100)]);
+        return res.documents.map(d => {
+            let freq = d.frequency;
+            let desc = d.description || '';
+            if (desc.includes('[FREQ:')) {
+                const match = desc.match(/\[FREQ:(.*?)\](.*)/);
+                if (match) {
+                    freq = match[1];
+                    desc = match[2].trim();
+                }
+            }
+            return {
+                ...d,
+                id: d.$id,
+                frequency: freq,
+                description: desc || undefined,
+                createdAt: d.$createdAt
+            };
+        }) as unknown as Habit[];
+    } catch { return []; }
+};
+
+export const addHabit = async (habit: Omit<Habit, 'id' | 'createdAt'>): Promise<Habit> => {
+    let appwriteFreq = habit.frequency || 'daily';
+    let desc = habit.description || '';
+    
+    if (!['daily', 'weekly', 'monthly', 'yearly'].includes(appwriteFreq.toLowerCase())) {
+        desc = `[FREQ:${appwriteFreq}] ${desc}`.trim();
+        appwriteFreq = 'weekly';
+    } else {
+        appwriteFreq = appwriteFreq.toLowerCase();
+    }
+
+    const payload: any = {
+        habitName: habit.habitName,
+        frequency: appwriteFreq,
+        habitType: habit.habitType || 'build',
+        goal: 'None',
+        reminderInterval: 1,
+        difficultyLevel: 'easy',
+        isPublic: false,
+    };
+    if (desc) payload.description = desc;
+    if (habit.durationMinutes) payload.durationMinutes = habit.durationMinutes;
+    if (habit.Color) payload.Color = habit.Color;
+    if (habit.lifeAreaId) payload.lifeAreaId = habit.lifeAreaId;
+
+    const doc = await databases.createDocument(DATABASE_ID, 'habits', genId(), payload, getUserPerms());
+    return { ...habit, id: doc.$id, createdAt: doc.$createdAt } as unknown as Habit;
+};
+
+export const updateHabit = async (id: string, updates: Partial<Habit>): Promise<void> => {
+    let payload: any = { ...updates };
+    
+    // If updating frequency, we must fetch the current habit to handle the description packing
+    if (updates.frequency) {
+        const current = (await getHabits()).find(h => h.id === id);
+        let appwriteFreq = updates.frequency;
+        let desc = updates.description !== undefined ? updates.description : (current?.description || '');
+        
+        if (!['daily', 'weekly', 'monthly', 'yearly'].includes(appwriteFreq.toLowerCase())) {
+            payload.description = `[FREQ:${appwriteFreq}] ${desc}`.trim();
+            payload.frequency = 'weekly';
+        } else {
+            payload.frequency = appwriteFreq.toLowerCase();
+            payload.description = desc || null;
+        }
+    }
+    
+    await databases.updateDocument(DATABASE_ID, 'habits', id, payload);
+};
+
+export const deleteHabit = async (id: string): Promise<void> => {
+    // Delete associated logs
+    const logs = await getHabitLogs();
+    const logsToDelete = logs.filter(l => l.habitId === id);
+    for (const log of logsToDelete) {
+        await deleteHabitLog(log.id);
+    }
+    await databases.deleteDocument(DATABASE_ID, 'habits', id);
+};
+
+// ─── Habit Logs ───────────────────────────────────────────────
+export const getHabitLogs = async (): Promise<HabitLog[]> => {
+    try {
+        const res = await databases.listDocuments(DATABASE_ID, 'habit_logs', [Query.limit(500), Query.orderDesc('date')]);
+        return res.documents.map(d => ({
+            ...d,
+            id: d.$id,
+            createdAt: d.$createdAt
+        })) as unknown as HabitLog[];
+    } catch { return []; }
+};
+
+export const addHabitLog = async (log: Omit<HabitLog, 'id' | 'createdAt'>): Promise<HabitLog> => {
+    const payload: any = {
+        habitId: log.habitId,
+        date: log.date,
+    };
+    if (log.completionStatus) {
+        payload.completionStatus = log.completionStatus === 'done' ? 'completed' : log.completionStatus;
+    } else {
+        payload.completionStatus = 'completed';
+    }
+    if (log.notes !== undefined) payload.notes = log.notes;
+    if (log.actualDurationMinutes !== undefined) payload.actualDurationMinutes = log.actualDurationMinutes;
+    if (log.motivationLevel !== undefined) payload.motivationLevel = log.motivationLevel;
+    if (log.mood !== undefined) payload.mood = log.mood;
+
+    const doc = await databases.createDocument(DATABASE_ID, 'habit_logs', genId(), payload, getUserPerms());
+    return { ...log, id: doc.$id, createdAt: doc.$createdAt } as unknown as HabitLog;
+};
+
+export const updateHabitLog = async (id: string, updates: Partial<HabitLog>): Promise<void> => {
+    const payload: any = { ...updates };
+    if (payload.id) delete payload.id;
+    if (payload.createdAt) delete payload.createdAt;
+    if (payload.completionStatus === 'done') payload.completionStatus = 'completed';
+    
+    await databases.updateDocument(DATABASE_ID, 'habit_logs', id, payload);
+};
+
+export const deleteHabitLog = async (id: string): Promise<void> => {
+    await databases.deleteDocument(DATABASE_ID, 'habit_logs', id);
+};
+
+// ─── Custom API Settings ───────────────────────────────────────
+export interface CustomApiKeys {
+  relayServerUrl?: string;
+  relayApiKey?: string;
+  githubKey?: string;
+  githubModel?: string;
+  groqKey?: string;
+  groqModel?: string;
+  openRouterKey?: string;
+  openRouterModel?: string;
+  nvidiaKey?: string;
+  nvidiaModel?: string;
+}
+
+export const getCustomApiKeys = async (): Promise<CustomApiKeys> => {
+  try {
+    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:customApiKeys`);
+    return raw ? JSON.parse(raw) : {};
+  } catch { return {}; }
+};
+
+export const saveCustomApiKeys = async (keys: CustomApiKeys) => {
+  await AsyncStorage.setItem(`@atlas:${_uid}:customApiKeys`, JSON.stringify(keys));
+};
+
+export const wipeAllData = async () => {
+  // Clear Local Storage (except API keys)
+  const keysToClear = [
+    'lifeAreas', 'chatMessages', 'projects', 'goals', 'reviews', 'dailyDirective', 'seeded'
+  ];
+  for (const k of keysToClear) {
+    await AsyncStorage.removeItem(`@atlas:${_uid}:${k}`);
+  }
+
+  // Clear Appwrite Collections
+  const collections = ['tags', 'tasks', 'captures', 'memories', 'habits', 'habit_logs'];
+  for (const coll of collections) {
+    try {
+      let hasMore = true;
+      while (hasMore) {
+        // Omitting Query.limit to avoid any potential Appwrite query index/validation errors
+        const res = await databases.listDocuments(DATABASE_ID, coll);
+        for (const doc of res.documents) {
+          await databases.deleteDocument(DATABASE_ID, coll, doc.$id);
+        }
+        if (res.documents.length === 0) hasMore = false;
+      }
+    } catch (e) {
+      console.warn(`Failed to clear collection ${coll}:`, e);
+    }
+  }
+};

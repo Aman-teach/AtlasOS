@@ -16,7 +16,6 @@ function TabsLayout() {
       <Tabs.Screen name="capture" options={{ title: 'Capture' }} />
       <Tabs.Screen name="atlas" options={{ title: 'Atlas' }} />
       <Tabs.Screen name="brain" options={{ title: 'Brain' }} />
-      <Tabs.Screen name="reflect" options={{ title: 'Reflect' }} />
     </Tabs>
   );
 }

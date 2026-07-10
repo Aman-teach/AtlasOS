@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Platform, Alert, Modal } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Search, Plus, Compass, Sun, Calendar, CalendarClock, CheckCircle, BarChart2, LucideIcon } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
 import { TaskListHeader } from '@/components/tasks/TaskListHeader';
@@ -10,8 +10,11 @@ import { TaskListHeader } from '@/components/tasks/TaskListHeader';
 export default function TasksDirectoryScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { tags, tasks } = useAtlas();
+  const { tags, tasks, addTag, deleteTag } = useAtlas();
   const [search, setSearch] = useState('');
+  
+  const [isCreatingTag, setIsCreatingTag] = useState(false);
+  const [newTagName, setNewTagName] = useState('');
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
 
@@ -36,36 +39,56 @@ export default function TasksDirectoryScreen() {
   const timeSpentMinutes = tasks.reduce((sum, t) => sum + (t.accumulatedFocusMin || 0), 0);
   const completedCount = tasks.filter(t => t.status === 'done').length;
 
-  const NavItem = ({ icon, label, filter, color, route }: { icon: keyof typeof Ionicons.glyphMap, label: string, filter?: string, color: string, route?: string }) => {
+  const NavCard = ({ IconComponent, label, filter, color, route, fullWidth }: { IconComponent: LucideIcon, label: string, filter?: string, color: string, route?: string, fullWidth?: boolean }) => {
     const count = filter ? getCount(filter) : 0;
     return (
       <Pressable 
-        style={styles.navItem} 
+        style={({ pressed }) => [
+          styles.navCard, 
+          { backgroundColor: colors.card, borderColor: colors.border, width: fullWidth ? '100%' : '48%' },
+          pressed && { opacity: 0.8 }
+        ]} 
         onPress={() => {
           if (route) router.push(route as any);
           else router.push(`/(tabs)/tasks/list?filter=${filter}`);
         }}
       >
-        <Ionicons name={icon} size={24} color={color} style={styles.navIcon} />
-        <Text style={[styles.navLabel, { color: colors.foreground }]}>{label}</Text>
+        <View style={[styles.navCardIcon, { backgroundColor: color + '15' }]}>
+          <IconComponent size={24} color={color} strokeWidth={2} />
+        </View>
+        <Text style={[styles.navCardLabel, { color: colors.foreground }]}>{label}</Text>
         {count > 0 && (
-          <Text style={[styles.navCount, { color: colors.mutedForeground }]}>{count}</Text>
+          <Text style={[styles.navCardCount, { color: colors.foreground }]}>{count}</Text>
         )}
       </Pressable>
     );
   };
 
-  const TagItem = ({ tag }: { tag: any }) => {
+  const TagPill = ({ tag }: { tag: any }) => {
     const count = tasks.filter(t => t.status !== 'done' && t.tagIds?.includes(tag.id)).length;
     return (
       <Pressable 
-        style={styles.navItem} 
+        style={({ pressed }) => [
+          styles.tagPill, 
+          { backgroundColor: tag.color + '15', borderColor: tag.color + '30' },
+          pressed && { opacity: 0.8 }
+        ]} 
         onPress={() => router.push(`/(tabs)/tasks/list?tagId=${tag.id}`)}
+        onLongPress={() => {
+          Alert.alert(
+            'Delete Tag',
+            `Are you sure you want to delete "${tag.name}"?`,
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { text: 'Delete', style: 'destructive', onPress: () => deleteTag(tag.id) }
+            ]
+          );
+        }}
       >
-        <Ionicons name="pricetag" size={20} color={tag.color} style={styles.navIcon} />
-        <Text style={[styles.navLabel, { color: colors.foreground }]}>{tag.name}</Text>
+        <View style={[styles.tagDot, { backgroundColor: tag.color }]} />
+        <Text style={[styles.tagPillLabel, { color: tag.color }]}>{tag.name}</Text>
         {count > 0 && (
-          <Text style={[styles.navCount, { color: colors.mutedForeground }]}>{count}</Text>
+          <Text style={[styles.tagPillCount, { color: tag.color }]}>{count}</Text>
         )}
       </Pressable>
     );
@@ -78,7 +101,7 @@ export default function TasksDirectoryScreen() {
           Tasks
         </Text>
         <Pressable onPress={() => router.push('/stats')} hitSlop={10}>
-          <Ionicons name="stats-chart" size={24} color={colors.primary} />
+          <BarChart2 size={24} color={colors.primary} strokeWidth={2} />
         </Pressable>
       </View>
 
@@ -94,7 +117,7 @@ export default function TasksDirectoryScreen() {
         />
 
         <View style={[styles.searchContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Ionicons name="search" size={20} color={colors.mutedForeground} />
+          <Search size={20} color={colors.mutedForeground} strokeWidth={2} />
           <TextInput 
             placeholder="Search"
             placeholderTextColor={colors.mutedForeground}
@@ -104,28 +127,68 @@ export default function TasksDirectoryScreen() {
           />
         </View>
 
-        <View style={styles.section}>
-          <NavItem icon="sunny-outline" label="Today" filter="today" color={colors.craftColor} />
-          <NavItem icon="partly-sunny-outline" label="Tomorrow" filter="tomorrow" color={colors.businessColor} />
-          <NavItem icon="calendar-outline" label="Planned" filter="planned" color={colors.primary} />
-          <NavItem icon="calendar" label="Calendar" color={colors.healthColor} route="/(tabs)/tasks/calendar" />
-          <NavItem icon="checkmark-circle-outline" label="Completed" filter="completed" color={colors.mutedForeground} route="/(tabs)/tasks/completed" />
+        <View style={styles.grid}>
+          <NavCard IconComponent={Compass} label="Plan Week" color={colors.mindColor} route="/(tabs)/tasks/plan" fullWidth />
+          <NavCard IconComponent={Sun} label="Today" filter="today" color={colors.craftColor} />
+          <NavCard IconComponent={Calendar} label="Tomorrow" filter="tomorrow" color={colors.businessColor} />
+          <NavCard IconComponent={CalendarClock} label="Planned" filter="planned" color={colors.primary} />
+          <NavCard IconComponent={Calendar} label="Calendar" color={colors.healthColor} route="/(tabs)/tasks/calendar" />
+          <NavCard IconComponent={CheckCircle} label="Completed" filter="completed" color={colors.mutedForeground} fullWidth />
         </View>
 
         <View style={styles.divider} />
+        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>My Tags</Text>
 
-        <View style={styles.section}>
+        <View style={styles.tagsGrid}>
           {tags.map(tag => (
-            <TagItem key={tag.id} tag={tag} />
+            <TagPill key={tag.id} tag={tag} />
           ))}
 
-          <Pressable style={styles.createTagBtn} onPress={() => {/* TODO */}}>
-            <Ionicons name="add" size={24} color={colors.primary} />
-            <Text style={[styles.createTagText, { color: colors.primary }]}>Create Tag</Text>
+          <Pressable style={({ pressed }) => [styles.createTagPill, { borderColor: colors.border }, pressed && { opacity: 0.7 }]} onPress={() => setIsCreatingTag(true)}>
+            <Plus size={16} color={colors.mutedForeground} strokeWidth={2.5} />
+            <Text style={[styles.createTagText, { color: colors.mutedForeground }]}>Add Tag</Text>
           </Pressable>
         </View>
 
       </ScrollView>
+
+      {/* Create Tag Modal */}
+      <Modal visible={isCreatingTag} transparent animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.background, borderColor: colors.border }]}>
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Create New Tag</Text>
+            
+            <TextInput
+              style={[styles.modalInput, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]}
+              placeholder="Tag Name"
+              placeholderTextColor={colors.mutedForeground}
+              value={newTagName}
+              onChangeText={setNewTagName}
+              autoFocus
+            />
+
+            <View style={styles.modalActions}>
+              <Pressable style={[styles.modalBtn, { backgroundColor: colors.card }]} onPress={() => {
+                setIsCreatingTag(false);
+                setNewTagName('');
+              }}>
+                <Text style={{ color: colors.foreground, fontFamily: 'Inter_500Medium' }}>Cancel</Text>
+              </Pressable>
+              
+              <Pressable style={[styles.modalBtn, { backgroundColor: colors.primary }]} onPress={async () => {
+                if (!newTagName.trim()) return;
+                const TAG_COLORS = ['#3498DB', '#E74C3C', '#2ECC71', '#F1C40F', '#9B59B6', '#E67E22', '#1ABC9C', '#34495E'];
+                const randomColor = TAG_COLORS[Math.floor(Math.random() * TAG_COLORS.length)];
+                await addTag({ name: newTagName.trim(), color: randomColor });
+                setIsCreatingTag(false);
+                setNewTagName('');
+              }}>
+                <Text style={{ color: '#fff', fontFamily: 'Inter_600SemiBold' }}>Create</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -152,40 +215,132 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: 'Inter_400Regular',
   },
-  section: {
-    gap: 8,
+  grid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 12,
+    justifyContent: 'space-between',
   },
-  navItem: {
+  navCard: {
+    borderRadius: 16,
+    borderWidth: 1,
+    padding: 16,
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    minHeight: 110,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  navCardIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  navCardLabel: {
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  navCardCount: {
+    fontSize: 24,
+    fontFamily: 'Inter_700Bold',
+    position: 'absolute',
+    top: 16,
+    right: 16,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontFamily: 'Inter_700Bold',
+    marginBottom: 16,
+  },
+  tagsGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  tagPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 44,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    gap: 6,
   },
-  navIcon: {
-    width: 32,
+  tagDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
   },
-  navLabel: {
-    flex: 1,
-    fontSize: 16,
-    fontFamily: 'Inter_500Medium',
+  tagPillLabel: {
+    fontSize: 14,
+    fontFamily: 'Inter_600SemiBold',
   },
-  navCount: {
-    fontSize: 15,
+  tagPillCount: {
+    fontSize: 14,
     fontFamily: 'Inter_400Regular',
+    opacity: 0.7,
+  },
+  createTagPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    gap: 4,
+  },
+  createTagText: {
+    fontSize: 14,
+    fontFamily: 'Inter_500Medium',
   },
   divider: {
     height: 1,
-    backgroundColor: '#00000010', // Light enough for both modes temporarily
-    marginVertical: 16,
+    backgroundColor: '#00000015',
+    marginVertical: 24,
   },
-  createTagBtn: {
-    flexDirection: 'row',
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'center',
     alignItems: 'center',
-    height: 44,
-    marginTop: 8,
+    padding: 24,
   },
-  createTagText: {
+  modalContent: {
+    width: '100%',
+    padding: 24,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontFamily: 'Inter_700Bold',
+    marginBottom: 16,
+  },
+  modalInput: {
+    height: 48,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 16,
     fontSize: 16,
-    fontFamily: 'Inter_500Medium',
-    marginLeft: 8,
+    fontFamily: 'Inter_400Regular',
+    marginBottom: 24,
+  },
+  modalActions: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 12,
+  },
+  modalBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 8,
   }
 });

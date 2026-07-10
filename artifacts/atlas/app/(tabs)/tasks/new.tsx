@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import { View, Text, ScrollView, StyleSheet, Pressable, TextInput, ActivityIndicator, Modal, TouchableWithoutFeedback } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
 import type { TaskPriority, RecurrenceRule } from '@/types/atlas';
 import { Calendar, DateData } from 'react-native-calendars';
 import { scheduleReminderNotification } from '@/utils/notifications';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 // Helper to get YYYY-MM-DD
 function getLocalYMD(d: Date) {
@@ -17,7 +18,9 @@ function getLocalYMD(d: Date) {
 }
 
 export default function NewTaskModal() {
+  const { projectId, lifeAreaId, editTaskId } = useLocalSearchParams<{ projectId?: string, lifeAreaId?: string, editTaskId?: string }>();
   const colors = useColors();
+  const insets = useSafeAreaInsets();
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [scheduledFor, setScheduledFor] = useState('');
@@ -31,10 +34,54 @@ export default function NewTaskModal() {
   const [isDatePickerVisible, setDatePickerVisible] = useState(false);
   const [tempDate, setTempDate] = useState(''); // Used inside modal before hitting Done
 
+  const [isTimePickerVisible, setTimePickerVisible] = useState(false);
+  const [tempHour, setTempHour] = useState('12');
+  const [tempMinute, setTempMinute] = useState('00');
+  const [tempAmPm, setTempAmPm] = useState<'AM'|'PM'>('PM');
+
+  const displayTime = React.useMemo(() => {
+    if (!reminderTime) return 'Time...';
+    const parts = reminderTime.split(':');
+    if (parts.length !== 2) return reminderTime;
+    const h = parseInt(parts[0], 10);
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const h12 = h % 12 || 12;
+    return `${h12}:${parts[1]} ${ampm}`;
+  }, [reminderTime]);
+
   const [isCreatingTag, setIsCreatingTag] = useState(false);
   const [newTagName, setNewTagName] = useState('');
 
-  const { addTask, tags, addTag } = useAtlas();
+  const { addTask, updateTask, tasks, tags, addTag } = useAtlas();
+
+  // Load existing task data if in edit mode
+  React.useEffect(() => {
+    if (editTaskId) {
+      const existingTask = tasks.find(t => t.id === editTaskId);
+      if (existingTask) {
+        setTitle(existingTask.title);
+        setNotes(existingTask.notes || '');
+        setScheduledFor(existingTask.scheduledFor || '');
+        setPriority(existingTask.priority || 'medium');
+        if (existingTask.estimateMin && existingTask.defaultFocusMin) {
+           setEstimate(String(existingTask.defaultFocusMin));
+           setSessionCount(Math.ceil(existingTask.estimateMin / existingTask.defaultFocusMin));
+        } else if (existingTask.estimateMin) {
+           setEstimate('25');
+           setSessionCount(Math.ceil(existingTask.estimateMin / 25));
+        }
+        setSelectedTagIds(existingTask.tagIds || []);
+        setRecurrence(existingTask.recurrenceRule || 'none');
+        
+        if (existingTask.reminderTime) {
+           const d = new Date(existingTask.reminderTime);
+           if (!isNaN(d.getTime())) {
+             setReminderTime(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`);
+           }
+        }
+      }
+    }
+  }, [editTaskId]);
 
   const handleSave = async () => {
     if (!title.trim()) return;
@@ -58,19 +105,28 @@ export default function NewTaskModal() {
         }
       }
 
-      await addTask({
+      const taskData = {
         title: title.trim(),
         notes: notes.trim() || undefined,
         scheduledFor: scheduledFor.trim() || undefined,
-        status: 'todo',
         priority,
         leverageScore: priority === 'high' ? 80 : priority === 'medium' ? 50 : 20,
         estimateMin: estimate ? parseInt(estimate, 10) * sessionCount : undefined,
+        defaultFocusMin: estimate ? parseInt(estimate, 10) : undefined,
         tagIds: selectedTagIds.length > 0 ? selectedTagIds : undefined,
         recurrenceRule: recurrence,
         reminderTime: finalReminderTime,
         reminderNotificationId: reminderNotifId,
-      });
+        projectId,
+        lifeAreaId,
+      };
+
+      if (editTaskId) {
+         await updateTask(editTaskId, taskData);
+      } else {
+         await addTask({ ...taskData, status: 'todo' });
+      }
+
       router.back();
     } finally {
       setAddLoading(false);
@@ -126,19 +182,17 @@ export default function NewTaskModal() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { borderBottomColor: colors.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={8}>
+      <View style={[styles.header, { backgroundColor: colors.background, paddingTop: insets.top }]}>
+        <Pressable onPress={() => router.back()} hitSlop={12}>
           <Text style={{ color: colors.primary, fontSize: 16 }}>Cancel</Text>
         </Pressable>
-        <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: 'Inter_600SemiBold' }]}>
-          New Task
-        </Text>
-        <Pressable onPress={handleSave} disabled={!title.trim() || addLoading} hitSlop={8}>
+        <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>{editTaskId ? 'Edit Task' : 'New Task'}</Text>
+        <Pressable onPress={handleSave} disabled={addLoading || !title.trim()} hitSlop={12}>
           {addLoading ? (
-            <ActivityIndicator color={colors.primary} size="small" />
+            <ActivityIndicator size="small" color={colors.primary} />
           ) : (
-            <Text style={{ color: title.trim() ? colors.primary : colors.mutedForeground, fontSize: 16, fontFamily: 'Inter_600SemiBold' }}>
-              Save
+            <Text style={{ color: title.trim() ? colors.primary : colors.mutedForeground, fontFamily: 'Inter_600SemiBold', fontSize: 16 }}>
+              {editTaskId ? 'Save' : 'Create'}
             </Text>
           )}
         </Pressable>
@@ -230,17 +284,28 @@ export default function NewTaskModal() {
               </Text>
             </Pressable>
 
-            <View style={{ width: 100, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 11, paddingHorizontal: 12 }}>
-              <TextInput
-                value={reminderTime}
-                onChangeText={setReminderTime}
-                placeholder="14:30"
-                placeholderTextColor={colors.mutedForeground}
-                maxLength={5}
-                style={{ flex: 1, height: 46, color: colors.foreground, fontFamily: 'Inter_400Regular', fontSize: 15 }}
-              />
+            <Pressable 
+              style={{ width: 115, height: 46, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: 11, paddingHorizontal: 12 }}
+              onPress={() => {
+                if (reminderTime) {
+                  const [hh, mm] = reminderTime.split(':');
+                  const h = parseInt(hh, 10);
+                  setTempAmPm(h >= 12 ? 'PM' : 'AM');
+                  setTempHour(String(h % 12 || 12).padStart(2, '0'));
+                  setTempMinute(mm);
+                } else {
+                  setTempHour('12');
+                  setTempMinute('00');
+                  setTempAmPm('PM');
+                }
+                setTimePickerVisible(true);
+              }}
+            >
+              <Text style={{ flex: 1, color: reminderTime ? colors.foreground : colors.mutedForeground, fontFamily: 'Inter_400Regular', fontSize: 14 }}>
+                {displayTime}
+              </Text>
               <Ionicons name="notifications-outline" size={16} color={colors.mutedForeground} />
-            </View>
+            </Pressable>
           </View>
         </View>
 
@@ -338,6 +403,93 @@ export default function NewTaskModal() {
 
       </ScrollView>
 
+      {/* Time Picker Modal */}
+      <Modal
+        visible={isTimePickerVisible}
+        transparent={true}
+        animationType="fade"
+        onRequestClose={() => setTimePickerVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <TouchableWithoutFeedback onPress={() => setTimePickerVisible(false)}>
+            <View style={StyleSheet.absoluteFill} />
+          </TouchableWithoutFeedback>
+          
+          <View style={[styles.modalContent, { backgroundColor: colors.background, alignItems: 'center' }]}>
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Set Reminder Time</Text>
+            
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginVertical: 24 }}>
+              <TextInput 
+                value={tempHour}
+                onChangeText={t => setTempHour(t.replace(/[^0-9]/g, '').slice(0, 2))}
+                keyboardType="number-pad"
+                style={[styles.input, { width: 60, height: 60, fontSize: 24, textAlign: 'center', backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]}
+                onBlur={() => {
+                  let val = parseInt(tempHour || '12', 10);
+                  if (val > 12) val = 12;
+                  if (val < 1) val = 1;
+                  setTempHour(String(val).padStart(2, '0'));
+                }}
+              />
+              <Text style={{ fontSize: 24, color: colors.foreground, fontFamily: 'Inter_700Bold' }}>:</Text>
+              <TextInput 
+                value={tempMinute}
+                onChangeText={t => setTempMinute(t.replace(/[^0-9]/g, '').slice(0, 2))}
+                keyboardType="number-pad"
+                style={[styles.input, { width: 60, height: 60, fontSize: 24, textAlign: 'center', backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]}
+                onBlur={() => {
+                  let val = parseInt(tempMinute || '0', 10);
+                  if (val > 59) val = 59;
+                  setTempMinute(String(val).padStart(2, '0'));
+                }}
+              />
+              
+              <View style={{ marginLeft: 12, gap: 8 }}>
+                <Pressable 
+                  onPress={() => setTempAmPm('AM')}
+                  style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: tempAmPm === 'AM' ? colors.primary : colors.card, borderWidth: 1, borderColor: tempAmPm === 'AM' ? colors.primary : colors.border }}
+                >
+                  <Text style={{ color: tempAmPm === 'AM' ? '#fff' : colors.mutedForeground, fontFamily: 'Inter_600SemiBold', fontSize: 12 }}>AM</Text>
+                </Pressable>
+                <Pressable 
+                  onPress={() => setTempAmPm('PM')}
+                  style={{ paddingVertical: 8, paddingHorizontal: 12, borderRadius: 8, backgroundColor: tempAmPm === 'PM' ? colors.primary : colors.card, borderWidth: 1, borderColor: tempAmPm === 'PM' ? colors.primary : colors.border }}
+                >
+                  <Text style={{ color: tempAmPm === 'PM' ? '#fff' : colors.mutedForeground, fontFamily: 'Inter_600SemiBold', fontSize: 12 }}>PM</Text>
+                </Pressable>
+              </View>
+            </View>
+
+            <View style={[styles.modalActions, { width: '100%' }]}>
+              <Pressable 
+                style={[styles.modalBtn, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}
+                onPress={() => {
+                   setReminderTime('');
+                   setTimePickerVisible(false);
+                }}
+              >
+                <Text style={[styles.modalBtnText, { color: colors.foreground }]}>Clear</Text>
+              </Pressable>
+              
+              <Pressable 
+                style={[styles.modalBtn, { backgroundColor: colors.primary }]}
+                onPress={() => {
+                  let h = parseInt(tempHour || '12', 10);
+                  if (tempAmPm === 'PM' && h !== 12) h += 12;
+                  if (tempAmPm === 'AM' && h === 12) h = 0;
+                  const hh = String(h).padStart(2, '0');
+                  const mm = String(parseInt(tempMinute || '0', 10)).padStart(2, '0');
+                  setReminderTime(`${hh}:${mm}`);
+                  setTimePickerVisible(false);
+                }}
+              >
+                <Text style={[styles.modalBtnText, { color: '#fff' }]}>Done</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* Due Date Modal */}
       <Modal
         visible={isDatePickerVisible}
@@ -411,7 +563,7 @@ export default function NewTaskModal() {
               />
             </View>
 
-            <View style={styles.modalActions}>
+            <View style={[styles.modalActions, { width: '100%' }]}>
               <Pressable 
                 style={[styles.modalBtn, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}
                 onPress={() => setDatePickerVisible(false)}

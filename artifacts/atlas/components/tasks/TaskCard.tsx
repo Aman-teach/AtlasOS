@@ -1,7 +1,8 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { Check, Clock, Zap, Timer, Trash2 } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
+import { UI, Fonts } from '@/constants/theme';
 import type { Task, Tag } from '@/types/atlas';
 import * as Haptics from 'expo-haptics';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
@@ -35,9 +36,10 @@ export function TaskCard({ task, tags = [], onComplete, onPress, onFocus, onDele
       <Pressable
         onPress={onPress}
         style={[styles.card, {
-          backgroundColor: colors.card,
+          backgroundColor: '#FFFFFF', // Clean white background for cards
           borderColor: colors.border,
           opacity: isDone ? 0.5 : 1,
+          ...UI.shadow.card,
         }]}
       >
         <Pressable onPress={handleComplete} style={styles.checkBtn} hitSlop={8}>
@@ -48,7 +50,7 @@ export function TaskCard({ task, tags = [], onComplete, onPress, onFocus, onDele
               backgroundColor: isDone ? colors.primary : 'transparent',
             }
           ]}>
-            {isDone && <Ionicons name="checkmark" size={12} color={colors.primaryForeground} />}
+            {isDone && <Check size={12} color={colors.primaryForeground} strokeWidth={3} />}
           </View>
         </Pressable>
 
@@ -57,7 +59,8 @@ export function TaskCard({ task, tags = [], onComplete, onPress, onFocus, onDele
             style={[styles.title, {
               color: colors.foreground,
               textDecorationLine: isDone ? 'line-through' : 'none',
-              fontFamily: 'Inter_500Medium',
+              fontFamily: Fonts.Body.medium,
+              fontSize: Fonts.Size.body,
             }]}
             numberOfLines={2}
           >
@@ -78,7 +81,7 @@ export function TaskCard({ task, tags = [], onComplete, onPress, onFocus, onDele
             </View>
             {task.estimateMin && (
               <View style={styles.estimate}>
-                <Ionicons name="time-outline" size={11} color={colors.mutedForeground} />
+                <Clock size={11} color={colors.mutedForeground} strokeWidth={2} />
                 <Text style={[styles.estimateText, { color: colors.mutedForeground }]}>
                   {task.estimateMin}m
                 </Text>
@@ -86,7 +89,7 @@ export function TaskCard({ task, tags = [], onComplete, onPress, onFocus, onDele
             )}
             {!!task.accumulatedFocusMin && (
               <View style={styles.estimate}>
-                <Ionicons name="flash-outline" size={11} color={colors.primary} />
+                <Zap size={11} color={colors.primary} strokeWidth={2} />
                 <Text style={[styles.estimateText, { color: colors.primary }]}>
                   {task.accumulatedFocusMin}m focused
                 </Text>
@@ -97,11 +100,11 @@ export function TaskCard({ task, tags = [], onComplete, onPress, onFocus, onDele
 
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <Pressable onPress={onFocus} style={styles.focusBtn} hitSlop={8}>
-            <Ionicons name="timer-outline" size={20} color={colors.primary} />
+            <Timer size={20} color={colors.primary} strokeWidth={2} />
           </Pressable>
           {onDelete && (
             <Pressable onPress={onDelete} style={styles.focusBtn} hitSlop={8}>
-              <Ionicons name="trash-outline" size={18} color="#e74c3c" />
+              <Trash2 size={18} color="#e74c3c" strokeWidth={2} />
             </Pressable>
           )}
         </View>
@@ -115,32 +118,32 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    paddingHorizontal: 14,
-    paddingVertical: 13,
-    marginBottom: 8,
-    gap: 10,
+    borderRadius: UI.radius,
+    borderWidth: UI.border.width,
+    paddingHorizontal: UI.padding.card,
+    paddingVertical: UI.spacing.md,
+    marginBottom: UI.spacing.sm,
+    gap: UI.spacing.sm,
   },
-  checkBtn: { padding: 2 },
+  checkBtn: { padding: 4 },
   check: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
     borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  content: { flex: 1, gap: 5 },
-  title: { fontSize: 14, lineHeight: 20 },
-  meta: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, alignItems: 'center' },
+  content: { flex: 1, gap: UI.spacing.xs },
+  title: { lineHeight: 22 },
+  meta: { flexDirection: 'row', flexWrap: 'wrap', gap: UI.spacing.xs, alignItems: 'center' },
   badge: {
-    paddingHorizontal: 7,
-    paddingVertical: 2,
-    borderRadius: 4,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 6,
   },
-  badgeText: { fontSize: 10, fontFamily: 'Inter_600SemiBold', letterSpacing: 0.2 },
-  estimate: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  estimateText: { fontSize: 10, fontFamily: 'Inter_400Regular' },
-  focusBtn: { padding: 4 },
+  badgeText: { fontSize: Fonts.Size.meta - 2, fontFamily: Fonts.Body.semiBold, letterSpacing: 0.2 },
+  estimate: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  estimateText: { fontSize: Fonts.Size.meta - 1, fontFamily: Fonts.Body.regular },
+  focusBtn: { padding: UI.spacing.xs },
 });

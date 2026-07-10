@@ -9,8 +9,10 @@ import {
   Inter_500Medium,
   Inter_600SemiBold,
   Inter_700Bold,
-  useFonts,
+  useFonts as useInterFonts,
 } from '@expo-google-fonts/inter';
+import { Teko_400Regular, Teko_600SemiBold, useFonts as useTeko } from '@expo-google-fonts/teko';
+import { useFonts as useCustomFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { AuthProvider } from '@/context/AuthContext';
@@ -21,12 +23,24 @@ SplashScreen.preventAutoHideAsync();
 const queryClient = new QueryClient();
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({
+  const [interLoaded, interError] = useInterFonts({
     Inter_400Regular,
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
   });
+
+  const [switzerLoaded, switzerError] = useCustomFonts({
+    'Switzer-Regular': require('../assets/fonts/Switzer-Regular.otf'),
+    'Switzer-Medium': require('../assets/fonts/Switzer-Medium.otf'),
+    'Switzer-SemiBold': require('../assets/fonts/Switzer-Semibold.otf'),
+    'Switzer-Bold': require('../assets/fonts/Switzer-Bold.otf'),
+  });
+
+  const [tekoLoaded, tekoError] = useTeko({ Teko_400Regular, Teko_600SemiBold });
+
+  const fontsLoaded = interLoaded && switzerLoaded && tekoLoaded;
+  const fontError = interError || switzerError || tekoError;
 
   useEffect(() => {
     if (fontsLoaded || fontError) {
@@ -50,6 +64,7 @@ export default function RootLayout() {
                     <Stack.Screen name="task/[id]" options={{ animation: 'slide_from_right' }} />
                     <Stack.Screen name="memory/[id]" options={{ animation: 'slide_from_right' }} />
                     <Stack.Screen name="focus/[id]" options={{ animation: 'slide_from_bottom' }} />
+                    <Stack.Screen name="session" options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
                   </Stack>
                 </AtlasProvider>
               </AuthProvider>

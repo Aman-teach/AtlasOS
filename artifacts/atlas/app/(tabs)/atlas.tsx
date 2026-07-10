@@ -4,7 +4,7 @@ import {
   Platform, ActivityIndicator,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { Trash2, ArrowUp } from 'lucide-react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
@@ -41,13 +41,15 @@ export default function AtlasScreen() {
 
   const reversed = [...chatMessages].reverse();
 
+  const isWeb = Platform.OS === 'web';
+  const Wrapper = isWeb ? View : KeyboardAvoidingView;
+  const wrapperProps = isWeb 
+    ? { style: { flex: 1, paddingBottom: 60 + bottomPad } }
+    : { behavior: "padding" as const, style: { flex: 1 }, keyboardVerticalOffset: TAB_BAR_HEIGHT + bottomPad };
+
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={{ flex: 1 }}
-        keyboardVerticalOffset={TAB_BAR_HEIGHT + bottomPad}
-      >
+      <Wrapper {...wrapperProps}>
         {/* Header */}
         <View style={[styles.header, { paddingTop: topPad + 12, borderBottomColor: colors.border }]}>
           <View style={styles.headerLeft}>
@@ -64,7 +66,7 @@ export default function AtlasScreen() {
             </View>
           </View>
           <Pressable onPress={clearChat} hitSlop={12}>
-            <Ionicons name="trash-outline" size={20} color={colors.mutedForeground} />
+            <Trash2 size={20} color={colors.mutedForeground} strokeWidth={2} />
           </Pressable>
         </View>
 
@@ -105,7 +107,6 @@ export default function AtlasScreen() {
               paddingHorizontal: 16,
               paddingTop: 16,
               paddingBottom: 8,
-              flexDirection: 'column-reverse',
             }}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
@@ -149,10 +150,10 @@ export default function AtlasScreen() {
             disabled={!input.trim() || sending}
             style={[styles.sendBtn, { backgroundColor: input.trim() && !sending ? colors.primary : colors.muted }]}
           >
-            <Ionicons name="arrow-up" size={18} color={input.trim() && !sending ? colors.primaryForeground : colors.mutedForeground} />
+            <ArrowUp size={18} color={input.trim() && !sending ? colors.primaryForeground : colors.mutedForeground} strokeWidth={2.5} />
           </Pressable>
         </View>
-      </KeyboardAvoidingView>
+      </Wrapper>
     </View>
   );
 }

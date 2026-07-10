@@ -5,11 +5,15 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { ChevronRight, Search, Sparkles, Globe, Infinity as InfinityIcon } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
 import { LifeAreaCard } from '@/components/brain/LifeAreaCard';
-import { MemoryCard } from '@/components/brain/MemoryCard';
+import { RadarChart } from '@/components/brain/RadarChart';
+import { useDynamicMomentum } from '@/hooks/useDynamicMomentum';
+import { API_URL } from '@/constants/Api';
+import * as Haptics from 'expo-haptics';
+import { UI, Fonts } from '@/constants/theme';
 
 const TAB_BAR_HEIGHT = 80;
 
@@ -24,41 +28,136 @@ function getAreaColor(name: string, colors: ReturnType<typeof useColors>): strin
   return map[name] ?? colors.primary;
 }
 
-function BrainStats() {
+function BrainBriefing() {
   const colors = useColors();
-  const { tasks, lifeAreas } = useAtlas();
-
-  const activeTasks = tasks.filter(t => t.status !== 'done').length;
-  const now = new Date();
-  const doneToday = tasks.filter(t => {
-    if (!t.completedAt) return false;
-    const d = new Date(t.completedAt);
-    return d.getFullYear() === now.getFullYear()
-      && d.getMonth() === now.getMonth()
-      && d.getDate() === now.getDate();
-  }).length;
-  const avgMomentum = lifeAreas.length
-    ? Math.round(lifeAreas.reduce((s, la) => s + la.momentum, 0) / lifeAreas.length)
-    : 0;
-
-  const statItems = [
-    { label: 'Active tasks', value: activeTasks },
-    { label: 'Done today', value: doneToday },
-    { label: 'Momentum', value: `${avgMomentum}%` },
-  ];
+  const { dailyDirective } = useAtlas();
 
   return (
-    <View style={styles.statsRow}>
-      {statItems.map(stat => (
-        <View key={stat.label} style={[styles.statCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Text style={[styles.statValue, { color: colors.primary, fontFamily: 'Inter_700Bold' }]}>
-            {stat.value}
+    <Pressable 
+      onPress={() => router.push('/directive')}
+      style={[
+        styles.card, 
+        { 
+          backgroundColor: colors.card, 
+          borderColor: colors.border, 
+          padding: 16, 
+          marginHorizontal: 16,
+          flexDirection: 'row',
+          justifyContent: 'space-between',
+          alignItems: 'center'
+        }
+      ]}
+    >
+      <View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+          <Text style={{ color: colors.primary, fontFamily: Fonts.Body.bold, fontSize: Fonts.Size.meta, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            Atlas Daily Directive
           </Text>
-          <Text style={[styles.statLabel, { color: colors.mutedForeground }]}>
-            {stat.label}
-          </Text>
+          {dailyDirective && !dailyDirective.read && (
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#E74C3C' }} />
+          )}
         </View>
-      ))}
+        <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>
+          {dailyDirective ? `Generated for ${dailyDirective.date}` : 'Generating your directive...'}
+        </Text>
+      </View>
+      <ChevronRight size={20} color={colors.mutedForeground} strokeWidth={2} />
+    </Pressable>
+  );
+}
+
+function ThoughtSearch() {
+  const colors = useColors();
+  const [query, setQuery] = useState('');
+
+  return (
+    <View style={{ paddingHorizontal: 16, marginTop: 8 }}>
+      <View style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#FFFFFF', // Clean white
+        borderWidth: UI.border.width,
+        borderColor: colors.border,
+        borderRadius: UI.radius,
+        paddingHorizontal: UI.padding.card,
+        paddingVertical: UI.spacing.sm,
+        gap: 8,
+        ...UI.shadow.card,
+      }}>
+        <Search size={20} color={colors.mutedForeground} strokeWidth={2} />
+        <TextInput 
+          placeholder="Thought search (e.g. 'burnout lessons')..."
+          placeholderTextColor={colors.mutedForeground}
+          style={{ flex: 1, color: colors.foreground, fontSize: Fonts.Size.body, fontFamily: Fonts.Body.regular }}
+          value={query}
+          onChangeText={setQuery}
+          returnKeyType="search"
+          onSubmitEditing={() => {
+            if (query.trim()) {
+              router.push(`/search?q=${encodeURIComponent(query)}`);
+            }
+          }}
+        />
+        <Sparkles size={18} color={colors.primary} strokeWidth={2} />
+      </View>
+    </View>
+  );
+}
+
+function KnowledgeClusters() {
+  const colors = useColors();
+  const { tags, tasks, memories, lifeAreas } = useAtlas();
+
+  const clusters = [
+    ...lifeAreas.map(area => {
+      const taskCount = tasks.filter(t => t.lifeAreaId === area.id).length;
+      const memoryCount = memories.filter(m => m.tags?.includes(area.id)).length;
+      return { id: area.id, name: area.name, color: getAreaColor(area.name, colors), count: taskCount + memoryCount };
+    }),
+    ...tags.map(tag => {
+      const taskCount = tasks.filter(t => t.tagIds?.includes(tag.id)).length;
+      const memoryCount = memories.filter(m => m.tags?.includes(tag.id)).length;
+      return { id: tag.id, name: tag.name, color: tag.color, count: taskCount + memoryCount };
+    })
+  ].filter(t => t.count > 0).sort((a, b) => b.count - a.count);
+
+  if (clusters.length === 0) return (
+    <View style={styles.section}>
+      <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>Knowledge Clusters</Text>
+      <Text style={{ color: colors.mutedForeground, fontFamily: Fonts.Body.regular }}>No populated clusters found. Add a tag or assign tasks to life areas to see them here.</Text>
+    </View>
+  );
+
+  return (
+    <View style={styles.section}>
+      <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>Knowledge Clusters</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: UI.spacing.sm }}>
+        {clusters.map(cluster => (
+          <Pressable 
+            key={cluster.id} 
+            onPress={() => router.push(`/cluster/${cluster.id}`)}
+            style={{ 
+              backgroundColor: '#FFFFFF',
+              width: '48%',
+              padding: UI.padding.card, 
+              borderRadius: UI.radius,
+              borderWidth: UI.border.width,
+              borderColor: cluster.color + '40',
+              gap: 8,
+              ...UI.shadow.card,
+            }}>
+            <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: cluster.color + '20', alignItems: 'center', justifyContent: 'center' }}>
+               <Globe size={16} color={cluster.color} strokeWidth={2.5} />
+            </View>
+            <Text style={{ color: colors.foreground, fontFamily: Fonts.Body.semiBold, fontSize: 15 }}>
+              #{cluster.name}
+            </Text>
+            <Text style={{ color: colors.mutedForeground, fontFamily: Fonts.Body.medium, fontSize: 13 }}>
+              {cluster.count} nodes
+            </Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
@@ -66,61 +165,155 @@ function BrainStats() {
 export default function BrainScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { lifeAreas, memories, isLoading } = useAtlas();
-  const [search, setSearch] = useState('');
-  const [activeType, setActiveType] = useState<string>('all');
+  const { memories, tasks, projects, goals, captures, isLoading, addTask, completeTask } = useAtlas();
+  const dynamicAreas = useDynamicMomentum();
+
+  const [diagnosticText, setDiagnosticText] = useState("Analyzing life patterns...");
+  const lastFetchedMomentum = React.useRef("");
+
+  React.useEffect(() => {
+    if (dynamicAreas.length === 0) return;
+    
+    const momentumString = dynamicAreas.map(a => `${a.name}:${Math.round(a.dynamicMomentum)}`).join(', ');
+    if (lastFetchedMomentum.current === momentumString) return;
+    lastFetchedMomentum.current = momentumString;
+    
+    const fetchAI = async () => {
+      try {
+        const prompt = `You are an analytical AI diagnosing a user's life progress. They have 5 life areas with the following momentum out of 100:\n${momentumString}\nWrite exactly ONE short, punchy sentence diagnosing their overall state. Be brutally honest if they are neglecting something, or highly encouraging if they are balanced. Do not use asterisks or markdown.`;
+        
+        const res = await fetch(`${API_URL}/api/ai/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+             messages: [{ role: 'system', content: prompt }],
+             stream: false
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.choices && data.choices[0]) {
+             setDiagnosticText("⚡ " + data.choices[0].message.content.trim());
+          }
+        }
+      } catch (err) {
+         setDiagnosticText("⚡ Neural link degraded. Unable to fetch AI diagnosis.");
+      }
+    };
+    
+    fetchAI();
+  }, [dynamicAreas]);
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
 
-  const filteredMemories = memories.filter(m => {
-    const matchType = activeType === 'all' || m.type === activeType;
-    const matchSearch = !search.trim()
-      || m.content.toLowerCase().includes(search.toLowerCase())
-      || m.tags.some(t => t.toLowerCase().includes(search.toLowerCase()));
-    return matchType && matchSearch;
-  });
+  // Build Neural Stream (Recent Activity)
+  const stream = React.useMemo(() => {
+    let items: { id: string, type: string, title: string, date: string, color: string }[] = [];
+    
+    tasks.filter(t => t.status === 'done' && t.completedAt).forEach(t => {
+      items.push({ id: t.id, type: 'Task Completed', title: t.title, date: t.completedAt!, color: colors.foreground });
+    });
+    projects.filter(p => p.status === 'completed' && p.completedAt).forEach(p => {
+      items.push({ id: p.id, type: 'Project Completed', title: p.title, date: p.completedAt!, color: colors.businessColor });
+    });
+    goals.filter(g => g.status === 'completed' && g.completedAt).forEach(g => {
+      items.push({ id: g.id, type: 'Goal Reached', title: g.title, date: g.completedAt!, color: colors.craftColor });
+    });
+    captures.forEach(c => {
+      items.push({ id: c.id, type: 'Thought Captured', title: c.summary || 'Raw Voice Note', date: c.createdAt, color: colors.mindColor });
+    });
+    memories.forEach(m => {
+      items.push({ id: m.id, type: 'Memory Saved', title: m.content || 'New Memory', date: m.createdAt, color: colors.learningColor });
+    });
+    
+    return items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 15);
+  }, [tasks, projects, goals, captures, memories]);
 
-  const MEMORY_TYPES = ['all', 'idea', 'decision', 'lesson', 'insight'];
+  // Dynamic Diagnostics now handled by useEffect
 
   return (
     <ScrollView
       style={[styles.root, { backgroundColor: colors.background }]}
       contentContainerStyle={{
-        paddingTop: topPad + 12,
-        paddingBottom: TAB_BAR_HEIGHT + insets.bottom + 20,
-        gap: 24,
+        paddingTop: topPad + UI.spacing.sm,
+        paddingBottom: TAB_BAR_HEIGHT + insets.bottom + UI.padding.screen,
+        gap: UI.spacing.lg,
       }}
       showsVerticalScrollIndicator={false}
     >
       {/* Header */}
       <View style={styles.headerRow}>
-        <Text style={[styles.title, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>
+        <Text style={[styles.title, { color: colors.foreground, fontFamily: Fonts.Heading.bold }]}>
           Brain
         </Text>
-        <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-          {memories.length} memories · {lifeAreas.length} life areas
+        <Text style={[styles.subtitle, { color: colors.mutedForeground, fontFamily: Fonts.Body.regular }]}>
+          {memories.length} memories · {dynamicAreas.length} life areas
         </Text>
       </View>
 
+      <ThoughtSearch />
+
+      {/* The Nexus Button */}
+      <View style={{ paddingHorizontal: UI.padding.screen }}>
+        <Pressable 
+          onPress={() => router.push('/nexus')}
+          style={{
+            backgroundColor: colors.primary + '08',
+            borderWidth: UI.border.width,
+            borderColor: colors.primary + '30',
+            padding: UI.padding.card,
+            borderRadius: UI.radius,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <View style={{ gap: 4 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              <InfinityIcon size={20} color={colors.primary} strokeWidth={2.5} />
+              <Text style={{ color: colors.primary, fontFamily: Fonts.Heading.bold, fontSize: Fonts.Size.body }}>The Nexus</Text>
+            </View>
+            <Text style={{ color: colors.primary, fontFamily: Fonts.Body.medium, fontSize: Fonts.Size.meta, opacity: 0.8 }}>Master Cluster (All Projects & Nodes)</Text>
+          </View>
+          <ChevronRight size={20} color={colors.primary} strokeWidth={2.5} />
+        </Pressable>
+      </View>
+
+      {/* AI Briefing */}
+      <BrainBriefing />
+
+      {/* Radar Chart */}
+      {!isLoading && dynamicAreas.length > 0 && (
+        <View style={[styles.card, { backgroundColor: '#FFFFFF', borderColor: colors.border, marginHorizontal: UI.padding.screen, paddingVertical: 24 }]}>
+          <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold, textAlign: 'center' }]}>
+            Life Progress
+          </Text>
+          <RadarChart areas={dynamicAreas} />
+          <Text style={{ color: colors.mutedForeground, textAlign: 'center', fontSize: 13, paddingHorizontal: 16, marginTop: 8 }}>
+            {diagnosticText}
+          </Text>
+        </View>
+      )}
+
       {/* Life Areas */}
       <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: 'Inter_600SemiBold' }]}>
+        <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
           Life areas
         </Text>
         {isLoading ? (
           <ActivityIndicator color={colors.primary} />
-        ) : lifeAreas.length === 0 ? (
+        ) : dynamicAreas.length === 0 ? (
           <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
             No life areas yet — they'll be seeded on first launch.
           </Text>
         ) : (
           <View style={styles.areaGrid}>
-            {lifeAreas.map(area => (
+            {dynamicAreas.map(area => (
               <View key={area.id} style={styles.areaCell}>
                 <LifeAreaCard
                   area={area}
                   color={getAreaColor(area.name, colors)}
-                  onPress={() => {}}
+                  onPress={() => router.push(`/life-area/${area.id}`)}
                 />
               </View>
             ))}
@@ -128,122 +321,61 @@ export default function BrainScreen() {
         )}
       </View>
 
-      {/* Stats */}
-      <View style={styles.sectionPadded}>
-        <BrainStats />
-      </View>
+      <KnowledgeClusters />
 
-      {/* Memory search & list */}
-      <View style={styles.section}>
-        <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: 'Inter_600SemiBold' }]}>
-          Memories
+      {/* Neural Stream */}
+      <View style={[styles.section, { marginTop: UI.spacing.md }]}>
+        <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
+          Neural Stream
         </Text>
-
-        {/* Search */}
-        <View style={[styles.searchBar, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Ionicons name="search-outline" size={16} color={colors.mutedForeground} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search memories..."
-            placeholderTextColor={colors.mutedForeground}
-            style={[styles.searchInput, { color: colors.foreground, fontFamily: 'Inter_400Regular' }]}
-          />
-          {search.length > 0 && (
-            <Pressable onPress={() => setSearch('')} hitSlop={8}>
-              <Ionicons name="close-circle" size={16} color={colors.mutedForeground} />
-            </Pressable>
-          )}
-        </View>
-
-        {/* Type filter */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={{ marginHorizontal: -16, paddingHorizontal: 16 }}
-        >
-          <View style={{ flexDirection: 'row', gap: 7, paddingRight: 16 }}>
-            {MEMORY_TYPES.map(t => (
-              <Pressable
-                key={t}
-                onPress={() => setActiveType(t)}
-                style={[styles.typePill, {
-                  backgroundColor: activeType === t ? colors.primary : colors.card,
-                  borderColor: activeType === t ? colors.primary : colors.border,
-                }]}
-              >
-                <Text style={[styles.typePillText, {
-                  color: activeType === t ? colors.primaryForeground : colors.mutedForeground,
-                  fontFamily: activeType === t ? 'Inter_600SemiBold' : 'Inter_400Regular',
-                }]}>
-                  {t.charAt(0).toUpperCase() + t.slice(1)}
-                </Text>
-              </Pressable>
+        {stream.length === 0 ? (
+          <Text style={{ color: colors.mutedForeground, fontSize: 14 }}>No recent activity to show.</Text>
+        ) : (
+          <View style={{ gap: 16 }}>
+            {stream.map((item, i) => (
+              <View key={item.id + i} style={{ flexDirection: 'row', gap: 12 }}>
+                <View style={{ width: 1, backgroundColor: colors.border, alignItems: 'center' }}>
+                   <View style={{ width: 9, height: 9, borderRadius: 4.5, backgroundColor: item.color, marginTop: 4 }} />
+                </View>
+                <View style={{ flex: 1, paddingBottom: 4 }}>
+                   <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                     <Text style={{ color: item.color, fontSize: 11, fontFamily: Fonts.Body.semiBold, textTransform: 'uppercase' }}>
+                       {item.type}
+                     </Text>
+                     <Text style={{ color: colors.mutedForeground, fontSize: 11, fontFamily: Fonts.Body.regular }}>
+                       {item.date.split('T')[0]}
+                     </Text>
+                   </View>
+                   <Text style={{ color: colors.foreground, fontSize: Fonts.Size.body - 1, marginTop: 4, fontFamily: Fonts.Body.regular }} numberOfLines={2}>
+                     {item.title}
+                   </Text>
+                </View>
+              </View>
             ))}
           </View>
-        </ScrollView>
-
-        {/* Memory list */}
-        {filteredMemories.length === 0 ? (
-          <View style={[styles.emptyBox, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <Ionicons name="library-outline" size={32} color={colors.mutedForeground} />
-            <Text style={[styles.emptyTitle, { color: colors.foreground, fontFamily: 'Inter_600SemiBold' }]}>
-              {memories.length === 0 ? 'No memories yet' : 'Nothing matches'}
-            </Text>
-            <Text style={[styles.emptyText, { color: colors.mutedForeground }]}>
-              {memories.length === 0
-                ? 'Capture thoughts and Atlas will extract memories from them.'
-                : 'Try different search terms or filters.'}
-            </Text>
-          </View>
-        ) : (
-          filteredMemories.map(m => (
-            <MemoryCard
-              key={m.id}
-              memory={m}
-              onPress={() => router.push(`/memory/${m.id}`)}
-            />
-          ))
         )}
       </View>
+
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  headerRow: { paddingHorizontal: 16, gap: 2 },
-  title: { fontSize: 24 },
-  subtitle: { fontSize: 13, fontFamily: 'Inter_400Regular' },
-  section: { paddingHorizontal: 16, gap: 12 },
-  sectionPadded: { paddingHorizontal: 16 },
-  sectionTitle: { fontSize: 17 },
-  areaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  headerRow: { paddingHorizontal: UI.padding.screen, gap: 2 },
+  title: { fontSize: Fonts.Size.title },
+  subtitle: { fontSize: Fonts.Size.meta },
+  section: { paddingHorizontal: UI.padding.screen, gap: UI.spacing.sm },
+  sectionPadded: { paddingHorizontal: UI.padding.screen },
+  sectionTitle: { fontSize: Fonts.Size.section },
+  areaGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: UI.spacing.sm },
   areaCell: { width: '48%' },
-  statsRow: { flexDirection: 'row', gap: 10 },
-  statCard: {
-    flex: 1,
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 14,
-    alignItems: 'center',
-    gap: 3,
+  card: {
+    borderRadius: UI.radius,
+    borderWidth: UI.border.width,
+    padding: UI.padding.card,
+    backgroundColor: '#FFFFFF',
+    ...UI.shadow.card,
   },
-  statValue: { fontSize: 22 },
-  statLabel: { fontSize: 11, fontFamily: 'Inter_400Regular', textAlign: 'center' },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    borderRadius: 11,
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    height: 42,
-  },
-  searchInput: { flex: 1, fontSize: 14 },
-  typePill: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1 },
-  typePillText: { fontSize: 13 },
-  emptyBox: { borderRadius: 14, borderWidth: 1, padding: 28, alignItems: 'center', gap: 10 },
-  emptyTitle: { fontSize: 17 },
-  emptyText: { fontSize: 14, textAlign: 'center', fontFamily: 'Inter_400Regular' },
+  emptyText: { fontSize: Fonts.Size.body, textAlign: 'center', fontFamily: Fonts.Body.regular },
 });
