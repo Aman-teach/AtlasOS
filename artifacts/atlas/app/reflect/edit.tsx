@@ -23,7 +23,7 @@ export default function ReflectEditScreen() {
 
   useEffect(() => {
     if (existingReview) {
-      setTitle(existingReview.title);
+      setTitle(existingReview.title ?? '');
       setJournalText(existingReview.journalContent);
     }
   }, [existingReview]);
@@ -142,3 +142,4 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
   }
 });
+

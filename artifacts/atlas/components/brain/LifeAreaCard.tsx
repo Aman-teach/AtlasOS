@@ -57,7 +57,7 @@ export function LifeAreaCard({ area, color, onPress }: Props) {
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <View style={[styles.iconWrap, { backgroundColor: color + '18' }]}>
               <Ionicons
-                name={AREA_ICONS[area.name] as Parameters<typeof Ionicons>[0]['name']}
+                name={AREA_ICONS[area.name] as any}
                 size={16}
                 color={color}
               />
@@ -112,3 +112,4 @@ const styles = StyleSheet.create({
   barFill: { height: 4, borderRadius: 2 },
   momentum: { fontSize: 11, fontFamily: 'Inter_500Medium' },
 });
+

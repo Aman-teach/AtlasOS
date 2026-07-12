@@ -25,6 +25,7 @@ export default function AtlasScreen() {
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const bottomPad = Platform.OS === 'web' ? 34 : insets.bottom;
+  const tabSafeBottom = Platform.OS === 'web' ? bottomPad : bottomPad + TAB_BAR_HEIGHT;
 
   const handleSend = async () => {
     const content = input.trim();
@@ -42,14 +43,13 @@ export default function AtlasScreen() {
   const reversed = [...chatMessages].reverse();
 
   const isWeb = Platform.OS === 'web';
-  const Wrapper = isWeb ? View : KeyboardAvoidingView;
-  const wrapperProps = isWeb 
-    ? { style: { flex: 1, paddingBottom: 60 + bottomPad } }
-    : { behavior: "padding" as const, style: { flex: 1 }, keyboardVerticalOffset: TAB_BAR_HEIGHT + bottomPad };
-
-  return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <Wrapper {...wrapperProps}>
+  
+  // For Android, don't use KeyboardAvoidingView - it causes issues with input visibility
+  // For iOS, use padding behavior to handle keyboard properly
+  // For web, just use View with bottom padding
+  if (isWeb) {
+    return (
+      <View style={[styles.root, { backgroundColor: colors.background, paddingBottom: 60 + bottomPad }]}>
         {/* Header */}
         <View style={[styles.header, { paddingTop: topPad + 12, borderBottomColor: colors.border }]}>
           <View style={styles.headerLeft}>
@@ -128,15 +128,16 @@ export default function AtlasScreen() {
         {/* Input bar */}
         <View style={[styles.inputBar, {
           borderTopColor: colors.border,
-          paddingBottom: bottomPad + 8,
-          backgroundColor: Platform.OS === 'ios' ? colors.background + 'EE' : colors.background,
+          paddingBottom: tabSafeBottom + 8,
+          backgroundColor: colors.background,
         }]}>
           <TextInput
             value={input}
             onChangeText={setInput}
             placeholder="Ask Atlas anything..."
             placeholderTextColor={colors.mutedForeground}
-            multiline
+            returnKeyType="send"
+            blurOnSubmit={false}
             style={[styles.textInput, {
               backgroundColor: colors.card,
               borderColor: colors.border,
@@ -153,7 +154,230 @@ export default function AtlasScreen() {
             <ArrowUp size={18} color={input.trim() && !sending ? colors.primaryForeground : colors.mutedForeground} strokeWidth={2.5} />
           </Pressable>
         </View>
-      </Wrapper>
+      </View>
+    );
+  }
+
+  if (Platform.OS === 'android') {
+    return (
+      <View style={[styles.root, { backgroundColor: colors.background }]}>
+        {/* Header */}
+        <View style={[styles.header, { paddingTop: topPad + 12, borderBottomColor: colors.border }]}>
+          <View style={styles.headerLeft}>
+            <View style={[styles.atlasAvatar, { backgroundColor: colors.primary }]}>
+              <Text style={[styles.atlasAvatarText, { color: colors.primaryForeground }]}>A</Text>
+            </View>
+            <View>
+              <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>
+                Atlas
+              </Text>
+              <Text style={[styles.headerSub, { color: colors.mutedForeground }]}>
+                Your personal intelligence
+              </Text>
+            </View>
+          </View>
+          <Pressable onPress={clearChat} hitSlop={12}>
+            <Trash2 size={20} color={colors.mutedForeground} strokeWidth={2} />
+          </Pressable>
+        </View>
+
+        {/* Messages */}
+        {chatMessages.length === 0 ? (
+          <View style={styles.emptyWrap}>
+            <View style={[styles.emptyAvatar, { backgroundColor: colors.primary + '18' }]}>
+              <Text style={[styles.emptyAvatarText, { color: colors.primary }]}>A</Text>
+            </View>
+            <Text style={[styles.emptyTitle, { color: colors.foreground, fontFamily: 'Inter_600SemiBold' }]}>
+              Atlas is here
+            </Text>
+            <Text style={[styles.emptyText, { color: colors.mutedForeground, fontFamily: 'Inter_400Regular' }]}>
+              Ask about your goals, tasks, patterns, or anything on your mind. Atlas knows your context and thinks with you.
+            </Text>
+            <View style={styles.suggestionsWrap}>
+              {SUGGESTIONS.map(s => (
+                <Pressable
+                  key={s}
+                  onPress={() => setInput(s)}
+                  style={[styles.suggestion, { backgroundColor: colors.card, borderColor: colors.border }]}
+                >
+                  <Text style={[styles.suggestionText, { color: colors.foreground, fontFamily: 'Inter_400Regular' }]}>
+                    {s}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : (
+          <FlatList
+            ref={listRef}
+            data={reversed}
+            keyExtractor={m => m.id}
+            renderItem={({ item }) => <ChatBubble message={item} userName={user?.name} />}
+            inverted
+            contentContainerStyle={{
+              paddingHorizontal: 16,
+              paddingTop: 16,
+              paddingBottom: 8,
+            }}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          />
+        )}
+
+        {/* Sending indicator */}
+        {sending && (
+          <View style={styles.typing}>
+            <View style={[styles.typingAvatar, { backgroundColor: colors.primary }]}>
+              <Text style={[styles.typingAvatarText, { color: colors.primaryForeground }]}>A</Text>
+            </View>
+            <View style={[styles.typingBubble, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <ActivityIndicator size="small" color={colors.mutedForeground} />
+            </View>
+          </View>
+        )}
+
+        {/* Input bar - fixed at bottom for Android */}
+        <View style={[styles.inputBar, {
+          borderTopColor: colors.border,
+          paddingBottom: tabSafeBottom + 8,
+          backgroundColor: colors.background,
+        }]}>
+          <TextInput
+            value={input}
+            onChangeText={setInput}
+            placeholder="Ask Atlas anything..."
+            placeholderTextColor={colors.mutedForeground}
+            returnKeyType="send"
+            blurOnSubmit={false}
+            style={[styles.textInput, {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              color: colors.foreground,
+              fontFamily: 'Inter_400Regular',
+            }]}
+            onSubmitEditing={handleSend}
+          />
+          <Pressable
+            onPress={handleSend}
+            disabled={!input.trim() || sending}
+            style={[styles.sendBtn, { backgroundColor: input.trim() && !sending ? colors.primary : colors.muted }]}
+          >
+            <ArrowUp size={18} color={input.trim() && !sending ? colors.primaryForeground : colors.mutedForeground} strokeWidth={2.5} />
+          </Pressable>
+        </View>
+      </View>
+    );
+  }
+
+  // iOS - use KeyboardAvoidingView
+  return (
+    <View style={[styles.root, { backgroundColor: colors.background }]}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={TAB_BAR_HEIGHT + bottomPad}>
+        {/* Header */}
+        <View style={[styles.header, { paddingTop: topPad + 12, borderBottomColor: colors.border }]}>
+          <View style={styles.headerLeft}>
+            <View style={[styles.atlasAvatar, { backgroundColor: colors.primary }]}>
+              <Text style={[styles.atlasAvatarText, { color: colors.primaryForeground }]}>A</Text>
+            </View>
+            <View>
+              <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>
+                Atlas
+              </Text>
+              <Text style={[styles.headerSub, { color: colors.mutedForeground }]}>
+                Your personal intelligence
+              </Text>
+            </View>
+          </View>
+          <Pressable onPress={clearChat} hitSlop={12}>
+            <Trash2 size={20} color={colors.mutedForeground} strokeWidth={2} />
+          </Pressable>
+        </View>
+
+        {/* Messages */}
+        {chatMessages.length === 0 ? (
+          <View style={styles.emptyWrap}>
+            <View style={[styles.emptyAvatar, { backgroundColor: colors.primary + '18' }]}>
+              <Text style={[styles.emptyAvatarText, { color: colors.primary }]}>A</Text>
+            </View>
+            <Text style={[styles.emptyTitle, { color: colors.foreground, fontFamily: 'Inter_600SemiBold' }]}>
+              Atlas is here
+            </Text>
+            <Text style={[styles.emptyText, { color: colors.mutedForeground, fontFamily: 'Inter_400Regular' }]}>
+              Ask about your goals, tasks, patterns, or anything on your mind. Atlas knows your context and thinks with you.
+            </Text>
+            <View style={styles.suggestionsWrap}>
+              {SUGGESTIONS.map(s => (
+                <Pressable
+                  key={s}
+                  onPress={() => setInput(s)}
+                  style={[styles.suggestion, { backgroundColor: colors.card, borderColor: colors.border }]}
+                >
+                  <Text style={[styles.suggestionText, { color: colors.foreground, fontFamily: 'Inter_400Regular' }]}>
+                    {s}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
+        ) : (
+          <FlatList
+            ref={listRef}
+            data={reversed}
+            keyExtractor={m => m.id}
+            renderItem={({ item }) => <ChatBubble message={item} userName={user?.name} />}
+            inverted
+            contentContainerStyle={{
+              paddingHorizontal: 16,
+              paddingTop: 16,
+              paddingBottom: 8,
+            }}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          />
+        )}
+
+        {/* Sending indicator */}
+        {sending && (
+          <View style={styles.typing}>
+            <View style={[styles.typingAvatar, { backgroundColor: colors.primary }]}>
+              <Text style={[styles.typingAvatarText, { color: colors.primaryForeground }]}>A</Text>
+            </View>
+            <View style={[styles.typingBubble, { backgroundColor: colors.card, borderColor: colors.border }]}>
+              <ActivityIndicator size="small" color={colors.mutedForeground} />
+            </View>
+          </View>
+        )}
+
+        {/* Input bar */}
+        <View style={[styles.inputBar, {
+          borderTopColor: colors.border,
+          paddingBottom: tabSafeBottom + 8,
+          backgroundColor: Platform.OS === 'ios' ? colors.background + 'EE' : colors.background,
+        }]}>
+          <TextInput
+            value={input}
+            onChangeText={setInput}
+            placeholder="Ask Atlas anything..."
+            placeholderTextColor={colors.mutedForeground}
+            returnKeyType="send"
+            blurOnSubmit={false}
+            style={[styles.textInput, {
+              backgroundColor: colors.card,
+              borderColor: colors.border,
+              color: colors.foreground,
+              fontFamily: 'Inter_400Regular',
+            }]}
+            onSubmitEditing={handleSend}
+          />
+          <Pressable
+            onPress={handleSend}
+            disabled={!input.trim() || sending}
+            style={[styles.sendBtn, { backgroundColor: input.trim() && !sending ? colors.primary : colors.muted }]}
+          >
+            <ArrowUp size={18} color={input.trim() && !sending ? colors.primaryForeground : colors.mutedForeground} strokeWidth={2.5} />
+          </Pressable>
+        </View>
+      </KeyboardAvoidingView>
     </View>
   );
 }
@@ -218,3 +442,4 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
 });
+

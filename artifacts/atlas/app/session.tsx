@@ -11,6 +11,7 @@ import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
 import { useAtlas } from '@/context/AtlasContext';
 import { API_URL } from '@/constants/Api';
+import type { ExtractedMemory, ExtractedTask } from '@/types/atlas';
 
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 
@@ -47,8 +48,8 @@ export default function SessionScreen() {
   
   // Audio Recording & Chunking
   const [recording, setRecording] = useState<Audio.Recording | null>(null);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
-  const chunkTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const chunkTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   
   // Timeline State
   const [timelineEvents, setTimelineEvents] = useState<TimelineEvent[]>([]);
@@ -796,3 +797,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
   }
 });
+

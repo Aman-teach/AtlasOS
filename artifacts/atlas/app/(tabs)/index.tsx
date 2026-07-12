@@ -25,7 +25,7 @@ export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { tasks, lifeAreas, tags, fetchDailyBrief, refresh, isLoading, completeTask, deleteTask, goals, projects, dailyDirective, habits, habitLogs, toggleHabitLog, memoryLogs } = useAtlas();
+  const { tasks, lifeAreas, tags, fetchDailyBrief, refresh, isLoading, completeTask, deleteTask, goals, projects, dailyDirective, habits, habitLogs, toggleHabitLog } = useAtlas();
   const [brief, setBrief] = useState('');
   const [briefLoading, setBriefLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -139,7 +139,7 @@ export default function HomeScreen() {
         <SettingsModal visible={settingsVisible} onClose={() => setSettingsVisible(false)} />
 
         {/* Atlas Brief */}
-        <View style={[styles.briefCard, { backgroundColor: colors.primary + '12', borderColor: colors.primary + '30' }]}>
+        <View style={[styles.briefCard, { backgroundColor: colors.card, borderColor: colors.primary + '14' }]}>
           <View style={styles.briefHeader}>
             <View style={[styles.atlasAvatar, { backgroundColor: colors.primary }]}>
               <Text style={[styles.atlasAvatarText, { color: colors.primaryForeground }]}>A</Text>
@@ -242,7 +242,7 @@ export default function HomeScreen() {
                     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
                   }}
                   onPress={() => router.push(`/task/${task.id}`)}
-                  onFocus={() => {}}
+                  onFocus={() => router.push({ pathname: '/focus/[id]', params: { id: task.id, autoStart: '1' } })}
                 />
               );
             })
@@ -456,7 +456,18 @@ const styles = StyleSheet.create({
   headerRight: { flexDirection: 'row', gap: UI.spacing.xs, alignItems: 'center' },
   doneBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 9, paddingVertical: 4, borderRadius: 10 },
   doneBadgeText: { fontSize: 12, fontFamily: Fonts.Body.semiBold },
-  briefCard: { borderRadius: UI.radius, borderWidth: UI.border.width, padding: UI.padding.card, gap: UI.spacing.sm, ...UI.shadow.card, backgroundColor: '#FFFFFF' },
+  briefCard: {
+    borderRadius: UI.radius,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: UI.padding.card,
+    gap: UI.spacing.sm,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.06,
+    shadowRadius: 18,
+    elevation: 2,
+    backgroundColor: '#FFFFFF',
+  },
   briefHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   atlasAvatar: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   atlasAvatarText: { fontSize: 13, fontFamily: Fonts.Body.bold },
@@ -521,3 +532,4 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
   }
 });
+

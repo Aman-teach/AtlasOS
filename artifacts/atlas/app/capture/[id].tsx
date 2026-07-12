@@ -14,7 +14,7 @@ export default function CaptureDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { captures } = useAtlas();
+  const { captures, approveCapture } = useAtlas();
 
   const [activeTab, setActiveTab] = useState<Tab>('overview');
 
@@ -229,3 +229,4 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_400Regular',
   },
 });
+

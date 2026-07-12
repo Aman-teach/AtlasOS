@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import type {
   Task, Project, Goal, Capture, Memory, FocusSession,
   JournalEntry, DailyPlan, ChatMessage, LifeArea, ExtractedTask, ExtractedMemory, Tag, DailyDirective,
-  Review, DraftLesson, DraftGoal
+  Review, DraftLesson, DraftGoal, Habit, HabitLog, ReviewType
 } from '@/types/atlas';
 import * as storage from '@/services/storage';
 import { useAuth } from './AuthContext';
@@ -47,6 +47,7 @@ interface AtlasContextType {
   updateHabit: (id: string, updates: Partial<Habit>) => Promise<void>;
   deleteHabit: (id: string) => Promise<void>;
   toggleHabitLog: (habitId: string, dateStr: string) => Promise<void>;
+  saveHabitLog: (logData: Omit<HabitLog, 'id' | 'createdAt'>) => Promise<void>;
   addTask: (t: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>) => Promise<Task>;
   updateTask: (id: string, updates: Partial<Task>) => Promise<void>;
   deleteTask: (id: string) => Promise<void>;
@@ -1609,3 +1610,4 @@ function fallbackExtract(text: string): {
   }
   return { summary: text.slice(0, 120), extractedTasks: tasks.slice(0, 5), extractedMemories: memories.slice(0, 5) };
 }
+

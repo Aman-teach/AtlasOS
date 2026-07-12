@@ -292,9 +292,27 @@ export const deleteGoal = async (id: string): Promise<void> => {
   await AsyncStorage.setItem(`@atlas:${_uid}:goals`, JSON.stringify(goals.filter(g => g.id !== id)));
 };
 
-export const getFocusSessions = async () => [];
-export const addFocusSession = async (s: any) => s;
-export const updateFocusSession = async () => {};
+export const getFocusSessions = async (): Promise<FocusSession[]> => {
+  try {
+    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:focusSessions`);
+    return raw ? JSON.parse(raw) : [];
+  } catch { return []; }
+};
+export const addFocusSession = async (s: Omit<FocusSession, 'id'>): Promise<FocusSession> => {
+  const session: FocusSession = { ...s, id: genId() };
+  const sessions = await getFocusSessions();
+  await AsyncStorage.setItem(`@atlas:${_uid}:focusSessions`, JSON.stringify([...sessions, session]));
+  return session;
+};
+export const updateFocusSession = async (id: string, updates: Partial<FocusSession>): Promise<void> => {
+  const sessions = await getFocusSessions();
+  const next = sessions.map(s => s.id === id ? { ...s, ...updates } : s);
+  await AsyncStorage.setItem(`@atlas:${_uid}:focusSessions`, JSON.stringify(next));
+};
+export const deleteFocusSession = async (id: string): Promise<void> => {
+  const sessions = await getFocusSessions();
+  await AsyncStorage.setItem(`@atlas:${_uid}:focusSessions`, JSON.stringify(sessions.filter(s => s.id !== id)));
+};
 
 export const getReviews = async (): Promise<Review[]> => {
   try {
@@ -527,3 +545,5 @@ export const wipeAllData = async () => {
     }
   }
 };
+
+

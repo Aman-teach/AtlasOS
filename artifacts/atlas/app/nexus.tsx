@@ -147,7 +147,8 @@ export default function NexusScreen() {
       const directItems = [...directTasks.map(t => ({...t, _type: 'task'})), ...directMemories.map(m => ({...m, _type: 'memory'}))];
       const numDirect = directItems.length;
 
-      directItems.forEach((item, d) => {
+      directItems.forEach((rawItem, d) => {
+        const item = rawItem as any;
         const dSpread = 0.8;
         const dOffset = numDirect > 1 ? (d / (numDirect - 1)) * dSpread - (dSpread / 2) : 0;
         const dAngle = areaAngle + Math.PI/4 + dOffset; 
@@ -214,7 +215,8 @@ export default function NexusScreen() {
         const items = [...pTasks.map(t => ({...t, _type: 'task'})), ...pMemories.map(m => ({...m, _type: 'memory'})), ...pCaptures.map(c => ({...c, _type: 'capture'}))];
         const numItems = items.length;
 
-        items.forEach((item, k) => {
+        items.forEach((rawItem, k) => {
+           const item = rawItem as any;
            const iSpread = 1.0;
            const iOffset = numItems > 1 ? (k / (numItems - 1)) * iSpread - (iSpread / 2) : 0;
            const iAngle = projAngle + iOffset;
@@ -255,7 +257,8 @@ export default function NexusScreen() {
     const globalNodes = [...rawCaptures.map(c => ({...c, _type: 'capture'})), ...reviews.map(r => ({...r, _type: 'review'}))];
     const numGlobal = globalNodes.length;
     
-    globalNodes.forEach((node, g) => {
+    globalNodes.forEach((rawNode, g) => {
+        const node = rawNode as any;
         // Orbit them tightly around the center node on a very small radius (120)
         const gAngle = (g / numGlobal) * 2 * Math.PI;
         const gx = CENTER_X + 130 * Math.cos(gAngle);
@@ -439,3 +442,4 @@ const styles = StyleSheet.create({
     zIndex: 200,
   }
 });
+

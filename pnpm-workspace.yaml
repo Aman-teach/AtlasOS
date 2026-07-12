@@ -75,6 +75,7 @@ onlyBuiltDependencies:
   - unrs-resolver
 
 overrides:
+  'react-native-appwrite>expo-file-system': 19.0.23
   # replit uses linux-x64 only, we can exclude all other platforms
   "esbuild>@esbuild/darwin-arm64": "-"
   "esbuild>@esbuild/darwin-x64": "-"
@@ -161,3 +162,4 @@ overrides:
 
 allowBuilds:
   esbuild: set this to true or false
+

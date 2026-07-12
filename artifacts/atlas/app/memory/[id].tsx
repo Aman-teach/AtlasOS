@@ -55,7 +55,7 @@ export default function MemoryDetailScreen() {
           <Ionicons name="arrow-back" size={22} color={colors.foreground} />
         </Pressable>
         <View style={[styles.typeBadge, { backgroundColor: typeColor + '18' }]}>
-          <Ionicons name={cfg.icon as Parameters<typeof Ionicons>[0]['name']} size={14} color={typeColor} />
+          <Ionicons name={cfg.icon as any} size={14} color={typeColor} />
           <Text style={[styles.typeText, { color: typeColor }]}>{cfg.label}</Text>
         </View>
       </View>
@@ -127,3 +127,4 @@ const styles = StyleSheet.create({
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   metaText: { fontSize: 13, fontFamily: 'Inter_400Regular' },
 });
+

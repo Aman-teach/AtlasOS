@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, TextInput, ActivityIndicator, Modal, TouchableWithoutFeedback } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable, TextInput, ActivityIndicator, Modal, TouchableWithoutFeedback, Alert } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
@@ -84,9 +84,14 @@ export default function NewTaskModal() {
   }, [editTaskId]);
 
   const handleSave = async () => {
-    if (!title.trim()) return;
+    if (!title.trim()) {
+      Alert.alert('Title Required', 'Please enter a task title.');
+      return;
+    }
     setAddLoading(true);
     try {
+      console.log('[Task Save] Starting save process...', { title, editTaskId });
+      
       let finalReminderTime = undefined;
       let reminderNotifId = undefined;
 
@@ -121,13 +126,22 @@ export default function NewTaskModal() {
         lifeAreaId,
       };
 
+      console.log('[Task Save] Task data prepared:', taskData);
+
       if (editTaskId) {
+         console.log('[Task Save] Updating existing task:', editTaskId);
          await updateTask(editTaskId, taskData);
       } else {
+         console.log('[Task Save] Creating new task');
          await addTask({ ...taskData, status: 'todo' });
       }
 
+      console.log('[Task Save] Task saved successfully, navigating back');
       router.back();
+    } catch (err) {
+      console.error('[Task Save] Error saving task:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
+      Alert.alert('Save Failed', `Could not save task: ${errorMessage}`);
     } finally {
       setAddLoading(false);
     }

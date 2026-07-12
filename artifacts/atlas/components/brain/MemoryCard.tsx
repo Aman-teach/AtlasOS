@@ -27,7 +27,7 @@ export function MemoryCard({ memory, onPress }: Props) {
       style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}
     >
       <View style={[styles.typeIcon, { backgroundColor: cfg.color + '18' }]}>
-        <Ionicons name={cfg.icon as Parameters<typeof Ionicons>[0]['name']} size={16} color={cfg.color} />
+        <Ionicons name={cfg.icon as any} size={16} color={cfg.color} />
       </View>
       <View style={styles.content}>
         <Text style={[styles.content_text, { color: colors.foreground, fontFamily: 'Inter_400Regular' }]} numberOfLines={2}>
@@ -80,3 +80,4 @@ const styles = StyleSheet.create({
   tag: { fontSize: 11, fontFamily: 'Inter_400Regular' },
   time: { fontSize: 11, fontFamily: 'Inter_400Regular', marginLeft: 'auto' },
 });
+

@@ -1,8 +1,9 @@
 import { Client, Account, Databases, Storage } from 'react-native-appwrite';
+import Constants from 'expo-constants';
 
-// For Expo Go testing, add 'host.exp.Exponent' as a platform in your Appwrite Console.
-// For production builds, change to your bundle ID: 'com.atlas.app'
-const PLATFORM = 'host.exp.Exponent';
+// Expo Go uses its own Android package; standalone/dev builds use this app's package.
+// Add both values as Android platforms in the Appwrite Console.
+const PLATFORM = Constants.appOwnership === 'expo' ? 'host.exp.exponent' : 'com.atlas.app';
 
 export const client = new Client()
   .setEndpoint(process.env.EXPO_PUBLIC_APPWRITE_ENDPOINT ?? 'https://sgp.cloud.appwrite.io/v1')
@@ -16,3 +17,4 @@ export const storage = new Storage(client);
 // Constant for our Atlas database ID
 export const DATABASE_ID = 'atlas_os_db';
 export const VOICE_NOTES_BUCKET_ID = 'voice_notes';
+

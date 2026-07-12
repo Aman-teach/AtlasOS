@@ -36,11 +36,12 @@ export default function LoginScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       router.replace('/(tabs)');
     } catch (err: unknown) {
+      console.error('Login error:', err);
       const raw = err instanceof Error ? err.message : String(err);
-      const isCors = raw.includes('CORS') || raw.includes('Network') || raw.includes('fetch');
-      if (isCors) {
+      const isCors = raw.includes('CORS') || raw.includes('Network') || raw.includes('fetch') || raw.includes('Invalid Origin');
+      if (isCors || raw.includes('Invalid Origin')) {
         setAppwriteError(
-          'Appwrite blocked the request (CORS). Add your platform in Appwrite Console, or use local mode below.'
+          'Appwrite blocked the request. Add "host.exp.exponent" as an Android platform in your Appwrite Console, or use local mode below.'
         );
       } else {
         setAppwriteError(raw || 'Login failed. Check your email and password.');

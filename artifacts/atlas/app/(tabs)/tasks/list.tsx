@@ -118,7 +118,7 @@ export default function TasksListScreen() {
                     else updateTask(task.id, { status: 'todo', completedAt: undefined });
                   }}
                   onPress={() => router.push(`/task/${task.id}`)}
-                  onFocus={() => router.push(`/focus/${task.id}`)}
+                  onFocus={() => router.push({ pathname: '/focus/[id]', params: { id: task.id, autoStart: '1' } })}
                   onDelete={() => {
                     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
                     deleteTask(task.id);
@@ -176,3 +176,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   }
 });
+

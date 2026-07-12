@@ -203,7 +203,7 @@ export default function StatsScreen() {
         <View style={styles.heatmapWrapper}>
           <View style={styles.heatmapXAxis}>
             {[0, 4, 8, 12, 16, 20].map(h => (
-              <Text key={h} style={[styles.heatmapLabel, { color: colors.mutedForeground, left: (h / 24) * 100 + '%' }]}>
+              <Text key={h} style={[styles.heatmapLabel, { color: colors.mutedForeground, left: `${(h / 24) * 100}%` as any }]}>
                 {h}:00
               </Text>
             ))}
@@ -408,3 +408,4 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   }
 });
+

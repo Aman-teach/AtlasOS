@@ -106,7 +106,7 @@ export default function TaskDetailScreen() {
   const endSession = async () => {
     if (!sessionIdRef.current || !sessionStartRef.current) return;
     const elapsed = Math.round((Date.now() - new Date(sessionStartRef.current).getTime()) / 60000);
-    // end session in storage (simplified — just log)
+    // end session in storage (simplified â€” just log)
     sessionIdRef.current = null;
     sessionStartRef.current = null;
   };
@@ -268,7 +268,7 @@ export default function TaskDetailScreen() {
                   Enter Focus Mode
                 </Text>
                 <Text style={[styles.focusCtaSub, { color: colors.primaryForeground, opacity: 0.8 }]}>
-                  Start a dedicated session for this task
+                  Open timer controls for this task
                 </Text>
               </View>
             </View>
@@ -353,10 +353,6 @@ const styles = StyleSheet.create({
   doneBadge: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8 },
   doneText: { fontSize: 12, fontFamily: 'Inter_600SemiBold' },
   taskTitle: { fontSize: 22, lineHeight: 30, letterSpacing: -0.3 },
-  metaText: {
-    fontSize: 14,
-    fontFamily: 'Inter_500Medium',
-  },
   focusCta: {
     borderRadius: 16,
     padding: 16,
@@ -412,4 +408,14 @@ const styles = StyleSheet.create({
   metaCard: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, padding: 14, gap: 10 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   metaText: { fontSize: 13, fontFamily: 'Inter_400Regular' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  modalContent: { width: '100%', borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, padding: 24, alignItems: 'center' },
+  modalIconWrap: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
+  modalTitle: { fontSize: 20, fontFamily: 'Inter_700Bold', marginBottom: 8, textAlign: 'center' },
+  modalDesc: { fontSize: 14, fontFamily: 'Inter_400Regular', lineHeight: 20, textAlign: 'center', marginBottom: 20 },
+  modalActions: { flexDirection: 'row', gap: 12, width: '100%' },
+  modalBtn: { flex: 1, height: 46, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  modalBtnText: { fontSize: 15, fontFamily: 'Inter_600SemiBold' },
 });
+
+

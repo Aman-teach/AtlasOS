@@ -341,7 +341,6 @@ const styles = StyleSheet.create({
   title: { fontSize: 20, fontFamily: Fonts.Heading.bold },
   scrollContent: { padding: 16, paddingBottom: 100 },
   heroSection: { alignItems: 'center', marginBottom: 16 },
-  alignmentBadge: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 20 },
   tabsContainer: { flexDirection: 'row', borderWidth: 1, borderRadius: 12, padding: 4, marginBottom: 24, gap: 4 },
   tabBtn: { flex: 1, paddingVertical: 8, alignItems: 'center', borderRadius: 8 },
   tabText: { fontSize: 14, fontFamily: Fonts.Body.semiBold },
@@ -371,3 +370,4 @@ const styles = StyleSheet.create({
   cancelBtn: { marginTop: 24, padding: 16, borderRadius: 12, alignItems: 'center' },
   cancelBtnText: { fontSize: 16, fontFamily: Fonts.Body.bold },
 });
+

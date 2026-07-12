@@ -28,6 +28,8 @@ export interface Task {
   leverageScore: number; // 0-100
   estimateMin?: number;
   defaultFocusMin?: number;
+  sessionCount?: number;
+  sessionDurationMin?: number;
   accumulatedFocusMin?: number;
   dueDate?: string;
   scheduledFor?: string;
@@ -49,7 +51,7 @@ export interface Project {
   description?: string;
   dueDate?: string;
   reminderTime?: string;
-  status: 'active' | 'completed' | 'paused';
+  status: 'active' | 'completed' | 'paused' | 'achieved';
   completedAt?: string;
   createdAt: string;
   updatedAt: string;
@@ -70,14 +72,16 @@ export interface Goal {
   numericCurrent?: number;
   numericTarget?: number;
   numericUnit?: string;
+  progress?: number;
+  milestones?: unknown[];
   why?: string;
   targetDate?: string;
-  status: 'active' | 'completed' | 'paused';
+  status: 'active' | 'completed' | 'paused' | 'achieved';
   completedAt?: string;
   createdAt: string;
 }
 
-export type CaptureStatus = 'raw' | 'processing' | 'reviewed' | 'done';
+export type CaptureStatus = 'raw' | 'processing' | 'processed' | 'reviewed' | 'done';
 export type CaptureType = 'text' | 'voice' | 'image';
 
 export interface ExtractedTask {
@@ -214,6 +218,7 @@ export interface Habit {
   durationMinutes?: number;
   Color?: string;
   lifeAreaId?: string;
+  status?: string;
   createdAt: string;
 }
 
@@ -222,9 +227,15 @@ export interface HabitLog {
   habitId: string;
   date: string;
   completionStatus?: string;
+  status?: string;
   actualDurationMinutes?: number;
   motivationLevel?: number;
   notes?: string;
   mood?: number;
   createdAt: string;
 }
+
+
+
+
+

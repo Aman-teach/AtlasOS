@@ -167,7 +167,7 @@ export default function ReflectEntryScreen() {
       }
 
       for (const goal of approvedGoals) {
-        await storage.addGoal({ title: goal.title, targetDate: '', status: 'active', progress: 0, milestones: [], lifeAreaId: goal.lifeAreaId });
+        await storage.addGoal({ title: goal.title, targetDate: '', status: 'active', progress: 0, milestones: [], lifeAreaId: goal.lifeAreaId ?? 'mind' });
       }
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -432,3 +432,4 @@ const styles = StyleSheet.create({
     letterSpacing: 0.5
   }
 });
+
