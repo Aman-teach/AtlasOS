@@ -20,6 +20,28 @@ function getUserPerms() {
     ];
 }
 
+function isLocalUser() {
+    return _uid === 'anon' || _uid.startsWith('local_');
+}
+
+function compact<T extends Record<string, any>>(payload: T): Partial<T> {
+    return Object.fromEntries(
+        Object.entries(payload).filter(([, value]) => value !== undefined)
+    ) as Partial<T>;
+}
+
+async function getLocal<T>(key: string, fallback: T): Promise<T> {
+  try {
+    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:${key}`);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+async function setLocal<T>(key: string, value: T) {
+  await AsyncStorage.setItem(`@atlas:${_uid}:${key}`, JSON.stringify(value));
+}
 // Ensure local ID compatibility while giving unique IDs for Appwrite
 export function genId(): string {
   return ID.unique();
@@ -27,18 +49,64 @@ export function genId(): string {
 
 // ─── Life Areas ───────────────────────────────────────────────
 export const getLifeAreas = async (): Promise<LifeArea[]> => {
+  if (isLocalUser()) return getLocal('lifeAreas', []);
+
   try {
-    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:lifeAreas`);
-    return raw ? JSON.parse(raw) : [];
-  } catch (e) {
+    const res = await databases.listDocuments(DATABASE_ID, 'life_areas', [Query.limit(100)]);
+    const areas = res.documents.map(d => ({
+      id: d.$id,
+      name: d.name,
+      state: d.state,
+      momentum: d.momentum,
+      level: d.level ?? undefined,
+      xp: d.xp ?? undefined,
+      goalCount: d.goalCount ?? 0,
+      tasksDoneToday: d.tasksDoneToday ?? 0,
+    })) as LifeArea[];
+
+    if (areas.length > 0) return areas;
+
+    const localAreas = await getLocal<LifeArea[]>('lifeAreas', []);
+    if (localAreas.length > 0) {
+      await saveLifeAreas(localAreas);
+      return localAreas;
+    }
     return [];
+  } catch (e) {
+    console.warn('Failed to get cloud life areas, using local fallback:', e);
+    return getLocal('lifeAreas', []);
   }
 };
 
 export const saveLifeAreas = async (areas: LifeArea[]) => {
-  await AsyncStorage.setItem(`@atlas:${_uid}:lifeAreas`, JSON.stringify(areas));
-};
+  await setLocal('lifeAreas', areas);
+  if (isLocalUser()) return;
 
+  try {
+    const existing = await databases.listDocuments(DATABASE_ID, 'life_areas', [Query.limit(100)]);
+    const existingIds = new Set(existing.documents.map(d => d.$id));
+
+    for (const area of areas) {
+      const payload = compact({
+        name: area.name,
+        state: area.state,
+        momentum: area.momentum,
+        level: area.level,
+        xp: area.xp,
+        goalCount: area.goalCount,
+        tasksDoneToday: area.tasksDoneToday,
+      });
+
+      if (existingIds.has(area.id)) {
+        await databases.updateDocument(DATABASE_ID, 'life_areas', area.id, payload);
+      } else {
+        await databases.createDocument(DATABASE_ID, 'life_areas', area.id, payload, getUserPerms());
+      }
+    }
+  } catch (e) {
+    console.warn('Failed to save life areas to cloud:', e);
+  }
+};
 export const LIFE_AREA_NAMES: LifeAreaName[] = ['Business', 'Craft', 'Health', 'Mind', 'Learning'];
 
 export const seedLifeAreas = async (): Promise<LifeArea[]> => {
@@ -246,74 +314,306 @@ export const clearChatMessages = async (): Promise<void> => {
     await AsyncStorage.removeItem(`@atlas:${_uid}:chatMessages`);
 };
 
-// ─── Unimplemented / Stubbed ────────────────────────────────────
-// Keeping these in AsyncStorage for now to prevent massive schema bloat
 export const getProjects = async (): Promise<Project[]> => {
+  if (isLocalUser()) return getLocal('projects', []);
+
   try {
-    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:projects`);
-    return raw ? JSON.parse(raw) : [];
-  } catch { return []; }
+    const res = await databases.listDocuments(DATABASE_ID, 'projects', [Query.limit(500)]);
+    const projects = res.documents.map(d => ({
+      id: d.$id,
+      goalId: d.goalId ?? undefined,
+      lifeAreaId: d.lifeAreaId ?? undefined,
+      title: d.title,
+      description: d.description ?? undefined,
+      dueDate: d.dueDate ?? undefined,
+      reminderTime: d.reminderTime ?? undefined,
+      status: d.status,
+      completedAt: d.completedAt ?? undefined,
+      createdAt: d.$createdAt,
+      updatedAt: d.$updatedAt,
+    })) as Project[];
+
+    if (projects.length > 0) return projects;
+
+    const localProjects = await getLocal<Project[]>('projects', []);
+    for (const project of localProjects) {
+      try {
+        await databases.createDocument(DATABASE_ID, 'projects', project.id, compact({
+          goalId: project.goalId,
+          lifeAreaId: project.lifeAreaId,
+          title: project.title,
+          description: project.description,
+          dueDate: project.dueDate,
+          reminderTime: project.reminderTime,
+          status: project.status,
+          completedAt: project.completedAt,
+        }), getUserPerms());
+      } catch {}
+    }
+    return localProjects;
+  } catch (e) {
+    console.warn('Failed to get cloud projects, using local fallback:', e);
+    return getLocal('projects', []);
+  }
 };
+
 export const addProject = async (p: Omit<Project, 'id' | 'createdAt' | 'updatedAt'>): Promise<Project> => {
-  const proj: Project = { ...p, id: genId(), createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
-  const projs = await getProjects();
-  await AsyncStorage.setItem(`@atlas:${_uid}:projects`, JSON.stringify([...projs, proj]));
-  return proj;
+  const now = new Date().toISOString();
+  const project: Project = { ...p, id: genId(), createdAt: now, updatedAt: now };
+
+  if (!isLocalUser()) {
+    try {
+      const doc = await databases.createDocument(DATABASE_ID, 'projects', project.id, compact({
+        goalId: p.goalId,
+        lifeAreaId: p.lifeAreaId,
+        title: p.title,
+        description: p.description,
+        dueDate: p.dueDate,
+        reminderTime: p.reminderTime,
+        status: p.status,
+        completedAt: p.completedAt,
+      }), getUserPerms());
+      return { ...project, id: doc.$id, createdAt: doc.$createdAt, updatedAt: doc.$updatedAt };
+    } catch (e) {
+      console.warn('Failed to add cloud project, using local fallback:', e);
+    }
+  }
+
+  const projects = await getLocal<Project[]>('projects', []);
+  await setLocal('projects', [...projects, project]);
+  return project;
 };
+
 export const updateProject = async (id: string, updates: Partial<Project>): Promise<void> => {
-  const projs = await getProjects();
-  const next = projs.map(p => p.id === id ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p);
-  await AsyncStorage.setItem(`@atlas:${_uid}:projects`, JSON.stringify(next));
+  if (!isLocalUser()) {
+    try {
+      const { id: _id, createdAt, updatedAt, ...payload } = updates;
+      await databases.updateDocument(DATABASE_ID, 'projects', id, compact(payload));
+      return;
+    } catch (e) {
+      console.warn('Failed to update cloud project, using local fallback:', e);
+    }
+  }
+
+  const projects = await getLocal<Project[]>('projects', []);
+  const next = projects.map(p => p.id === id ? { ...p, ...updates, updatedAt: new Date().toISOString() } : p);
+  await setLocal('projects', next);
 };
+
 export const deleteProject = async (id: string): Promise<void> => {
-  const projs = await getProjects();
-  await AsyncStorage.setItem(`@atlas:${_uid}:projects`, JSON.stringify(projs.filter(p => p.id !== id)));
+  if (!isLocalUser()) {
+    try {
+      await databases.deleteDocument(DATABASE_ID, 'projects', id);
+      return;
+    } catch (e) {
+      console.warn('Failed to delete cloud project, using local fallback:', e);
+    }
+  }
+
+  const projects = await getLocal<Project[]>('projects', []);
+  await setLocal('projects', projects.filter(p => p.id !== id));
 };
 
 export const getGoals = async (): Promise<Goal[]> => {
+  if (isLocalUser()) return getLocal('goals', []);
+
   try {
-    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:goals`);
-    return raw ? JSON.parse(raw) : [];
-  } catch { return []; }
+    const res = await databases.listDocuments(DATABASE_ID, 'goals', [Query.limit(500)]);
+    const goals = res.documents.map(d => ({
+      id: d.$id,
+      lifeAreaId: d.lifeAreaId,
+      title: d.title,
+      type: d.type ?? undefined,
+      numericCurrent: d.numericCurrent ?? undefined,
+      numericTarget: d.numericTarget ?? undefined,
+      numericUnit: d.numericUnit ?? undefined,
+      progress: d.progress ?? undefined,
+      milestones: d.milestonesJson ? JSON.parse(d.milestonesJson) : undefined,
+      why: d.why ?? undefined,
+      targetDate: d.targetDate ?? undefined,
+      status: d.status,
+      completedAt: d.completedAt ?? undefined,
+      createdAt: d.$createdAt,
+    })) as Goal[];
+
+    if (goals.length > 0) return goals;
+
+    const localGoals = await getLocal<Goal[]>('goals', []);
+    for (const goal of localGoals) {
+      try {
+        await databases.createDocument(DATABASE_ID, 'goals', goal.id, compact({
+          lifeAreaId: goal.lifeAreaId,
+          title: goal.title,
+          type: goal.type,
+          numericCurrent: goal.numericCurrent,
+          numericTarget: goal.numericTarget,
+          numericUnit: goal.numericUnit,
+          progress: goal.progress,
+          milestonesJson: goal.milestones ? JSON.stringify(goal.milestones) : undefined,
+          why: goal.why,
+          targetDate: goal.targetDate,
+          status: goal.status,
+          completedAt: goal.completedAt,
+        }), getUserPerms());
+      } catch {}
+    }
+    return localGoals;
+  } catch (e) {
+    console.warn('Failed to get cloud goals, using local fallback:', e);
+    return getLocal('goals', []);
+  }
 };
+
 export const addGoal = async (g: Omit<Goal, 'id' | 'createdAt'>): Promise<Goal> => {
   const goal: Goal = { ...g, id: genId(), createdAt: new Date().toISOString() };
-  const goals = await getGoals();
-  await AsyncStorage.setItem(`@atlas:${_uid}:goals`, JSON.stringify([...goals, goal]));
+
+  if (!isLocalUser()) {
+    try {
+      const doc = await databases.createDocument(DATABASE_ID, 'goals', goal.id, compact({
+        lifeAreaId: g.lifeAreaId,
+        title: g.title,
+        type: g.type,
+        numericCurrent: g.numericCurrent,
+        numericTarget: g.numericTarget,
+        numericUnit: g.numericUnit,
+        progress: g.progress,
+        milestonesJson: g.milestones ? JSON.stringify(g.milestones) : undefined,
+        why: g.why,
+        targetDate: g.targetDate,
+        status: g.status,
+        completedAt: g.completedAt,
+      }), getUserPerms());
+      return { ...goal, id: doc.$id, createdAt: doc.$createdAt };
+    } catch (e) {
+      console.warn('Failed to add cloud goal, using local fallback:', e);
+    }
+  }
+
+  const goals = await getLocal<Goal[]>('goals', []);
+  await setLocal('goals', [...goals, goal]);
   return goal;
 };
+
 export const updateGoal = async (id: string, updates: Partial<Goal>): Promise<void> => {
-  const goals = await getGoals();
+  if (!isLocalUser()) {
+    try {
+      const { id: _id, createdAt, milestones, ...rest } = updates;
+      await databases.updateDocument(DATABASE_ID, 'goals', id, compact({
+        ...rest,
+        milestonesJson: milestones ? JSON.stringify(milestones) : undefined,
+      }));
+      return;
+    } catch (e) {
+      console.warn('Failed to update cloud goal, using local fallback:', e);
+    }
+  }
+
+  const goals = await getLocal<Goal[]>('goals', []);
   const next = goals.map(g => g.id === id ? { ...g, ...updates } : g);
-  await AsyncStorage.setItem(`@atlas:${_uid}:goals`, JSON.stringify(next));
+  await setLocal('goals', next);
 };
+
 export const deleteGoal = async (id: string): Promise<void> => {
-  const goals = await getGoals();
-  await AsyncStorage.setItem(`@atlas:${_uid}:goals`, JSON.stringify(goals.filter(g => g.id !== id)));
+  if (!isLocalUser()) {
+    try {
+      await databases.deleteDocument(DATABASE_ID, 'goals', id);
+      return;
+    } catch (e) {
+      console.warn('Failed to delete cloud goal, using local fallback:', e);
+    }
+  }
+
+  const goals = await getLocal<Goal[]>('goals', []);
+  await setLocal('goals', goals.filter(g => g.id !== id));
 };
 
 export const getFocusSessions = async (): Promise<FocusSession[]> => {
+  if (isLocalUser()) return getLocal('focusSessions', []);
+
   try {
-    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:focusSessions`);
-    return raw ? JSON.parse(raw) : [];
-  } catch { return []; }
-};
-export const addFocusSession = async (s: Omit<FocusSession, 'id'>): Promise<FocusSession> => {
-  const session: FocusSession = { ...s, id: genId() };
-  const sessions = await getFocusSessions();
-  await AsyncStorage.setItem(`@atlas:${_uid}:focusSessions`, JSON.stringify([...sessions, session]));
-  return session;
-};
-export const updateFocusSession = async (id: string, updates: Partial<FocusSession>): Promise<void> => {
-  const sessions = await getFocusSessions();
-  const next = sessions.map(s => s.id === id ? { ...s, ...updates } : s);
-  await AsyncStorage.setItem(`@atlas:${_uid}:focusSessions`, JSON.stringify(next));
-};
-export const deleteFocusSession = async (id: string): Promise<void> => {
-  const sessions = await getFocusSessions();
-  await AsyncStorage.setItem(`@atlas:${_uid}:focusSessions`, JSON.stringify(sessions.filter(s => s.id !== id)));
+    const res = await databases.listDocuments(DATABASE_ID, 'focus_sessions', [Query.limit(500), Query.orderDesc('startedAt')]);
+    const sessions = res.documents.map(d => ({
+      id: d.$id,
+      taskId: d.taskId,
+      startedAt: d.startedAt,
+      endedAt: d.endedAt ?? undefined,
+      plannedMin: d.plannedMin,
+      actualMin: d.actualMin ?? undefined,
+    })) as FocusSession[];
+
+    if (sessions.length > 0) return sessions;
+
+    const localSessions = await getLocal<FocusSession[]>('focusSessions', []);
+    for (const session of localSessions) {
+      try {
+        await databases.createDocument(DATABASE_ID, 'focus_sessions', session.id, compact({
+          taskId: session.taskId,
+          startedAt: session.startedAt,
+          endedAt: session.endedAt,
+          plannedMin: session.plannedMin,
+          actualMin: session.actualMin,
+        }), getUserPerms());
+      } catch {}
+    }
+    return localSessions;
+  } catch (e) {
+    console.warn('Failed to get cloud focus sessions, using local fallback:', e);
+    return getLocal('focusSessions', []);
+  }
 };
 
+export const addFocusSession = async (s: Omit<FocusSession, 'id'>): Promise<FocusSession> => {
+  const session: FocusSession = { ...s, id: genId() };
+
+  if (!isLocalUser()) {
+    try {
+      const doc = await databases.createDocument(DATABASE_ID, 'focus_sessions', session.id, compact({
+        taskId: s.taskId,
+        startedAt: s.startedAt,
+        endedAt: s.endedAt,
+        plannedMin: s.plannedMin,
+        actualMin: s.actualMin,
+      }), getUserPerms());
+      return { ...session, id: doc.$id };
+    } catch (e) {
+      console.warn('Failed to add cloud focus session, using local fallback:', e);
+    }
+  }
+
+  const sessions = await getLocal<FocusSession[]>('focusSessions', []);
+  await setLocal('focusSessions', [...sessions, session]);
+  return session;
+};
+
+export const updateFocusSession = async (id: string, updates: Partial<FocusSession>): Promise<void> => {
+  if (!isLocalUser()) {
+    try {
+      const { id: _id, ...payload } = updates;
+      await databases.updateDocument(DATABASE_ID, 'focus_sessions', id, compact(payload));
+      return;
+    } catch (e) {
+      console.warn('Failed to update cloud focus session, using local fallback:', e);
+    }
+  }
+
+  const sessions = await getLocal<FocusSession[]>('focusSessions', []);
+  const next = sessions.map(s => s.id === id ? { ...s, ...updates } : s);
+  await setLocal('focusSessions', next);
+};
+
+export const deleteFocusSession = async (id: string): Promise<void> => {
+  if (!isLocalUser()) {
+    try {
+      await databases.deleteDocument(DATABASE_ID, 'focus_sessions', id);
+      return;
+    } catch (e) {
+      console.warn('Failed to delete cloud focus session, using local fallback:', e);
+    }
+  }
+
+  const sessions = await getLocal<FocusSession[]>('focusSessions', []);
+  await setLocal('focusSessions', sessions.filter(s => s.id !== id));
+};
 export const getReviews = async (): Promise<Review[]> => {
   try {
     const raw = await AsyncStorage.getItem(`@atlas:${_uid}:reviews`);
@@ -528,7 +828,7 @@ export const wipeAllData = async () => {
   }
 
   // Clear Appwrite Collections
-  const collections = ['tags', 'tasks', 'captures', 'memories', 'habits', 'habit_logs'];
+  const collections = ['tags', 'tasks', 'captures', 'memories', 'habits', 'habit_logs', 'life_areas', 'projects', 'goals', 'focus_sessions'];
   for (const coll of collections) {
     try {
       let hasMore = true;
@@ -545,5 +845,4 @@ export const wipeAllData = async () => {
     }
   }
 };
-
 

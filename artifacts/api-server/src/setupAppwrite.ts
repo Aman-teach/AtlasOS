@@ -121,7 +121,87 @@ async function main() {
             else console.error('Error creating Memories:', e.message);
         }
 
-        // 6. Voice Notes Storage Bucket
+
+        // 6. Life Areas Collection
+        const lifeAreasId = 'life_areas';
+        try {
+            await databases.createCollection(dbId, lifeAreasId, 'Life Areas', userPerms);
+            console.log(`✅ Created Collection: Life Areas`);
+            await databases.createStringAttribute(dbId, lifeAreasId, 'name', 50, true);
+            await databases.createStringAttribute(dbId, lifeAreasId, 'state', 50, true);
+            await databases.createIntegerAttribute(dbId, lifeAreasId, 'momentum', true);
+            await databases.createIntegerAttribute(dbId, lifeAreasId, 'level', false);
+            await databases.createIntegerAttribute(dbId, lifeAreasId, 'xp', false);
+            await databases.createIntegerAttribute(dbId, lifeAreasId, 'goalCount', true);
+            await databases.createIntegerAttribute(dbId, lifeAreasId, 'tasksDoneToday', true);
+            console.log(`✅ Configured attributes for Life Areas`);
+            await wait(2000);
+        } catch (e: any) {
+            if (e.code === 409) console.log(`✅ Life Areas Collection already exists.`);
+            else console.error('Error creating Life Areas:', e.message);
+        }
+
+        // 7. Goals Collection
+        const goalsId = 'goals';
+        try {
+            await databases.createCollection(dbId, goalsId, 'Goals', userPerms);
+            console.log(`✅ Created Collection: Goals`);
+            await databases.createStringAttribute(dbId, goalsId, 'lifeAreaId', 100, true);
+            await databases.createStringAttribute(dbId, goalsId, 'title', 255, true);
+            await databases.createStringAttribute(dbId, goalsId, 'type', 50, false);
+            await databases.createFloatAttribute(dbId, goalsId, 'numericCurrent', false);
+            await databases.createFloatAttribute(dbId, goalsId, 'numericTarget', false);
+            await databases.createStringAttribute(dbId, goalsId, 'numericUnit', 100, false);
+            await databases.createIntegerAttribute(dbId, goalsId, 'progress', false);
+            await databases.createStringAttribute(dbId, goalsId, 'milestonesJson', 10000, false);
+            await databases.createStringAttribute(dbId, goalsId, 'why', 5000, false);
+            await databases.createStringAttribute(dbId, goalsId, 'targetDate', 100, false);
+            await databases.createStringAttribute(dbId, goalsId, 'status', 50, true);
+            await databases.createStringAttribute(dbId, goalsId, 'completedAt', 100, false);
+            console.log(`✅ Configured attributes for Goals`);
+            await wait(2000);
+        } catch (e: any) {
+            if (e.code === 409) console.log(`✅ Goals Collection already exists.`);
+            else console.error('Error creating Goals:', e.message);
+        }
+
+        // 8. Projects Collection
+        const projectsId = 'projects';
+        try {
+            await databases.createCollection(dbId, projectsId, 'Projects', userPerms);
+            console.log(`✅ Created Collection: Projects`);
+            await databases.createStringAttribute(dbId, projectsId, 'goalId', 100, false);
+            await databases.createStringAttribute(dbId, projectsId, 'lifeAreaId', 100, false);
+            await databases.createStringAttribute(dbId, projectsId, 'title', 255, true);
+            await databases.createStringAttribute(dbId, projectsId, 'description', 5000, false);
+            await databases.createStringAttribute(dbId, projectsId, 'dueDate', 100, false);
+            await databases.createStringAttribute(dbId, projectsId, 'reminderTime', 100, false);
+            await databases.createStringAttribute(dbId, projectsId, 'status', 50, true);
+            await databases.createStringAttribute(dbId, projectsId, 'completedAt', 100, false);
+            console.log(`✅ Configured attributes for Projects`);
+            await wait(2000);
+        } catch (e: any) {
+            if (e.code === 409) console.log(`✅ Projects Collection already exists.`);
+            else console.error('Error creating Projects:', e.message);
+        }
+
+        // 9. Focus Sessions Collection
+        const focusSessionsId = 'focus_sessions';
+        try {
+            await databases.createCollection(dbId, focusSessionsId, 'Focus Sessions', userPerms);
+            console.log(`✅ Created Collection: Focus Sessions`);
+            await databases.createStringAttribute(dbId, focusSessionsId, 'taskId', 100, true);
+            await databases.createStringAttribute(dbId, focusSessionsId, 'startedAt', 100, true);
+            await databases.createStringAttribute(dbId, focusSessionsId, 'endedAt', 100, false);
+            await databases.createIntegerAttribute(dbId, focusSessionsId, 'plannedMin', true);
+            await databases.createIntegerAttribute(dbId, focusSessionsId, 'actualMin', false);
+            console.log(`✅ Configured attributes for Focus Sessions`);
+            await wait(2000);
+        } catch (e: any) {
+            if (e.code === 409) console.log(`✅ Focus Sessions Collection already exists.`);
+            else console.error('Error creating Focus Sessions:', e.message);
+        }
+        // 10. Voice Notes Storage Bucket
         const bucketId = 'voice_notes';
         try {
             await storage.createBucket(bucketId, 'Voice Notes', userPerms, false, false, undefined, ['mp3', 'm4a', 'wav']);
@@ -138,3 +218,4 @@ async function main() {
 }
 
 main();
+
