@@ -817,7 +817,9 @@ export interface CustomApiKeys {
   openRouterKey?: string;
   openRouterModel?: string;
   nvidiaKey?: string;
-  nvidiaModel?: string;
+  cloudflareAccountId?: string;
+  cloudflareToken?: string;
+  cloudflareModel?: string;
 }
 
 export const getCustomApiKeys = async (): Promise<CustomApiKeys> => {

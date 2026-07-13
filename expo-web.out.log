@@ -1,0 +1,12 @@
+env: load .env
+env: export EXPO_PUBLIC_DEEPGRAM_API_KEY EXPO_PUBLIC_CEREBRAS_API_KEY EXPO_PUBLIC_OPENROUTER_API_KEY EXPO_PUBLIC_NVIDIA_API_KEY EXPO_PUBLIC_GITHUB_API_KEY
+Starting project at C:\Users\Aman Kumar\Downloads\Atlas-Blueprint\Atlas-Blueprint\artifacts\atlas
+React Compiler enabled
+Starting Metro Bundler
+Waiting on http://localhost:8081
+Logs for your project will appear below.
+Web node_modules\.pnpm\expo-router@6.0.24_@types+r_c289c0218f446f5969794daa94e36b65\node_modules\expo-router\entry.js ▓▓▓▓▓▓▓▓░░░░░░░░ 51.8% (1030/1431)
+Web Bundled 3951ms node_modules\.pnpm\expo-router@6.0.24_@types+r_c289c0218f446f5969794daa94e36b65\node_modules\expo-router\entry.js (4076 modules)
+ LOG  [web] Logs will appear in the browser console
+Web artifacts\atlas\services\activityWatch.ts ░░░░░░░░░░░░░░░░  0.0% (0/1)
+Web Bundled 85ms artifacts\atlas\services\activityWatch.ts (1 module)

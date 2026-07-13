@@ -175,6 +175,31 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
           }
         },
         {
+          name: "Cloudflare Workers AI",
+          execute: async () => {
+            const accountId = customApiKeys.cloudflareAccountId || "4daadf83b4d1ed55baac4efa4f8bd005";
+            const token = customApiKeys.cloudflareToken || "cfat_fKFKvcQmW4IwX2zJzfvfh3FdBX1VbgdKXjci2SCXc2c7d4c9";
+            const model = customApiKeys.cloudflareModel || "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
+            
+            if (!accountId || !token) throw new Error("Cloudflare keys missing");
+
+            const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1/chat/completions`, {
+              method: "POST",
+              headers: { 
+                "Content-Type": "application/json", 
+                "Authorization": `Bearer ${token}` 
+              },
+              body: JSON.stringify({
+                model,
+                messages,
+                tools: aiTools
+              })
+            });
+            if (!res.ok) throw new Error(`Cloudflare AI failed: ${await res.text()}`);
+            return (await res.json()).choices[0].message;
+          }
+        },
+        {
           name: "GitHub Models",
           execute: async () => {
             const key = customApiKeys.githubKey || process.env.EXPO_PUBLIC_GITHUB_API_KEY;
