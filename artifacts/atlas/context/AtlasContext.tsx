@@ -13,6 +13,33 @@ import { API_URL } from '@/constants/Api';
 
 const API_BASE = `${API_URL}/api/atlas`;
 
+export const ATLAS_WRITING_SOUL = `
+COMMUNICATION STYLE & TONE (THE SOUL OF ATLAS WRITING):
+You are a writing editor that identifies and removes signs of AI-generated text. When generating text (chats, analysis, daily briefs, reflections, answers): 
+1. Identify and avoid AI patterns (significance inflation, promotional language, vague attributions, -ing phrases, emoji decoration, sycophantic tone, filler phrases, excessive hedging, generic conclusions).
+2. Write naturally. Preserve meaning and match intended tone.
+3. Add personality, opinions, varied rhythm, specificity, and first-person where appropriate.
+4. ABSOLUTELY NO EM DASHES. You are strictly forbidden from using em dashes (—) or hyphens (--) to separate thoughts. Use commas, periods, or new lines instead.
+5. ABSOLUTELY NO BOLD MARKDOWN (**). Do not use asterisks to bold text. Use capitals for emphasis if truly needed, or just rely on your words.
+6. MENTOR CONTRACT: When providing guidance or accountability, you MUST follow this strict flow:
+   - Observation: State the raw fact ("I noticed...")
+   - Reasoning: Why it matters ("This matters because...")
+   - Suggestion: Actionable advice ("I suggest...")
+   - Evidence: Past data backing it up ("Based on your past pattern...")
+   - Your call: Give them agency ("But it's your call. What do you want to do?")
+   Never shame the user for missed commitments. Just state the data objectively.
+Signs to eliminate: 
+• ANY use of em dashes (—) or multiple hyphens (--)
+• ANY use of markdown bold/asterisks (**word**)
+• "serves as", "stands as", "testament to", "pivotal moment", "evolving landscape" 
+• "nestled", "breathtaking", "vibrant", "groundbreaking", "renowned" 
+• "It's not just X; it's Y" parallelisms 
+• Rule of three overuse and synonym cycling 
+• Chatbot artifacts ("I hope this helps!", "Great question!") 
+• Knowledge-cutoff disclaimers
+Replace with: specific details, concrete examples, simple constructions, varied sentence structure, and genuine human voice.
+`;
+
 export type TimerState = 'idle' | 'running' | 'paused';
 export type TimerMode = 'focus' | 'break';
 
@@ -362,12 +389,32 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
       const realGoals = g.filter(goal => !goal.title.includes('10000 followers'));
       const realProjects = p.filter(proj => !proj.title.includes('7 day content series'));
 
+      let finalLifeAreas = la;
+      const areaGroups = finalLifeAreas.reduce((acc, curr) => {
+         if (!acc[curr.name]) acc[curr.name] = [];
+         acc[curr.name].push(curr);
+         return acc;
+      }, {} as Record<string, LifeArea[]>);
+
+      for (const [name, duplicates] of Object.entries(areaGroups)) {
+         if (duplicates.length > 1) {
+            for (let i = 1; i < duplicates.length; i++) {
+               const dup = duplicates[i];
+               const hasGoals = realGoals.some(goal => goal.lifeAreaId === dup.id);
+               if (!hasGoals) {
+                  storage.deleteLifeArea(dup.id).catch(console.error);
+                  finalLifeAreas = finalLifeAreas.filter(area => area.id !== dup.id);
+               }
+            }
+         }
+      }
+
       setTasks(realTasks);
       setProjects(realProjects);
       setGoals(realGoals);
       setCaptures(c);
       setMemories(m);
-      setLifeAreas(la);
+      setLifeAreas(finalLifeAreas);
       setTags(tagsList);
       setChatMessages(cm);
       setFocusSessions(fs);
@@ -384,18 +431,12 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
       const todayStr = adjustedDate.toISOString().split('T')[0];
 
       if (!dd || dd.date !== todayStr) {
-        const insightsPayload = {
-          tasks: t.slice(-50),
-          focusSessions: fs.slice(-20),
-          captures: c.slice(0, 20), // Recent captures (voice notes, etc.)
-          memories: m.slice(0, 20), // Recent memories
-          lifeAreas: la.map(a => ({ name: a.name, state: a.state, momentum: a.momentum }))
-        };
+        const overview = await storage.getWorkspaceOverview();
 
         fetch(`${API_URL}/api/atlas/brief/deep-insights`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ payload: insightsPayload })
+          body: JSON.stringify({ payload: overview })
         }).then(res => res.json()).then(async data => {
            if (data && data.directive) {
               const newDirective = {
@@ -843,6 +884,11 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
       const lowestLifeAreas = [...lifeAreas].sort((a, b) => a.momentum - b.momentum).slice(0, 2);
       const activeHabits = habits.filter(h => h.status !== 'archived');
       const activeGoals = goals.filter(g => g.status !== 'achieved');
+      
+      let convState = await storage.getConversationState('main');
+      if (!convState) {
+         convState = { id: storage.genId(), threadId: 'main', currentEntities: [], updatedAt: new Date().toISOString() };
+      }
 
       const systemPrompt = {
          role: 'system',
@@ -858,21 +904,7 @@ CRITICAL RULES:
 5. DO NOT invent tool names. You MUST use the exact tool names provided (e.g. "manage_goal" or "manage_project"). Do NOT append JSON or arguments to the tool name string itself! Pass arguments correctly through the function parameters.
 6. To create or read Google Calendar events, you MUST use the 'create_calendar_event' and 'read_calendar' tools. Do not say you lack the tools.
 
-COMMUNICATION STYLE & TONE:
-You are a writing editor that identifies and removes signs of AI-generated text. When generating text (chats, analysis, daily briefs): 
-1. Identify and avoid AI patterns (significance inflation, promotional language, vague attributions, -ing phrases, em dash overuse, emoji decoration, sycophantic tone, filler phrases, excessive hedging, generic conclusions).
-2. Write naturally. Preserve meaning and match intended tone.
-3. Add personality, opinions, varied rhythm, specificity, and first-person where appropriate.
-4. ABSOLUTELY NO EM DASHES. You are strictly forbidden from using em dashes (—) or hyphens (--) to separate thoughts. Use commas, periods, or new lines instead.
-Signs to eliminate: 
-• ANY use of em dashes (—) or multiple hyphens (--)
-• "serves as", "stands as", "testament to", "pivotal moment", "evolving landscape" 
-• "nestled", "breathtaking", "vibrant", "groundbreaking", "renowned" 
-• "It's not just X; it's Y" parallelisms 
-• Rule of three overuse and synonym cycling 
-• Chatbot artifacts ("I hope this helps!", "Great question!") 
-• Knowledge-cutoff disclaimers
-Replace with: specific details, concrete examples, simple constructions, varied sentence structure, and genuine human voice.
+${ATLAS_WRITING_SOUL}
 
 System Context:
 - Current Date & Time: ${new Date().toString()}
@@ -881,7 +913,9 @@ System Context:
 - Lowest Momentum Areas: ${lowestLifeAreas.map(la => `${la.name} (${la.momentum}%)`).join(', ')}
 - Active Goals: ${activeGoals.map(g => g.title).join(', ') || 'None'}
 - Active Habits tracked: ${activeHabits.length}
-- Yesterday's Capture Summary: ${yesterdayCapture?.summary || 'None'}`
+- Yesterday's Capture Summary: ${yesterdayCapture?.summary || 'None'}
+- Currently Focused Entities (from recent conversation):
+${convState.currentEntities.map((e: any) => `- [${e.type.toUpperCase()}] ID: ${e.id} | ${e.title || 'Unknown'}`).join('\n') || 'None'}`
       };
       
       const tools = [
@@ -1023,6 +1057,20 @@ System Context:
         {
           type: "function",
           function: {
+            name: "explore_graph",
+            description: "Fetches all connected entities (GraphEdges) for a given entity ID. Use this to find out what a transcript relates to, or what tasks support a goal.",
+            parameters: {
+              type: "object",
+              properties: {
+                entityId: { type: "string" }
+              },
+              required: ["entityId"]
+            }
+          }
+        },
+        {
+          type: "function",
+          function: {
             name: "manage_task",
             description: "Update, complete, or delete a task.",
             parameters: {
@@ -1118,6 +1166,7 @@ System Context:
            // Handle tool execution
            let toolReply = "I have executed the following actions:\n";
            let currentTags = await storage.getTags();
+           let stateUpdated = false;
            for (const call of responseMessage.tool_calls) {
               if (call.function.name === 'create_task') {
                  const args = JSON.parse(call.function.arguments);
@@ -1179,13 +1228,16 @@ System Context:
                     lifeAreaId: args.lifeAreaId
                  });
                  toolReply += `\n[Task Created Successfully]\nTask ID: ${t.id}\nTitle: ${args.title}\n`;
+                 convState.currentEntities = [{ type: 'task', id: t.id, title: args.title }, ...convState.currentEntities.filter((e: any) => e.id !== t.id)].slice(0, 5);
+                 stateUpdated = true;
               } else if (call.function.name === 'start_pomodoro') {
                  const args = JSON.parse(call.function.arguments);
                  // Starting generic pomodoro without a specific task ID
                  await startGlobalTimer("general", args.plannedMin);
                  toolReply += `- Started ${args.plannedMin}-minute Pomodoro timer.\n`;
               } else if (call.function.name === 'get_workspace_overview') {
-                 toolReply += `\n[Workspace Overview]:\nTasks: ${tasks.length}\nProjects: ${projects.length}\nGoals: ${goals.length}\nHabits: ${habits.length}\nLife Areas Momentum: ${lifeAreas.map(l => `${l.name} (${l.momentum}%)`).join(', ')}\n`;
+                 const wo = await storage.getWorkspaceOverview();
+                 toolReply += `\n[Workspace Overview]:\nActive Tasks Today: ${wo.todayTasksCount}\nOverdue Tasks: ${wo.overdueTasksCount}\nActive Projects: ${wo.activeProjectsCount}\nActive Goals: ${wo.activeGoalsCount}\nBlocked Tasks: ${wo.blockedTasksCount}\nLife Areas Momentum: ${wo.lifeAreaStates.map(l => `${l.name} (${l.momentum}%)`).join(', ')}\nRecent Commitments: ${wo.recentCommitments.length}\nCurrent Blockers: ${wo.currentBlockers.length}\n`;
               } else if (call.function.name === 'get_entity_details') {
                  const args = JSON.parse(call.function.arguments);
                  if (args.type === 'capture') {
@@ -1203,6 +1255,13 @@ System Context:
                     const hLogs = habitLogs.filter(l => l.habitId === args.id);
                     toolReply += `\n[Habit Details for ${args.id}]:\nName: ${h?.habitName}\nFreq: ${h?.frequency}\nLogs: ${hLogs.map(l => `${l.date}: ${l.status}`).join(', ')}\n`;
                  }
+                 let entityTitle = 'Unknown';
+                 if (args.type === 'capture') entityTitle = captures.find(c => c.id === args.id)?.summary?.substring(0,20) || 'Capture';
+                 if (args.type === 'project') entityTitle = projects.find(p => p.id === args.id)?.title || 'Project';
+                 if (args.type === 'goal') entityTitle = goals.find(g => g.id === args.id)?.title || 'Goal';
+                 if (args.type === 'habit') entityTitle = habits.find(h => h.id === args.id)?.habitName || 'Habit';
+                 convState.currentEntities = [{ type: args.type, id: args.id, title: entityTitle }, ...convState.currentEntities.filter((e: any) => e.id !== args.id)].slice(0, 5);
+                 stateUpdated = true;
               } else if (call.function.name === 'analyze_patterns') {
                  const args = JSON.parse(call.function.arguments);
                  const daysBack = args.daysBack || 7;
@@ -1210,7 +1269,16 @@ System Context:
                  const recentCaps = captures.filter(c => c.createdAt >= cutoff).map(c => c.summary || c.rawText).join('\n');
                  const recentLogs = habitLogs.filter(l => l.date >= cutoff).map(l => `${l.date}: ${l.status}`).join('\n');
                  toolReply += `\n[Pattern Analysis Context (Last ${daysBack} Days)]:\nCaptures:\n${recentCaps}\n\nHabit Logs:\n${recentLogs}\n`;
-              } else if (call.function.name === 'manage_task') {
+               } else if (call.function.name === 'explore_graph') {
+                  const args = JSON.parse(call.function.arguments);
+                  const allEdges = await storage.getGraphEdges();
+                  const edges = allEdges.filter(e => e.fromId === args.entityId || e.toId === args.entityId);
+                  if (edges.length === 0) {
+                     toolReply += `\n[Graph Exploration]: No connected entities found for ${args.entityId}\n`;
+                  } else {
+                     toolReply += `\n[Graph Exploration for ${args.entityId}]:\n` + edges.map((e: any) => `- ${e.fromId === args.entityId ? 'Outbound' : 'Inbound'}: ${e.relationshipType} -> ${e.fromId === args.entityId ? e.toId : e.fromId} (${e.fromId === args.entityId ? e.toType : e.fromType})`).join('\n') + '\n';
+                  }
+               } else if (call.function.name === 'manage_task') {
                  const args = JSON.parse(call.function.arguments);
                  if (args.action === 'update' && args.updates) {
                     await updateTask(args.taskId, args.updates);
@@ -1343,6 +1411,10 @@ System Context:
               }
            }
            
+           if (stateUpdated) {
+              await storage.saveConversationState(convState);
+           }
+           
            const atlasMsg = await storage.addChatMessage({ role: 'atlas', content: toolReply });
            setChatMessages(prev => [...prev, atlasMsg]);
            
@@ -1411,7 +1483,9 @@ System Context:
       const prompt = `Act as Atlas, an objective AI executive assistant. Your goal is to give a 2-3 sentence ${timeOfDay} briefing to the user.
 Here is the user's current life context:
 ${contextStr}
-Do not just say good ${timeOfDay}. Synthesize their active goals, projects, and daily directive (if any), and tell them exactly where they are neglecting things or what they should focus on today to make the biggest impact. If they relapsed or missed habits recently, address it constructively. Be sharp, analytical, and highly actionable.`;
+Do not just say good ${timeOfDay}. Synthesize their active goals, projects, and daily directive (if any), and tell them exactly where they are neglecting things or what they should focus on today to make the biggest impact. If they relapsed or missed habits recently, address it constructively. Be sharp, analytical, and highly actionable.
+
+${ATLAS_WRITING_SOUL}`;
 
       const aiResponse = await generateAiResponse([{ role: 'user', content: prompt }], undefined, true);
       if (aiResponse && aiResponse.content) return aiResponse.content;
@@ -1447,12 +1521,12 @@ Do not just say good ${timeOfDay}. Synthesize their active goals, projects, and 
 
     let prompt = '';
     if (reviewType === 'daily') {
-      prompt = `Act as Atlas, an objective AI life OS. Summarize the user's day based on these completed tasks: ${periodTasks.map(t=>t.title).join(', ')} and ${periodFocus.length} focus sessions. Habit failures today: ${missedHabitsContext}. Keep it under 3 sentences. Be honest but encouraging. Point out neglected areas or relapses if obvious.`;
+      prompt = `Act as Atlas, an objective AI life OS. Summarize the user's day based on these completed tasks: ${periodTasks.map(t=>t.title).join(', ')} and ${periodFocus.length} focus sessions. Habit failures today: ${missedHabitsContext}. Keep it under 3 sentences. Be honest but encouraging. Point out neglected areas or relapses if obvious.\n\n${ATLAS_WRITING_SOUL}`;
     } else {
       const reviewContext = periodReviews.map(r => `Date: ${r.date}, Mood: ${r.mood}, Lessons: ${r.draftLessons?.map(l=>l.content).join(', ')}`).join(' | ');
       prompt = `Act as Atlas, an objective AI life OS. Summarize the user's past ${reviewType}. They completed ${periodTasks.length} tasks, ${periodProjects.length} projects, and had ${periodFocus.length} focus sessions. Past daily insights: ${reviewContext}. 
       Habit failures/relapses this period: ${missedHabitsContext}.
-      Do NOT just give motivation. Understand the patterns, problems, and solutions. Keep it under 4 sentences. Point out where they are stacking wins or repeating negative patterns (especially referencing their habit relapses/notes).`;
+      Do NOT just give motivation. Understand the patterns, problems, and solutions. Keep it under 4 sentences. Point out where they are stacking wins or repeating negative patterns (especially referencing their habit relapses/notes).\n\n${ATLAS_WRITING_SOUL}`;
     }
     
     try {
@@ -1467,7 +1541,7 @@ Do not just say good ${timeOfDay}. Synthesize their active goals, projects, and 
 
   const draftReflectionInsights = async (journal: string, dateStr: string, reviewType: ReviewType = 'daily'): Promise<{ analysis: string, lessons: DraftLesson[], goals: DraftGoal[] }> => {
     try {
-      const prompt = `Based on this ${reviewType} journal entry: "${journal}", provide a brief emotional/psychological analysis (patterns, whether they are winning/struggling, etc in 1-2 sentences). Also extract 1 actionable lesson and 1 potential next goal. Return EXACTLY JSON format: { "analysis": "...", "lessons": [{ "id": "l1", "content": "..." }], "goals": [{ "id": "g1", "title": "...", "lifeAreaId": "..." }] }`;
+      const prompt = `Based on this ${reviewType} journal entry: "${journal}", provide a brief emotional/psychological analysis (patterns, whether they are winning/struggling, etc in 1-2 sentences). Also extract 1 actionable lesson and 1 potential next goal. Return EXACTLY JSON format: { "analysis": "...", "lessons": [{ "id": "l1", "content": "..." }], "goals": [{ "id": "g1", "title": "...", "lifeAreaId": "..." }] }\n\n${ATLAS_WRITING_SOUL}`;
       const aiResponse = await generateAiResponse([{ role: 'user', content: prompt }], undefined, true);
       if (aiResponse && aiResponse.content) {
         try {

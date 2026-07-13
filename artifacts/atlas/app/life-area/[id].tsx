@@ -13,7 +13,7 @@ export default function LifeAreaDetailScreen() {
   const { id } = useLocalSearchParams();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { goals, projects, tasks, addGoal, addProject, completeTask, addTask, completeProject, completeGoal, updateGoal } = useAtlas();
+  const { goals, projects, tasks, addGoal, addProject, completeTask, addTask, completeProject, completeGoal, updateGoal, deleteGoal } = useAtlas();
   const dynamicAreas = useDynamicMomentum();
   
   const area = dynamicAreas.find(a => a.id === id);
@@ -28,7 +28,9 @@ export default function LifeAreaDetailScreen() {
   // Modals state
   const [goalModalVisible, setGoalModalVisible] = useState(false);
   const [projectModalVisible, setProjectModalVisible] = useState(false);
+  const [deleteGoalModalVisible, setDeleteGoalModalVisible] = useState(false);
   const [selectedGoalId, setSelectedGoalId] = useState<string | null>(null);
+  const [goalToDelete, setGoalToDelete] = useState<Goal | null>(null);
 
   // Goal Form State
   const [goalTitle, setGoalTitle] = useState('');
@@ -141,6 +143,9 @@ export default function LifeAreaDetailScreen() {
                 setProjectModalVisible(true);
               }} onAddTaskToProject={(projectId) => {
                 router.push({ pathname: '/(tabs)/tasks/new', params: { projectId, lifeAreaId: area.id } });
+              }} onDeleteGoal={() => {
+                setGoalToDelete(goal);
+                setDeleteGoalModalVisible(true);
               }} />
             ))
           )}
@@ -327,12 +332,43 @@ export default function LifeAreaDetailScreen() {
         </View>
       </Modal>
 
+      {/* Delete Goal Modal */}
+      <Modal visible={deleteGoalModalVisible} animationType="fade" transparent>
+        <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' }}>
+          <View style={{ width: '85%', backgroundColor: colors.card, borderRadius: 16, padding: 24, borderWidth: 1, borderColor: colors.border }}>
+             <View style={{ alignItems: 'center', marginBottom: 16 }}>
+                <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primary + '15', alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
+                   <Ionicons name="trash-outline" size={24} color={colors.primary} />
+                </View>
+                <Text style={{ color: colors.foreground, fontSize: 20, fontFamily: 'Inter_600SemiBold', textAlign: 'center' }}>Delete Goal</Text>
+             </View>
+             <Text style={{ color: colors.mutedForeground, fontSize: 15, textAlign: 'center', marginBottom: 24, lineHeight: 22 }}>
+               Are you sure you want to delete "{goalToDelete?.title}"? This action cannot be undone and will also delete any projects linked to this goal.
+             </Text>
+             <View style={{ flexDirection: 'row', gap: 12 }}>
+                <Pressable onPress={() => { setDeleteGoalModalVisible(false); setGoalToDelete(null); }} style={{ flex: 1, padding: 14, borderRadius: 8, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, alignItems: 'center' }}>
+                   <Text style={{ color: colors.foreground, fontFamily: 'Inter_600SemiBold' }}>Cancel</Text>
+                </Pressable>
+                <Pressable onPress={async () => {
+                   if (goalToDelete) {
+                      await deleteGoal(goalToDelete.id);
+                      setDeleteGoalModalVisible(false);
+                      setGoalToDelete(null);
+                   }
+                }} style={{ flex: 1, padding: 14, borderRadius: 8, backgroundColor: colors.primary, alignItems: 'center' }}>
+                   <Text style={{ color: '#000', fontFamily: 'Inter_600SemiBold' }}>Delete</Text>
+                </Pressable>
+             </View>
+          </View>
+        </View>
+      </Modal>
+
     </View>
   );
 }
 
 // Child Components
-function GoalCard({ goal, areaColor, onAddProject, onAddTaskToProject }: { goal: Goal, areaColor: string, onAddProject: () => void, onAddTaskToProject: (id: string) => void }) {
+function GoalCard({ goal, areaColor, onAddProject, onAddTaskToProject, onDeleteGoal }: { goal: Goal, areaColor: string, onAddProject: () => void, onAddTaskToProject: (id: string) => void, onDeleteGoal: () => void }) {
   const colors = useColors();
   const { projects, completeGoal, updateGoal } = useAtlas();
   const [updateVal, setUpdateVal] = useState(goal.numericCurrent?.toString() || '0');
@@ -369,6 +405,9 @@ function GoalCard({ goal, areaColor, onAddProject, onAddTaskToProject }: { goal:
            )}
            <Pressable onPress={onAddProject} style={{ padding: 4 }}>
              <Ionicons name="add-circle-outline" size={20} color={colors.mutedForeground} />
+           </Pressable>
+           <Pressable onPress={onDeleteGoal} style={{ padding: 4 }}>
+             <Ionicons name="trash-outline" size={20} color={colors.mutedForeground} />
            </Pressable>
          </View>
        </View>

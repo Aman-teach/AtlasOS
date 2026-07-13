@@ -23,7 +23,7 @@ export function useDynamicMomentum(): DynamicLifeArea[] {
     }
 
     return lifeAreas.map(area => {
-      let currentMomentum = 50; // Start baseline 30 days ago at 50
+      let currentMomentum = 0; // Start baseline 30 days ago at 0 to make it hard
       let consecutiveDaysMissed = 0;
       
       // Calculate day by day

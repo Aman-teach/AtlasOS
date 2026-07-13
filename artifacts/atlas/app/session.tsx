@@ -11,7 +11,8 @@ import * as Haptics from 'expo-haptics';
 import { Audio } from 'expo-av';
 import { useAtlas } from '@/context/AtlasContext';
 import { API_URL } from '@/constants/Api';
-import type { ExtractedMemory, ExtractedTask } from '@/types/atlas';
+import type { ExtractedMemory, ExtractedTask, IntelligenceArtifact } from '@/types/atlas';
+import * as storage from '@/services/storage';
 
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
 
@@ -27,7 +28,7 @@ type TimelineEvent = {
 export default function SessionScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { addCapture, understandCapture } = useAtlas();
+  const { addCapture, understandCapture, projects, goals } = useAtlas();
 
   // State
   const [activeTab, setActiveTab] = useState<Tab>('notes');
@@ -277,7 +278,35 @@ Structure your output exactly like this:
         setSessionOverview(finalOverview);
       }
 
-      const insightPrompt = "Extract 3-5 bullet points of actionable insights, next steps, or predictions based on this capture session. Format as a markdown list.";
+      const insightPrompt = `Extract key artifacts from this capture session. 
+Also, if this session heavily relates to any of the user's active projects or goals, suggest "connectors" using their exact IDs.
+
+User's Active Projects:
+${projects.map(p => `- ${p.id}: ${p.title}`).join('\n')}
+
+User's Active Goals:
+${goals.map(g => `- ${g.id}: ${g.title}`).join('\n')}
+
+Output STRICTLY as JSON with this schema:
+{ 
+  "artifacts": [
+    { 
+      "artifactType": "idea" | "decision" | "lesson" | "insight" | "blocker" | "commitment",
+      "content": string,
+      "importance": number
+    }
+  ],
+  "connectors": [
+    {
+      "toType": "project" | "goal",
+      "toId": "string exact ID",
+      "relationshipType": "relates_to" | "supports",
+      "reason": "short explanation"
+    }
+  ]
+}
+If no artifacts or connectors, output empty arrays.`;
+
       const resInsights = await fetch(`${API_URL}/api/ai/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -286,24 +315,34 @@ Structure your output exactly like this:
             { role: 'system', content: insightPrompt },
             { role: 'user', content: combinedText }
           ],
+          response_format: { type: "json_object" },
           stream: false 
         }),
       });
       
+      let newArtifacts: Partial<IntelligenceArtifact>[] = [];
+      let newConnectors: any[] = [];
       let extractedMemories: ExtractedMemory[] = [];
       if (resInsights.ok) {
-        const dataInsights = await resInsights.json();
-        const finalInsights = dataInsights.choices[0].message.content;
-        setSessionInsights(finalInsights);
-        
-        // Parse the markdown list into extracted memories for the Capture store
-        const lines = finalInsights.split('\n').filter((l: string) => l.trim().startsWith('- ') || l.trim().startsWith('* '));
-        extractedMemories = lines.map((line: string) => ({
-          type: 'insight' as const,
-          content: line.replace(/^[-*]\s+/, '').trim(),
-          tags: [],
-          importance: 80
-        }));
+        try {
+           const dataInsights = await resInsights.json();
+           const parsed = JSON.parse(dataInsights.choices[0].message.content);
+           if (parsed.artifacts && Array.isArray(parsed.artifacts)) {
+             setSessionInsights(parsed.artifacts.map((a: any) => `- **${a.artifactType.toUpperCase()}**: ${a.content}`).join('\n\n'));
+             newArtifacts = parsed.artifacts.map((a: any) => ({
+                sourceType: 'transcript',
+                artifactType: a.artifactType,
+                content: a.content,
+                importance: a.importance || 50,
+                urgency: 50,
+                readiness: 50,
+                confidence: 80
+             }));
+           }
+           if (parsed.connectors && Array.isArray(parsed.connectors)) {
+              newConnectors = parsed.connectors;
+           }
+        } catch(e) { console.error(e); }
       }
 
       const tasksPrompt = `Extract any actionable tasks from this session. Output STRICTLY as JSON with this schema: { "tasks": [{ "title": string, "priority": "high" | "medium" | "low", "estimateMin": number, "notes": string }] }. If no tasks, output { "tasks": [] }.`;
@@ -334,7 +373,7 @@ Structure your output exactly like this:
       }
 
       // Save to Atlas database via Context directly using our custom generated summaries
-      await addCapture({ 
+      const newCapture = await addCapture({ 
         type: 'voice', 
         rawText: combinedText, 
         summary: finalOverview,
@@ -342,6 +381,29 @@ Structure your output exactly like this:
         extractedTasks,
         status: 'done' // Set to done since we processed it manually here
       });
+
+      // Save intelligence artifacts
+      for (const artifact of newArtifacts) {
+         await storage.addIntelligenceArtifact({
+            ...artifact,
+            sourceId: newCapture.id
+         } as Omit<IntelligenceArtifact, 'id' | 'createdAt' | 'updatedAt'>);
+      }
+      
+      // Save GraphEdge Connectors
+      for (const conn of newConnectors) {
+         await storage.addGraphEdge({
+            fromType: 'capture',
+            fromId: newCapture.id,
+            toType: conn.toType,
+            toId: conn.toId,
+            relationshipType: conn.relationshipType,
+            confidence: 90,
+            status: 'active',
+            reason: conn.reason,
+            createdBy: 'ai'
+         });
+      }
 
     } catch (e) {
       console.error(e);

@@ -235,7 +235,79 @@ export interface HabitLog {
   createdAt: string;
 }
 
+// ─── Living Intelligence System (V1 Expansion) ─────────────────
 
+export type ArtifactType = 'summary' | 'idea' | 'decision' | 'lesson' | 'insight' | 'blocker' | 'commitment' | 'state_signal';
 
+export interface IntelligenceArtifact {
+  id: string;
+  sourceType: 'transcript' | 'conversation' | 'reflection' | 'manual';
+  sourceId: string;
+  artifactType: ArtifactType;
+  content: string;
+  structuredData?: any;
+  importance: number; // 0-100
+  urgency: number; // 0-100
+  readiness: number; // 0-100
+  confidence: number; // 0-100
+  validFrom?: string;
+  validUntil?: string;
+  supersededBy?: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
+export interface GraphEdge {
+  id: string;
+  fromType: string;
+  fromId: string;
+  toType: string;
+  toId: string;
+  relationshipType: string; // e.g., 'belongs_to', 'supports', 'relates_to', 'derived_from'
+  confidence: number; // 0-100
+  status: 'suggested' | 'approved' | 'rejected' | 'active' | 'superseded';
+  reason?: string;
+  evidenceIds?: string[];
+  createdBy: 'user' | 'system' | 'ai';
+  createdAt: string;
+  updatedAt: string;
+}
 
+export type JobStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'retrying';
+
+export interface ProcessingJob {
+  id: string;
+  sourceType: string;
+  sourceId: string;
+  jobType: string;
+  status: JobStatus;
+  currentStage: string;
+  attemptCount: number;
+  errorCode?: string;
+  errorMessage?: string;
+  idempotencyKey?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ConversationState {
+  id: string;
+  threadId: string;
+  currentEntities: { type: string; id: string }[];
+  lastToolResults?: any;
+  pendingIntent?: string;
+  pendingAction?: string;
+  updatedAt: string;
+}
+
+export interface WorkspaceOverview {
+  activeGoalsCount: number;
+  activeProjectsCount: number;
+  todayTasksCount: number;
+  overdueTasksCount: number;
+  blockedTasksCount: number;
+  lifeAreaStates: { name: string; state: string; momentum: number }[];
+  recentCommitments: IntelligenceArtifact[];
+  currentBlockers: IntelligenceArtifact[];
+  lastUpdated: string;
+}

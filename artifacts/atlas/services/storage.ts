@@ -107,15 +107,28 @@ export const saveLifeAreas = async (areas: LifeArea[]) => {
     console.warn('Failed to save life areas to cloud:', e);
   }
 };
+
+export const deleteLifeArea = async (id: string): Promise<void> => {
+  if (!isLocalUser()) {
+    try {
+      await databases.deleteDocument(DATABASE_ID, 'life_areas', id);
+    } catch (e) {
+      console.warn('Failed to delete cloud life area, using local fallback:', e);
+    }
+  }
+  const areas = await getLocal<LifeArea[]>('lifeAreas', []);
+  await setLocal('lifeAreas', areas.filter(a => a.id !== id));
+};
+
 export const LIFE_AREA_NAMES: LifeAreaName[] = ['Business', 'Craft', 'Health', 'Mind', 'Learning'];
 
 export const seedLifeAreas = async (): Promise<LifeArea[]> => {
   const areas: LifeArea[] = [
-    { id: genId(), name: 'Business', state: 'attention', momentum: 48, goalCount: 1, tasksDoneToday: 0 },
-    { id: genId(), name: 'Craft', state: 'momentum', momentum: 74, goalCount: 1, tasksDoneToday: 0 },
-    { id: genId(), name: 'Health', state: 'neglect', momentum: 22, goalCount: 1, tasksDoneToday: 0 },
-    { id: genId(), name: 'Mind', state: 'attention', momentum: 55, goalCount: 1, tasksDoneToday: 0 },
-    { id: genId(), name: 'Learning', state: 'momentum', momentum: 68, goalCount: 1, tasksDoneToday: 0 },
+    { id: genId(), name: 'Business', state: 'neglect', momentum: 0, goalCount: 1, tasksDoneToday: 0 },
+    { id: genId(), name: 'Craft', state: 'neglect', momentum: 0, goalCount: 1, tasksDoneToday: 0 },
+    { id: genId(), name: 'Health', state: 'neglect', momentum: 0, goalCount: 1, tasksDoneToday: 0 },
+    { id: genId(), name: 'Mind', state: 'neglect', momentum: 0, goalCount: 1, tasksDoneToday: 0 },
+    { id: genId(), name: 'Learning', state: 'neglect', momentum: 0, goalCount: 1, tasksDoneToday: 0 },
   ];
   await saveLifeAreas(areas);
   return areas;
@@ -844,5 +857,176 @@ export const wipeAllData = async () => {
       console.warn(`Failed to clear collection ${coll}:`, e);
     }
   }
+};
+
+// ─── Living Intelligence System Collections (Local First) ─────────
+import type { IntelligenceArtifact, GraphEdge, ProcessingJob, ConversationState, WorkspaceOverview } from '@/types/atlas';
+
+export const getIntelligenceArtifacts = async (): Promise<IntelligenceArtifact[]> => {
+  if (isLocalUser()) return getLocal('intelligenceArtifacts', []);
+  try {
+    const res = await databases.listDocuments(DATABASE_ID, 'intelligence_artifacts', [Query.limit(100), Query.orderDesc('$createdAt')]);
+    const items = res.documents.map(d => ({ ...d, id: d.$id, createdAt: d.$createdAt, updatedAt: d.$updatedAt })) as unknown as IntelligenceArtifact[];
+    await setLocal('intelligenceArtifacts', items);
+    return items;
+  } catch { return getLocal('intelligenceArtifacts', []); }
+};
+export const addIntelligenceArtifact = async (a: Omit<IntelligenceArtifact, 'id' | 'createdAt' | 'updatedAt'>): Promise<IntelligenceArtifact> => {
+  if (isLocalUser()) {
+    const now = new Date().toISOString();
+    const artifact = { ...a, id: genId(), createdAt: now, updatedAt: now } as IntelligenceArtifact;
+    const items = await getLocal<IntelligenceArtifact[]>('intelligenceArtifacts', []);
+    await setLocal('intelligenceArtifacts', [...items, artifact]);
+    return artifact;
+  }
+  const payload = compact(a);
+  const doc = await databases.createDocument(DATABASE_ID, 'intelligence_artifacts', genId(), payload, getUserPerms());
+  return { ...a, id: doc.$id, createdAt: doc.$createdAt, updatedAt: doc.$updatedAt } as unknown as IntelligenceArtifact;
+};
+export const updateIntelligenceArtifact = async (id: string, updates: Partial<IntelligenceArtifact>): Promise<void> => {
+  if (isLocalUser()) {
+    const items = await getLocal<IntelligenceArtifact[]>('intelligenceArtifacts', []);
+    const next = items.map(a => a.id === id ? { ...a, ...updates, updatedAt: new Date().toISOString() } : a);
+    await setLocal('intelligenceArtifacts', next);
+    return;
+  }
+  await databases.updateDocument(DATABASE_ID, 'intelligence_artifacts', id, compact(updates));
+};
+
+export const getGraphEdges = async (): Promise<GraphEdge[]> => {
+  if (isLocalUser()) return getLocal('graphEdges', []);
+  try {
+    const res = await databases.listDocuments(DATABASE_ID, 'graph_edges', [Query.limit(100), Query.orderDesc('$createdAt')]);
+    const items = res.documents.map(d => ({ ...d, id: d.$id, createdAt: d.$createdAt, updatedAt: d.$updatedAt })) as unknown as GraphEdge[];
+    await setLocal('graphEdges', items);
+    return items;
+  } catch { return getLocal('graphEdges', []); }
+};
+export const addGraphEdge = async (e: Omit<GraphEdge, 'id' | 'createdAt' | 'updatedAt'>): Promise<GraphEdge> => {
+  if (isLocalUser()) {
+    const now = new Date().toISOString();
+    const edge = { ...e, id: genId(), createdAt: now, updatedAt: now } as GraphEdge;
+    const edges = await getLocal<GraphEdge[]>('graphEdges', []);
+    await setLocal('graphEdges', [...edges, edge]);
+    return edge;
+  }
+  const payload = compact(e);
+  const doc = await databases.createDocument(DATABASE_ID, 'graph_edges', genId(), payload, getUserPerms());
+  return { ...e, id: doc.$id, createdAt: doc.$createdAt, updatedAt: doc.$updatedAt } as unknown as GraphEdge;
+};
+export const updateGraphEdge = async (id: string, updates: Partial<GraphEdge>): Promise<void> => {
+  if (isLocalUser()) {
+    const edges = await getLocal<GraphEdge[]>('graphEdges', []);
+    const next = edges.map(e => e.id === id ? { ...e, ...updates, updatedAt: new Date().toISOString() } : e);
+    await setLocal('graphEdges', next);
+    return;
+  }
+  await databases.updateDocument(DATABASE_ID, 'graph_edges', id, compact(updates));
+};
+
+export const getProcessingJobs = async (): Promise<ProcessingJob[]> => {
+  if (isLocalUser()) return getLocal('processingJobs', []);
+  try {
+    const res = await databases.listDocuments(DATABASE_ID, 'processing_jobs', [Query.limit(100), Query.orderDesc('$createdAt')]);
+    const items = res.documents.map(d => ({ ...d, id: d.$id, createdAt: d.$createdAt, updatedAt: d.$updatedAt })) as unknown as ProcessingJob[];
+    await setLocal('processingJobs', items);
+    return items;
+  } catch { return getLocal('processingJobs', []); }
+};
+export const addProcessingJob = async (j: Omit<ProcessingJob, 'id' | 'createdAt' | 'updatedAt'>): Promise<ProcessingJob> => {
+  if (isLocalUser()) {
+    const now = new Date().toISOString();
+    const job = { ...j, id: genId(), createdAt: now, updatedAt: now } as ProcessingJob;
+    const jobs = await getLocal<ProcessingJob[]>('processingJobs', []);
+    await setLocal('processingJobs', [...jobs, job]);
+    return job;
+  }
+  const payload = compact(j);
+  const doc = await databases.createDocument(DATABASE_ID, 'processing_jobs', genId(), payload, getUserPerms());
+  return { ...j, id: doc.$id, createdAt: doc.$createdAt, updatedAt: doc.$updatedAt } as unknown as ProcessingJob;
+};
+export const updateProcessingJob = async (id: string, updates: Partial<ProcessingJob>): Promise<void> => {
+  if (isLocalUser()) {
+    const jobs = await getLocal<ProcessingJob[]>('processingJobs', []);
+    const next = jobs.map(j => j.id === id ? { ...j, ...updates, updatedAt: new Date().toISOString() } : j);
+    await setLocal('processingJobs', next);
+    return;
+  }
+  await databases.updateDocument(DATABASE_ID, 'processing_jobs', id, compact(updates));
+};
+
+export const getConversationState = async (threadId: string): Promise<ConversationState | null> => {
+  if (isLocalUser()) return getLocal(`conversationState:${threadId}`, null);
+  try {
+    const res = await databases.listDocuments(DATABASE_ID, 'conversation_state', [Query.equal('threadId', threadId), Query.limit(1)]);
+    if (res.documents.length > 0) {
+      const d = res.documents[0];
+      const state = { ...d, id: d.$id, createdAt: d.$createdAt, updatedAt: d.$updatedAt, currentEntities: d.currentEntitiesJson ? JSON.parse(d.currentEntitiesJson) : [] } as unknown as ConversationState;
+      await setLocal(`conversationState:${threadId}`, state);
+      return state;
+    }
+    return getLocal(`conversationState:${threadId}`, null);
+  } catch { return getLocal(`conversationState:${threadId}`, null); }
+};
+export const saveConversationState = async (state: ConversationState): Promise<void> => {
+  if (isLocalUser()) {
+    state.updatedAt = new Date().toISOString();
+    await setLocal(`conversationState:${state.threadId}`, state);
+    return;
+  }
+  const payload = {
+    threadId: state.threadId,
+    currentEntitiesJson: JSON.stringify(state.currentEntities || []),
+    pendingIntent: state.pendingIntent || null,
+    pendingAction: state.pendingAction || null
+  };
+  try {
+    const res = await databases.listDocuments(DATABASE_ID, 'conversation_state', [Query.equal('threadId', state.threadId), Query.limit(1)]);
+    if (res.documents.length > 0) {
+      await databases.updateDocument(DATABASE_ID, 'conversation_state', res.documents[0].$id, compact(payload));
+    } else {
+      await databases.createDocument(DATABASE_ID, 'conversation_state', genId(), compact(payload), getUserPerms());
+    }
+  } catch (e) {
+    console.error('Failed to save conversation state to cloud', e);
+  }
+  await setLocal(`conversationState:${state.threadId}`, state);
+};
+
+export const getWorkspaceOverview = async (): Promise<WorkspaceOverview> => {
+  const goals = await getGoals();
+  const projects = await getProjects();
+  const tasks = await getTasks();
+  const areas = await getLifeAreas();
+  const artifacts = await getIntelligenceArtifacts();
+
+  const activeGoals = goals.filter(g => g.status === 'active');
+  const activeProjects = projects.filter(p => p.status === 'active');
+  const today = new Date().toISOString().split('T')[0];
+  
+  const todayTasks = tasks.filter(t => t.status !== 'done' && t.scheduledFor?.startsWith(today));
+  const overdueTasks = tasks.filter(t => t.status !== 'done' && t.scheduledFor && t.scheduledFor < today);
+  
+  const recentCommitments = artifacts
+    .filter(a => a.artifactType === 'commitment' && (!a.supersededBy))
+    .sort((a,b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 10);
+    
+  const currentBlockers = artifacts
+    .filter(a => a.artifactType === 'blocker' && (!a.supersededBy))
+    .sort((a,b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 10);
+
+  return {
+    activeGoalsCount: activeGoals.length,
+    activeProjectsCount: activeProjects.length,
+    todayTasksCount: todayTasks.length,
+    overdueTasksCount: overdueTasks.length,
+    blockedTasksCount: currentBlockers.length,
+    lifeAreaStates: areas.map(a => ({ name: a.name, state: a.state, momentum: a.momentum })),
+    recentCommitments,
+    currentBlockers,
+    lastUpdated: new Date().toISOString()
+  };
 };
 
