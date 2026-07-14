@@ -4,7 +4,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CheckCircle2, Settings, ArrowRight, CheckCircle, Moon, ChevronRight, ActivitySquare, Monitor } from 'lucide-react-native';
+import { CheckCircle2, Settings, ArrowRight, CheckCircle, Moon, ChevronRight, ChevronDown, ActivitySquare, Monitor } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useAtlas } from '@/context/AtlasContext';
@@ -38,6 +38,12 @@ export default function HomeScreen() {
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [habitModalVisible, setHabitModalVisible] = useState(false);
   const [logSheetHabit, setLogSheetHabit] = useState<Habit | null>(null);
+
+  const [tasksExpanded, setTasksExpanded] = useState(true);
+  const [areasExpanded, setAreasExpanded] = useState(true);
+  const [goalsExpanded, setGoalsExpanded] = useState(true);
+  const [projectsExpanded, setProjectsExpanded] = useState(true);
+  const [habitsExpanded, setHabitsExpanded] = useState(true);
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
 
@@ -106,7 +112,7 @@ export default function HomeScreen() {
           paddingTop: topPad + UI.spacing.md,
           paddingBottom: TAB_BAR_HEIGHT + insets.bottom + UI.padding.screen,
           paddingHorizontal: UI.padding.screen,
-          gap: UI.spacing.lg,
+          gap: UI.spacing.md,
         }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />}
         showsVerticalScrollIndicator={false}
@@ -202,9 +208,12 @@ export default function HomeScreen() {
         {/* Today's Plan */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
-              Today's plan
-            </Text>
+            <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setTasksExpanded(!tasksExpanded)} hitSlop={8}>
+              {tasksExpanded ? <ChevronDown size={20} color={colors.foreground} /> : <ChevronRight size={20} color={colors.foreground} />}
+              <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
+                Today's plan
+              </Text>
+            </Pressable>
             <Pressable onPress={() => router.push('/(tabs)/tasks')} hitSlop={8}>
               <Text style={[styles.seeAll, { color: colors.primary, fontFamily: 'Inter_500Medium' }]}>
                 All tasks
@@ -212,7 +221,7 @@ export default function HomeScreen() {
             </Pressable>
           </View>
 
-          {isLoading ? (
+          {tasksExpanded && (isLoading ? (
             <ActivityIndicator color={colors.primary} />
           ) : todaysTasks.length === 0 ? (
             <View style={[styles.emptyState, { backgroundColor: colors.card, borderColor: colors.border }]}>
@@ -246,15 +255,22 @@ export default function HomeScreen() {
                 />
               );
             })
-          )}
+          ))}
         </View>
 
         {/* Life Area Momentum Row */}
         {lifeAreas.length > 0 && (
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
-              Life areas
-            </Text>
+            <View style={styles.sectionHeader}>
+              <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setAreasExpanded(!areasExpanded)} hitSlop={8}>
+                {areasExpanded ? <ChevronDown size={20} color={colors.foreground} /> : <ChevronRight size={20} color={colors.foreground} />}
+                <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
+                  Life areas
+                </Text>
+              </Pressable>
+            </View>
+            
+            {areasExpanded && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -UI.padding.screen, paddingHorizontal: UI.padding.screen }}>
               <View style={styles.areaRow}>
                 {lifeAreas.map(area => {
@@ -278,16 +294,23 @@ export default function HomeScreen() {
                 })}
               </View>
             </ScrollView>
+            )}
           </View>
         )}
 
         {/* Macro Goals */}
         {activeGoals.length > 0 && (
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
-              Macro goals
-            </Text>
-            {activeGoals.map(goal => {
+            <View style={styles.sectionHeader}>
+              <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setGoalsExpanded(!goalsExpanded)} hitSlop={8}>
+                {goalsExpanded ? <ChevronDown size={20} color={colors.foreground} /> : <ChevronRight size={20} color={colors.foreground} />}
+                <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
+                  Macro goals
+                </Text>
+              </Pressable>
+            </View>
+
+            {goalsExpanded && activeGoals.map(goal => {
               const progress = goal.type === 'numeric' && goal.numericTarget ? Math.min(100, Math.round((goal.numericCurrent || 0) / goal.numericTarget * 100)) : 0;
               const lifeArea = lifeAreas.find(la => la.id === goal.lifeAreaId);
               const laColor = lifeArea ? getAreaColor(lifeArea.name, colors) : colors.primary;
@@ -319,9 +342,16 @@ export default function HomeScreen() {
         {/* Active Projects */}
         {activeProjects.length > 0 && (
           <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
-              Active projects
-            </Text>
+            <View style={styles.sectionHeader}>
+              <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setProjectsExpanded(!projectsExpanded)} hitSlop={8}>
+                {projectsExpanded ? <ChevronDown size={20} color={colors.foreground} /> : <ChevronRight size={20} color={colors.foreground} />}
+                <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
+                  Active projects
+                </Text>
+              </Pressable>
+            </View>
+
+            {projectsExpanded && (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -UI.padding.screen, paddingHorizontal: UI.padding.screen }}>
               <View style={styles.areaRow}>
                 {activeProjects.map(project => {
@@ -348,15 +378,19 @@ export default function HomeScreen() {
                 })}
               </View>
             </ScrollView>
+            )}
           </View>
         )}
 
         {/* Daily Habits */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
-              Daily habits
-            </Text>
+            <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setHabitsExpanded(!habitsExpanded)} hitSlop={8}>
+              {habitsExpanded ? <ChevronDown size={20} color={colors.foreground} /> : <ChevronRight size={20} color={colors.foreground} />}
+              <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
+                Daily habits
+              </Text>
+            </Pressable>
             <Pressable onPress={() => setHabitModalVisible(true)} hitSlop={8}>
               <Text style={[styles.seeAll, { color: colors.primary, fontFamily: 'Inter_500Medium' }]}>
                 + Add
@@ -364,7 +398,7 @@ export default function HomeScreen() {
             </Pressable>
           </View>
 
-          {habits.length === 0 ? (
+          {habitsExpanded && (habits.length === 0 ? (
             <Pressable
               onPress={() => setHabitModalVisible(true)}
               style={[styles.emptyState, { backgroundColor: colors.card, borderColor: colors.border, padding: 16 }]}
@@ -391,7 +425,7 @@ export default function HomeScreen() {
                 />
               );
             })
-          )}
+          ))}
         </View>
 
         <AddHabitModal visible={habitModalVisible} onClose={() => setHabitModalVisible(false)} />
@@ -493,15 +527,15 @@ const styles = StyleSheet.create({
   directiveBox: { padding: 12, borderRadius: UI.radius - 4, borderWidth: UI.border.width, marginVertical: 8, gap: 4 },
   directiveLabel: { fontSize: 11, fontFamily: Fonts.Body.bold, letterSpacing: 0.5 },
   directiveText: { fontSize: Fonts.Size.body, fontFamily: Fonts.Body.medium, lineHeight: 20 },
-  goalCard: { padding: UI.padding.card, borderRadius: UI.radius, borderWidth: UI.border.width, gap: UI.spacing.sm, backgroundColor: '#FFFFFF', ...UI.shadow.card },
-  goalTitle: { fontSize: Fonts.Size.body, fontFamily: Fonts.Body.semiBold },
-  progressContainer: { gap: 6 },
-  progressBar: { height: 8, borderRadius: 4, overflow: 'hidden' },
-  progressFill: { height: '100%', borderRadius: 4 },
-  progressText: { fontSize: 12, textAlign: 'right', fontFamily: Fonts.Body.medium },
-  projectCard: { padding: UI.padding.card, borderRadius: UI.radius, borderWidth: UI.border.width, width: 160, minHeight: 90, justifyContent: 'space-between', backgroundColor: '#FFFFFF', ...UI.shadow.card },
-  projectTitle: { fontSize: Fonts.Size.body, fontFamily: Fonts.Body.semiBold },
-  projectDate: { fontSize: 12, marginTop: 8, fontFamily: Fonts.Body.regular },
+  goalCard: { padding: 12, borderRadius: UI.radius, borderWidth: UI.border.width, gap: 8, backgroundColor: '#FFFFFF', ...UI.shadow.card },
+  goalTitle: { fontSize: 14, fontFamily: Fonts.Body.semiBold, lineHeight: 18 },
+  progressContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  progressBar: { height: 6, borderRadius: 3, overflow: 'hidden', flex: 1 },
+  progressFill: { height: '100%', borderRadius: 3 },
+  progressText: { fontSize: 11, fontFamily: Fonts.Body.medium },
+  projectCard: { padding: 12, borderRadius: UI.radius, borderWidth: UI.border.width, width: 140, minHeight: 80, justifyContent: 'space-between', backgroundColor: '#FFFFFF', ...UI.shadow.card },
+  projectTitle: { fontSize: 14, fontFamily: Fonts.Body.semiBold },
+  projectDate: { fontSize: 11, marginTop: 4, fontFamily: Fonts.Body.regular },
   laTag: {
     paddingHorizontal: 8,
     paddingVertical: 3,

@@ -121,9 +121,9 @@ const styles = StyleSheet.create({
     borderRadius: UI.radius,
     borderWidth: UI.border.width,
     paddingHorizontal: UI.padding.card,
-    paddingVertical: UI.spacing.md,
-    marginBottom: UI.spacing.sm,
-    gap: UI.spacing.sm,
+    paddingVertical: 12,
+    marginBottom: 10,
+    gap: 10,
   },
   checkBtn: { padding: 4 },
   check: {
