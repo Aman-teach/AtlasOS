@@ -7,6 +7,7 @@ import type {
 } from '@/types/atlas';
 import * as storage from '@/services/storage';
 import { useAuth } from './AuthContext';
+import { calculateDynamicMomentum } from '@/hooks/useDynamicMomentum';
 import { schedulePomodoroNotification, cancelNotification, scheduleReminderNotification } from '@/utils/notifications';
 
 import { API_URL } from '@/constants/Api';
@@ -68,6 +69,8 @@ interface AtlasContextType {
   dailyDirective: DailyDirective | null;
   habits: Habit[];
   habitLogs: HabitLog[];
+  dailyFocusGoal: number;
+  updateDailyFocusGoal: (min: number) => Promise<void>;
   isLoading: boolean;
   markDirectiveRead: () => Promise<void>;
   addHabit: (h: Omit<Habit, 'id' | 'createdAt'>) => Promise<Habit>;
@@ -133,6 +136,7 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
   const [dailyDirective, setDailyDirective] = useState<DailyDirective | null>(null);
   const [habits, setHabits] = useState<Habit[]>([]);
   const [habitLogs, setHabitLogs] = useState<HabitLog[]>([]);
+  const [dailyFocusGoal, setDailyFocusGoal] = useState<number>(180);
   const [isLoading, setIsLoading] = useState(true);
 
   const markDirectiveRead = async () => {
@@ -141,6 +145,11 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
       await storage.saveDailyDirective(updated);
       setDailyDirective(updated);
     }
+  };
+
+  const updateDailyFocusGoal = async (min: number) => {
+    await storage.setDailyFocusGoal(min);
+    setDailyFocusGoal(min);
   };
 
   const generateAiResponse = async (messages: any[], aiTools?: any[], silent: boolean = false) => {
@@ -381,7 +390,7 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
         await storage.seedTags();
         await storage.markSeeded();
       }
-      const [t, p, g, c, m, la, tagsList, cm, fs, dd, revs, h, hLogs] = await Promise.all([
+      const [t, p, g, c, m, la, tagsList, cm, fs, dd, revs, h, hLogs, dfg] = await Promise.all([
         storage.getTasks(),
         storage.getProjects(),
         storage.getGoals(),
@@ -395,12 +404,9 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
         storage.getReviews(),
         storage.getHabits(),
         storage.getHabitLogs(),
+        storage.getDailyFocusGoal(),
       ]);
       // CLEANUP DEV DATA SILENTLY
-      const simulatedTasks = t.filter(task => task.title.startsWith('Simulated'));
-      if (simulatedTasks.length > 0) {
-         Promise.all(simulatedTasks.map(task => storage.deleteTask(task.id))).catch(console.error);
-      }
       const fakeGoals = g.filter(goal => goal.title.includes('10000 followers'));
       if (fakeGoals.length > 0) {
          Promise.all(fakeGoals.map(goal => storage.deleteGoal(goal.id))).catch(console.error);
@@ -410,9 +416,29 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
          Promise.all(fakeProjects.map(proj => storage.deleteProject(proj.id))).catch(console.error);
       }
 
-      const realTasks = t.filter(task => !task.title.startsWith('Simulated'));
-      const realGoals = g.filter(goal => !goal.title.includes('10000 followers'));
-      const realProjects = p.filter(proj => !proj.title.includes('7 day content series'));
+      const fakeGoalIds = new Set(fakeGoals.map(g => g.id));
+      const fakeProjectIds = new Set(fakeProjects.map(p => p.id));
+      
+      const simulatedTasks = t.filter(task => 
+        task.title.startsWith('Simulated') || 
+        (task.projectId && fakeProjectIds.has(task.projectId))
+      );
+      
+      if (simulatedTasks.length > 0) {
+         Promise.all(simulatedTasks.map(task => storage.deleteTask(task.id))).catch(console.error);
+      }
+
+      const realTasks = t.filter(task => !simulatedTasks.includes(task));
+      const realGoals = g.filter(goal => !fakeGoalIds.has(goal.id));
+      const realProjects = p.filter(proj => !fakeProjectIds.has(proj.id));
+      
+      // Cleanup orphaned focus sessions (where the task was deleted)
+      const validTaskIds = new Set(realTasks.map(task => task.id));
+      const orphanedFocusSessions = fs.filter(session => !validTaskIds.has(session.taskId));
+      if (orphanedFocusSessions.length > 0) {
+         Promise.all(orphanedFocusSessions.map(session => storage.deleteFocusSession(session.id))).catch(console.error);
+      }
+      const realFocusSessions = fs.filter(session => validTaskIds.has(session.taskId));
 
       let finalLifeAreas = la;
       const areaGroups = finalLifeAreas.reduce((acc, curr) => {
@@ -442,11 +468,12 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
       setLifeAreas(finalLifeAreas);
       setTags(tagsList);
       setChatMessages(cm);
-      setFocusSessions(fs);
+      setFocusSessions(realFocusSessions);
       setReviews(revs);
       setDailyDirective(dd);
       setHabits(h);
       setHabitLogs(hLogs);
+      setDailyFocusGoal(dfg);
 
       const now = new Date();
       const adjustedDate = new Date(now);
@@ -906,7 +933,8 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
       const yesterdayDate = new Date(Date.now() - 86400000).toISOString().split('T')[0];
       const yesterdayCapture = captures.find(c => c.createdAt.startsWith(yesterdayDate));
 
-      const lowestLifeAreas = [...lifeAreas].sort((a, b) => a.momentum - b.momentum).slice(0, 2);
+      const dynamicAreas = calculateDynamicMomentum(lifeAreas, tasks, projects, goals);
+      const lowestLifeAreas = [...dynamicAreas].sort((a, b) => a.dynamicMomentum - b.dynamicMomentum).slice(0, 2);
       const activeHabits = habits.filter(h => h.status !== 'archived');
       const activeGoals = goals.filter(g => g.status !== 'achieved');
       
@@ -935,7 +963,7 @@ System Context:
 - Current Date & Time: ${new Date().toString()}
 - Device Timezone: ${Intl.DateTimeFormat().resolvedOptions().timeZone}
 - Active Tasks Today: ${activeTasks.length}
-- Lowest Momentum Areas: ${lowestLifeAreas.map(la => `${la.name} (${la.momentum}%)`).join(', ')}
+- Lowest Momentum Areas: ${lowestLifeAreas.map(la => `${la.name} (${la.dynamicMomentum}%)`).join(', ')}
 - Active Goals: ${activeGoals.map(g => g.title).join(', ') || 'None'}
 - Active Habits tracked: ${activeHabits.length}
 - Yesterday's Capture Summary: ${yesterdayCapture?.summary || 'None'}
@@ -1262,7 +1290,8 @@ ${convState.currentEntities.map((e: any) => `- [${e.type.toUpperCase()}] ID: ${e
                  toolReply += `- Started ${args.plannedMin}-minute Pomodoro timer.\n`;
               } else if (call.function.name === 'get_workspace_overview') {
                  const wo = await storage.getWorkspaceOverview();
-                 toolReply += `\n[Workspace Overview]:\nActive Tasks Today: ${wo.todayTasksCount}\nOverdue Tasks: ${wo.overdueTasksCount}\nActive Projects: ${wo.activeProjectsCount}\nActive Goals: ${wo.activeGoalsCount}\nBlocked Tasks: ${wo.blockedTasksCount}\nLife Areas Momentum: ${wo.lifeAreaStates.map(l => `${l.name} (${l.momentum}%)`).join(', ')}\nRecent Commitments: ${wo.recentCommitments.length}\nCurrent Blockers: ${wo.currentBlockers.length}\n`;
+                 const dynamicAreas = calculateDynamicMomentum(lifeAreas, tasks, projects, goals);
+                 toolReply += `\n[Workspace Overview]:\nActive Tasks Today: ${wo.todayTasksCount}\nOverdue Tasks: ${wo.overdueTasksCount}\nActive Projects: ${wo.activeProjectsCount}\nActive Goals: ${wo.activeGoalsCount}\nBlocked Tasks: ${wo.blockedTasksCount}\nLife Areas Momentum: ${dynamicAreas.map(l => `${l.name} (${l.dynamicMomentum}%)`).join(', ')}\nRecent Commitments: ${wo.recentCommitments.length}\nCurrent Blockers: ${wo.currentBlockers.length}\n`;
               } else if (call.function.name === 'get_entity_details') {
                  const args = JSON.parse(call.function.arguments);
                  if (args.type === 'capture') {
@@ -1668,7 +1697,8 @@ ${ATLAS_WRITING_SOUL}`;
       startGlobalTimer, startGlobalBreak, pauseGlobalTimer, resumeGlobalTimer, stopGlobalTimer,
       refresh: loadAll,
       factoryReset,
-      habits, habitLogs, addHabit, updateHabit, deleteHabit, toggleHabitLog, saveHabitLog
+      habits, habitLogs, addHabit, updateHabit, deleteHabit, toggleHabitLog, saveHabitLog,
+      dailyFocusGoal, updateDailyFocusGoal
     }}>
       {children}
     </AtlasContext.Provider>

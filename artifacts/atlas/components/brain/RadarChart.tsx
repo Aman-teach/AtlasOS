@@ -125,7 +125,6 @@ export function RadarChart({ areas }: RadarChartProps) {
               y={ty + 4} // adjust for font baseline
               fill={color}
               fontSize="12"
-              fontWeight="bold"
               textAnchor="middle"
             >
               {area.name}

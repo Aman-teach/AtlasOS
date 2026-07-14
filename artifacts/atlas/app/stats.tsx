@@ -1,12 +1,19 @@
 import React, { useMemo, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Dimensions, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Dimensions, Pressable, ActivityIndicator, Modal, TextInput, KeyboardAvoidingView, Platform } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
-import { ArrowLeft, Clock, CheckSquare, Flame, Award, Zap, AlertCircle, BarChart2, ShieldAlert, Calendar } from 'lucide-react-native';
+import { ArrowLeft, Clock, CheckSquare, Flame, Award, Zap, AlertCircle, BarChart2, ShieldAlert, Calendar, Globe } from 'lucide-react-native';
 import { calculateHabitStats } from '@/utils/habitStats';
 import { Fonts, UI } from '@/constants/theme';
+import { Calendar as RNCalendar, DateData } from 'react-native-calendars';
+import Svg, { Circle } from 'react-native-svg';
+import { RadarChart } from '@/components/brain/RadarChart';
+import { useDynamicMomentum } from '@/hooks/useDynamicMomentum';
+import { API_URL } from '@/constants/Api';
+import Animated, { FadeInUp, FadeIn } from 'react-native-reanimated';
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 
 const { width } = Dimensions.get('window');
 
@@ -25,16 +32,56 @@ const getPastDays = (numDays: number) => {
   });
 };
 
-type TabType = 'focus' | 'tasks' | 'habits';
+type TabType = 'focus' | 'tasks' | 'habits' | 'life';
 
 export default function StatsScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { tasks, focusSessions, lifeAreas, habits, habitLogs, isLoading, projects } = useAtlas();
+  const { tasks, focusSessions, lifeAreas, habits, habitLogs, isLoading, projects, dailyFocusGoal, updateDailyFocusGoal } = useAtlas();
   const topPad = insets.top;
 
   const [activeTab, setActiveTab] = useState<TabType>('focus');
   const [chartMode, setChartMode] = useState<'Daily'|'Weekly'>('Daily');
+  const [isGoalModalVisible, setIsGoalModalVisible] = useState(false);
+  const [goalInputHours, setGoalInputHours] = useState(Math.floor(dailyFocusGoal / 60).toString());
+  const [goalInputMins, setGoalInputMins] = useState((dailyFocusGoal % 60).toString());
+
+  const dynamicAreas = useDynamicMomentum();
+  const [diagnosticText, setDiagnosticText] = React.useState("Analyzing life patterns...");
+  const lastFetchedMomentum = React.useRef("");
+
+  React.useEffect(() => {
+    if (activeTab !== 'life' || dynamicAreas.length === 0) return;
+    
+    const momentumString = dynamicAreas.map(a => `${a.name}:${Math.round(a.dynamicMomentum)}`).join(', ');
+    if (lastFetchedMomentum.current === momentumString) return;
+    lastFetchedMomentum.current = momentumString;
+    
+    const fetchAI = async () => {
+      try {
+        const prompt = `You are an analytical AI diagnosing a user's life progress. They have 5 life areas with the following momentum out of 100:\n${momentumString}\nWrite exactly ONE short, punchy sentence diagnosing their overall state. Be brutally honest if they are neglecting something, or highly encouraging if they are balanced. Do not use asterisks or markdown.`;
+        
+        const res = await fetch(`${API_URL}/api/ai/chat/completions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+             messages: [{ role: 'system', content: prompt }],
+             stream: false
+          })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.choices && data.choices[0]) {
+             setDiagnosticText("⚡ " + data.choices[0].message.content.trim());
+          }
+        }
+      } catch (err) {
+         setDiagnosticText("⚡ Neural link degraded. Unable to fetch AI diagnosis.");
+      }
+    };
+    
+    fetchAI();
+  }, [dynamicAreas, activeTab]);
 
   const todayStr = getLocalYMD(new Date());
   const now = new Date();
@@ -102,7 +149,6 @@ export default function StatsScreen() {
     return grid;
   }, [focusSessions, last7Days, tasks, colors]);
 
-  const DAILY_GOAL_MIN = 240; // 4 hours
   const goalStats = useMemo(() => {
     const dailyMins: Record<string, number> = {};
     focusSessions.forEach(s => {
@@ -110,7 +156,7 @@ export default function StatsScreen() {
       dailyMins[d] = (dailyMins[d] || 0) + (s.actualMin || 0);
     });
     const focusDaysCount = Object.keys(dailyMins).length;
-    const goalMetCount = Object.values(dailyMins).filter(m => m >= DAILY_GOAL_MIN).length;
+    const goalMetCount = Object.values(dailyMins).filter(m => m >= dailyFocusGoal).length;
     const rate = focusDaysCount > 0 ? Math.round((goalMetCount / focusDaysCount) * 100) : 0;
     
     // Get last 7 days of goal success
@@ -119,12 +165,12 @@ export default function StatsScreen() {
       return {
         date,
         mins,
-        met: mins >= DAILY_GOAL_MIN
+        met: mins >= dailyFocusGoal
       };
     });
 
-    return { focusDaysCount, goalMetCount, rate, weeklyGoalSuccess };
-  }, [focusSessions]);
+    return { focusDaysCount, goalMetCount, rate, weeklyGoalSuccess, dailyMins };
+  }, [focusSessions, dailyFocusGoal]);
 
   const focusChartData = useMemo(() => {
     const labels: string[] = [];
@@ -308,7 +354,8 @@ export default function StatsScreen() {
           {([
             { key: 'focus', label: 'Focus', icon: Clock },
             { key: 'tasks', label: 'Tasks', icon: CheckSquare },
-            { key: 'habits', label: 'Habits', icon: Flame }
+            { key: 'habits', label: 'Habits', icon: Flame },
+            { key: 'life', label: 'Life', icon: Globe }
           ] as { key: TabType, label: string, icon: any }[]).map(tab => {
             const active = activeTab === tab.key;
             return (
@@ -354,27 +401,29 @@ export default function StatsScreen() {
               {/* Custom Target Progress Ring Widget */}
               <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, padding: 16 }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-                  <View>
-                    <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Daily Target Tracker</Text>
-                    <Text style={{ color: colors.mutedForeground, fontSize: 11, marginTop: 2 }}>Target: {DAILY_GOAL_MIN / 60} hrs daily focus time</Text>
+                  <View style={{ flex: 1, paddingRight: 16 }}>
+                    <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Daily Focus Target</Text>
+                    <Text style={{ color: colors.mutedForeground, fontSize: 11, marginTop: 2 }}>Target: {Math.round(dailyFocusGoal / 60 * 10) / 10} hrs daily focus time</Text>
                   </View>
-                  <View style={[styles.badge, { backgroundColor: colors.primary + '18' }]}>
-                    <Text style={{ color: colors.primary, fontSize: 11, fontFamily: Fonts.Body.semiBold }}>
-                      Success: {goalStats.rate}%
-                    </Text>
+                  <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primary + '20' }}>
+                    <Flame color={colors.primary} size={20} />
                   </View>
                 </View>
 
-                {/* Progress bar and weekly mini calendar */}
-                <View style={{ gap: 14 }}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <View style={[styles.progressTrack, { backgroundColor: colors.border, flex: 1 }]}>
-                      <View style={[styles.progressFill, { backgroundColor: colors.primary, width: `${Math.min(100, Math.round(focusStats.todayFocusMin / DAILY_GOAL_MIN * 100))}%` }]} />
-                    </View>
-                    <Text style={{ fontSize: 13, fontFamily: Fonts.Body.semiBold, color: colors.foreground }}>
-                      {Math.min(100, Math.round(focusStats.todayFocusMin / DAILY_GOAL_MIN * 100))}%
+                <View style={{ marginBottom: 16 }}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>Today's Progress</Text>
+                    <Text style={{ color: colors.foreground, fontSize: 12, fontFamily: Fonts.Body.semiBold }}>
+                      {Math.floor(focusStats.todayFocusMin / 60)}h {focusStats.todayFocusMin % 60}m / {Math.floor(dailyFocusGoal / 60)}h {dailyFocusGoal % 60 > 0 ? `${dailyFocusGoal % 60}m` : ''}
                     </Text>
                   </View>
+                  <View style={[styles.progressTrack, { backgroundColor: colors.border }]}>
+                    <View style={[styles.progressFill, { backgroundColor: colors.primary, width: `${Math.min(100, Math.round(focusStats.todayFocusMin / dailyFocusGoal * 100))}%` }]} />
+                  </View>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 10, marginTop: 6, alignSelf: 'flex-end' }}>
+                    {Math.min(100, Math.round(focusStats.todayFocusMin / dailyFocusGoal * 100))}%
+                  </Text>
+                </View>
                   
                   {/* Last 7 Days mini calendar bubble row */}
                   <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 4 }}>
@@ -399,7 +448,6 @@ export default function StatsScreen() {
                     })}
                   </View>
                 </View>
-              </View>
 
               {/* Custom SVG-Like Flex Bar Chart */}
               <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, padding: 16 }]}>
@@ -470,6 +518,79 @@ export default function StatsScreen() {
                     ))}
                   </View>
                 </View>
+              </View>
+              {/* Monthly Focus Tracker */}
+              <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, padding: 16 }]}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
+                  <View style={{ flex: 1, paddingRight: 16 }}>
+                    <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Focus Time Goal</Text>
+                    <Text style={{ color: colors.mutedForeground, fontSize: 11, marginTop: 4, lineHeight: 16 }}>
+                      Focus Days: {goalStats.focusDaysCount} days, Completed Goal Days: {goalStats.goalMetCount} days, Goal Completion Rate: {goalStats.rate}%
+                    </Text>
+                  </View>
+                  <Pressable onPress={() => setIsGoalModalVisible(true)} style={{ backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, paddingHorizontal: 12, paddingVertical: 6, borderRadius: UI.radius }}>
+                    <Text style={{ color: colors.primary, fontSize: 12, fontFamily: Fonts.Body.semiBold }}>
+                      Goal: {Math.floor(dailyFocusGoal / 60)}H{dailyFocusGoal % 60 > 0 ? ` ${dailyFocusGoal % 60}M` : ''}
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <RNCalendar
+                  current={todayStr}
+                  theme={{
+                    calendarBackground: 'transparent',
+                    textSectionTitleColor: colors.mutedForeground,
+                    selectedDayBackgroundColor: colors.primary,
+                    selectedDayTextColor: colors.primaryForeground,
+                    todayTextColor: colors.primary,
+                    dayTextColor: colors.foreground,
+                    textDisabledColor: colors.mutedForeground,
+                    arrowColor: colors.foreground,
+                    monthTextColor: colors.foreground,
+                    textDayFontFamily: Fonts.Body.regular,
+                    textMonthFontFamily: Fonts.Heading.medium,
+                    textDayHeaderFontFamily: Fonts.Body.semiBold,
+                    textDayFontSize: 12,
+                    textMonthFontSize: 14,
+                    textDayHeaderFontSize: 11
+                  }}
+                  dayComponent={({ date, state }: any) => {
+                    const mins = goalStats.dailyMins[date.dateString] || 0;
+                    const progress = Math.min(mins / dailyFocusGoal, 1);
+                    const radius = 14;
+                    const strokeWidth = 2.5;
+                    const circumference = 2 * Math.PI * radius;
+                    const strokeDashoffset = circumference - (progress * circumference);
+
+                    return (
+                      <View style={{ alignItems: 'center', justifyContent: 'center', height: 36, width: 36 }}>
+                        {progress > 0 && (
+                          <Svg width={36} height={36} style={{ position: 'absolute' }}>
+                            <Circle cx="18" cy="18" r={radius} stroke={colors.border} strokeWidth={strokeWidth} fill="transparent" />
+                            <Circle 
+                              cx="18" cy="18" r={radius} 
+                              stroke={progress >= 1 ? colors.primary : colors.healthColor} 
+                              strokeWidth={strokeWidth} 
+                              fill={progress >= 1 ? colors.primary + '15' : 'transparent'} 
+                              strokeDasharray={`${circumference} ${circumference}`} 
+                              strokeDashoffset={strokeDashoffset} 
+                              strokeLinecap="round" 
+                              transform="rotate(-90 18 18)" 
+                            />
+                          </Svg>
+                        )}
+                        <Text style={{ 
+                          textAlign: 'center', 
+                          color: state === 'disabled' ? colors.border : (state === 'today' ? colors.primary : colors.foreground), 
+                          fontFamily: state === 'today' ? Fonts.Body.semiBold : Fonts.Body.regular,
+                          fontSize: 12
+                        }}>
+                          {date.day}
+                        </Text>
+                      </View>
+                    );
+                  }}
+                />
               </View>
             </View>
           )}
@@ -679,9 +800,91 @@ export default function StatsScreen() {
               </View>
             </View>
           )}
+          {/* ==========================================
+              TAB 4: LIFE PROGRESS
+              ========================================== */}
+          {activeTab === 'life' && (
+            <View style={styles.tabContent}>
+              <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, paddingVertical: 24, paddingHorizontal: 16 }]}>
+                <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold, textAlign: 'center', marginBottom: 24 }]}>
+                  Life Progress
+                </Text>
+                
+                {dynamicAreas.length > 0 ? (
+                  <>
+                    <RadarChart areas={dynamicAreas} />
+                    <Text style={{ color: colors.mutedForeground, textAlign: 'center', fontSize: 13, paddingHorizontal: 16, marginTop: 24, lineHeight: 20 }}>
+                      {diagnosticText}
+                    </Text>
+                  </>
+                ) : (
+                  <Text style={{ color: colors.mutedForeground, textAlign: 'center', paddingVertical: 40 }}>
+                    No life areas yet — they'll be seeded as you start using the app.
+                  </Text>
+                )}
+              </View>
+            </View>
+          )}
+
 
         </ScrollView>
       )}
+
+      {/* Goal Setting Modal */}
+      <Modal visible={isGoalModalVisible} animationType="slide" transparent>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'flex-end' }}>
+            <View style={{ backgroundColor: colors.background, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: 24, paddingBottom: insets.bottom + 24 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+                <Text style={{ fontSize: 20, fontFamily: Fonts.Heading.semiBold, color: colors.foreground }}>Set Daily Focus Goal</Text>
+                <Pressable onPress={() => setIsGoalModalVisible(false)} style={{ padding: 4 }}>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 24 }}>×</Text>
+                </Pressable>
+              </View>
+              
+              <Text style={{ color: colors.mutedForeground, marginBottom: 16 }}>Target daily deep work duration (hours and minutes).</Text>
+              
+              <View style={{ flexDirection: 'row', gap: 16, marginBottom: 24 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.foreground, fontSize: 12, marginBottom: 8, fontFamily: Fonts.Body.semiBold }}>HOURS</Text>
+                  <TextInput
+                    style={{ backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: UI.radius, padding: 16, color: colors.foreground, fontSize: 18, fontFamily: Fonts.Body.regular }}
+                    keyboardType="number-pad"
+                    value={goalInputHours}
+                    onChangeText={setGoalInputHours}
+                    placeholder="3"
+                    placeholderTextColor={colors.mutedForeground}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.foreground, fontSize: 12, marginBottom: 8, fontFamily: Fonts.Body.semiBold }}>MINUTES</Text>
+                  <TextInput
+                    style={{ backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, borderRadius: UI.radius, padding: 16, color: colors.foreground, fontSize: 18, fontFamily: Fonts.Body.regular }}
+                    keyboardType="number-pad"
+                    value={goalInputMins}
+                    onChangeText={setGoalInputMins}
+                    placeholder="0"
+                    placeholderTextColor={colors.mutedForeground}
+                  />
+                </View>
+              </View>
+              
+              <Pressable
+                style={{ backgroundColor: colors.primary, borderRadius: UI.radius, padding: 16, alignItems: 'center' }}
+                onPress={async () => {
+                  const h = parseInt(goalInputHours) || 0;
+                  const m = parseInt(goalInputMins) || 0;
+                  const total = h * 60 + m;
+                  await updateDailyFocusGoal(total > 0 ? total : 180);
+                  setIsGoalModalVisible(false);
+                }}
+              >
+                <Text style={{ color: colors.primaryForeground, fontSize: 16, fontFamily: Fonts.Body.semiBold }}>Save Target</Text>
+              </Pressable>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }

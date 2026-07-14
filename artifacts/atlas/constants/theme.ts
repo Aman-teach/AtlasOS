@@ -39,16 +39,16 @@ export const Fonts = {
   // Switzer for Headings
   Heading: {
     regular: 'Switzer-Regular',
-    medium: 'Switzer-Medium',
-    semiBold: 'Switzer-SemiBold',
-    bold: 'Switzer-Bold',
+    medium: 'Switzer-Regular',
+    semiBold: 'Switzer-Regular',
+    bold: 'Switzer-Regular',
   },
   // Inter for Body
   Body: {
     regular: 'Inter_400Regular',
-    medium: 'Inter_500Medium',
-    semiBold: 'Inter_600SemiBold',
-    bold: 'Inter_700Bold',
+    medium: 'Inter_400Regular',
+    semiBold: 'Inter_400Regular',
+    bold: 'Inter_400Regular',
   },
   Size: {
     title: 24,

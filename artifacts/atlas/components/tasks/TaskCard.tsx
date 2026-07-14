@@ -7,6 +7,8 @@ import type { Task, Tag } from '@/types/atlas';
 import * as Haptics from 'expo-haptics';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 
+import { AnimatedPressable } from '@/components/AnimatedPressable';
+
 const PRIORITY_COLOR = { high: '#C0392B', medium: '#C87941', low: '#6B9E6E' };
 const PRIORITY_LABEL = { high: 'High', medium: 'Med', low: 'Low' };
 
@@ -21,28 +23,25 @@ interface Props {
 
 export function TaskCard({ task, tags = [], onComplete, onPress, onFocus, onDelete }: Props) {
   const colors = useColors();
-  const scale = useSharedValue(1);
-  const anim = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   const isDone = task.status === 'done';
 
   const handleComplete = () => {
-    scale.value = withSpring(0.94, {}, () => { scale.value = withSpring(1); });
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     onComplete();
   };
 
   return (
-    <Animated.View style={anim}>
-      <Pressable
-        onPress={onPress}
-        style={[styles.card, {
-          backgroundColor: '#FFFFFF', // Clean white background for cards
-          borderColor: colors.border,
-          opacity: isDone ? 0.5 : 1,
-          ...UI.shadow.card,
-        }]}
-      >
-        <Pressable onPress={handleComplete} style={styles.checkBtn} hitSlop={8}>
+    <AnimatedPressable
+      onPress={onPress}
+      scaleTo={0.98}
+      style={[styles.card, {
+        backgroundColor: '#FFFFFF', // Clean white background for cards
+        borderColor: colors.border,
+        opacity: isDone ? 0.5 : 1,
+        ...UI.shadow.card,
+      }]}
+    >
+      <AnimatedPressable onPress={handleComplete} style={styles.checkBtn} hitSlop={8} scaleTo={0.8} haptic>
           <View style={[
             styles.check,
             {
@@ -52,7 +51,7 @@ export function TaskCard({ task, tags = [], onComplete, onPress, onFocus, onDele
           ]}>
             {isDone && <Check size={12} color={colors.primaryForeground} strokeWidth={3} />}
           </View>
-        </Pressable>
+        </AnimatedPressable>
 
         <View style={styles.content}>
           <Text
@@ -108,8 +107,7 @@ export function TaskCard({ task, tags = [], onComplete, onPress, onFocus, onDele
             </Pressable>
           )}
         </View>
-      </Pressable>
-    </Animated.View>
+      </AnimatedPressable>
   );
 }
 

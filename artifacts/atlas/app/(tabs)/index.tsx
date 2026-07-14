@@ -18,6 +18,8 @@ import { calculateHabitStats } from '@/utils/habitStats';
 import { Habit, Project } from '@/types/atlas';
 import * as Haptics from 'expo-haptics';
 import { UI, Fonts } from '@/constants/theme';
+import Animated, { FadeInUp, FadeIn, LinearTransition, Layout } from 'react-native-reanimated';
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 
 const TAB_BAR_HEIGHT = 80;
 
@@ -107,7 +109,7 @@ export default function HomeScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <ScrollView
+      <Animated.ScrollView
         contentContainerStyle={{
           paddingTop: topPad + UI.spacing.md,
           paddingBottom: TAB_BAR_HEIGHT + insets.bottom + UI.padding.screen,
@@ -116,6 +118,7 @@ export default function HomeScreen() {
         }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />}
         showsVerticalScrollIndicator={false}
+        layout={LinearTransition.springify()}
       >
         {/* Header */}
         <View style={styles.headerRow}>
@@ -145,7 +148,7 @@ export default function HomeScreen() {
         <SettingsModal visible={settingsVisible} onClose={() => setSettingsVisible(false)} />
 
         {/* Atlas Brief */}
-        <View style={[styles.briefCard, { backgroundColor: colors.card, borderColor: colors.primary + '14' }]}>
+        <Animated.View entering={FadeInUp.delay(50).springify()} style={[styles.briefCard, { backgroundColor: colors.card, borderColor: colors.primary + '14' }]}>
           <View style={styles.briefHeader}>
             <View style={[styles.atlasAvatar, { backgroundColor: colors.primary }]}>
               <Text style={[styles.atlasAvatarText, { color: colors.primaryForeground }]}>A</Text>
@@ -156,10 +159,10 @@ export default function HomeScreen() {
           </View>
           
           {dailyDirective && !dailyDirective.read && (
-            <View style={[styles.directiveBox, { backgroundColor: colors.craftColor + '15', borderColor: colors.craftColor + '30' }]}>
+            <Animated.View entering={FadeInUp.delay(100).springify()} style={[styles.directiveBox, { backgroundColor: colors.craftColor + '15', borderColor: colors.craftColor + '30' }]}>
               <Text style={[styles.directiveLabel, { color: colors.craftColor }]}>DAILY DIRECTIVE</Text>
               <Text style={[styles.directiveText, { color: colors.foreground }]}>{dailyDirective.directive}</Text>
-            </View>
+            </Animated.View>
           )}
 
           {briefLoading
@@ -168,16 +171,17 @@ export default function HomeScreen() {
                 {brief || 'Loading your daily brief...'}
               </Text>
           }
-          <Pressable
+          <AnimatedPressable
             onPress={() => router.push('/(tabs)/atlas')}
             style={styles.briefAction}
+            scaleTo={0.96}
           >
             <Text style={[styles.briefActionText, { color: colors.primary, fontFamily: 'Inter_600SemiBold' }]}>
               Talk to Atlas
             </Text>
             <ArrowRight size={14} color={colors.primary} strokeWidth={2.5} />
-          </Pressable>
-        </View>
+          </AnimatedPressable>
+        </Animated.View>
 
         {/* Digital Activity (ActivityWatch) */}
         {digitalActivity && (
@@ -185,9 +189,10 @@ export default function HomeScreen() {
             <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
               Digital Activity
             </Text>
-            <Pressable 
+            <AnimatedPressable 
               onPress={() => router.push('/digital-activity')}
               style={[styles.briefCard, { backgroundColor: colors.card, borderColor: colors.border, padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+              scaleTo={0.98}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 <ActivitySquare size={24} color={colors.primary} />
@@ -201,12 +206,12 @@ export default function HomeScreen() {
                 </View>
               </View>
               <ChevronRight size={20} color={colors.mutedForeground} />
-            </Pressable>
+            </AnimatedPressable>
           </View>
         )}
 
         {/* Today's Plan */}
-        <View style={styles.section}>
+        <Animated.View entering={FadeInUp.delay(150).springify()} style={styles.section}>
           <View style={styles.sectionHeader}>
             <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setTasksExpanded(!tasksExpanded)} hitSlop={8}>
               {tasksExpanded ? <ChevronDown size={20} color={colors.foreground} /> : <ChevronRight size={20} color={colors.foreground} />}
@@ -229,14 +234,15 @@ export default function HomeScreen() {
               <Text style={[styles.emptyText, { color: colors.mutedForeground, fontFamily: 'Inter_400Regular' }]}>
                 No tasks yet. Capture something or add a task.
               </Text>
-              <Pressable
+              <AnimatedPressable
                 onPress={() => router.push('/(tabs)/capture')}
                 style={[styles.emptyBtn, { backgroundColor: colors.primary }]}
+                scaleTo={0.95}
               >
                 <Text style={[styles.emptyBtnText, { color: colors.primaryForeground, fontFamily: 'Inter_600SemiBold' }]}>
                   Capture a thought
                 </Text>
-              </Pressable>
+              </AnimatedPressable>
             </View>
           ) : (
             todaysTasks.map(task => {
@@ -256,7 +262,7 @@ export default function HomeScreen() {
               );
             })
           ))}
-        </View>
+        </Animated.View>
 
         {/* Life Area Momentum Row */}
         {lifeAreas.length > 0 && (
@@ -458,7 +464,7 @@ export default function HomeScreen() {
           </View>
           <ChevronRight size={20} color={colors.primaryForeground} opacity={0.6} strokeWidth={2} />
         </Pressable>
-      </ScrollView>
+      </Animated.ScrollView>
     </View>
   );
 }

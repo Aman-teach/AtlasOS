@@ -168,42 +168,6 @@ export default function BrainScreen() {
   const { memories, tasks, projects, goals, captures, isLoading, addTask, completeTask } = useAtlas();
   const dynamicAreas = useDynamicMomentum();
 
-  const [diagnosticText, setDiagnosticText] = useState("Analyzing life patterns...");
-  const lastFetchedMomentum = React.useRef("");
-
-  React.useEffect(() => {
-    if (dynamicAreas.length === 0) return;
-    
-    const momentumString = dynamicAreas.map(a => `${a.name}:${Math.round(a.dynamicMomentum)}`).join(', ');
-    if (lastFetchedMomentum.current === momentumString) return;
-    lastFetchedMomentum.current = momentumString;
-    
-    const fetchAI = async () => {
-      try {
-        const prompt = `You are an analytical AI diagnosing a user's life progress. They have 5 life areas with the following momentum out of 100:\n${momentumString}\nWrite exactly ONE short, punchy sentence diagnosing their overall state. Be brutally honest if they are neglecting something, or highly encouraging if they are balanced. Do not use asterisks or markdown.`;
-        
-        const res = await fetch(`${API_URL}/api/ai/chat/completions`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-             messages: [{ role: 'system', content: prompt }],
-             stream: false
-          })
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.choices && data.choices[0]) {
-             setDiagnosticText("⚡ " + data.choices[0].message.content.trim());
-          }
-        }
-      } catch (err) {
-         setDiagnosticText("⚡ Neural link degraded. Unable to fetch AI diagnosis.");
-      }
-    };
-    
-    fetchAI();
-  }, [dynamicAreas]);
-
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
 
   // Build Neural Stream (Recent Activity)
@@ -228,8 +192,6 @@ export default function BrainScreen() {
     
     return items.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 15);
   }, [tasks, projects, goals, captures, memories]);
-
-  // Dynamic Diagnostics now handled by useEffect
 
   return (
     <ScrollView
@@ -281,19 +243,6 @@ export default function BrainScreen() {
 
       {/* AI Briefing */}
       <BrainBriefing />
-
-      {/* Radar Chart */}
-      {!isLoading && dynamicAreas.length > 0 && (
-        <View style={[styles.card, { backgroundColor: '#FFFFFF', borderColor: colors.border, marginHorizontal: UI.padding.screen, paddingVertical: 24 }]}>
-          <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold, textAlign: 'center' }]}>
-            Life Progress
-          </Text>
-          <RadarChart areas={dynamicAreas} />
-          <Text style={{ color: colors.mutedForeground, textAlign: 'center', fontSize: 13, paddingHorizontal: 16, marginTop: 8 }}>
-            {diagnosticText}
-          </Text>
-        </View>
-      )}
 
       {/* Life Areas */}
       <View style={styles.section}>

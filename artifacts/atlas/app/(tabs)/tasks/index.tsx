@@ -6,6 +6,7 @@ import { Search, Plus, Compass, Sun, Calendar, CalendarClock, CheckCircle, BarCh
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
 import { TaskListHeader } from '@/components/tasks/TaskListHeader';
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 
 export default function TasksDirectoryScreen() {
   const colors = useColors();
@@ -42,12 +43,12 @@ export default function TasksDirectoryScreen() {
   const NavCard = ({ IconComponent, label, filter, color, route, fullWidth }: { IconComponent: LucideIcon, label: string, filter?: string, color: string, route?: string, fullWidth?: boolean }) => {
     const count = filter ? getCount(filter) : 0;
     return (
-      <Pressable 
-        style={({ pressed }) => [
+      <AnimatedPressable 
+        style={[
           styles.navCard, 
-          { backgroundColor: colors.card, borderColor: colors.border, width: fullWidth ? '100%' : '48%' },
-          pressed && { opacity: 0.8 }
+          { backgroundColor: colors.card, borderColor: colors.border, width: fullWidth ? '100%' : '48%' }
         ]} 
+        scaleTo={0.96}
         onPress={() => {
           if (route) router.push(route as any);
           else router.push(`/(tabs)/tasks/list?filter=${filter}`);
@@ -60,7 +61,7 @@ export default function TasksDirectoryScreen() {
         {count > 0 && (
           <Text style={[styles.navCardCount, { color: colors.foreground }]}>{count}</Text>
         )}
-      </Pressable>
+      </AnimatedPressable>
     );
   };
 
@@ -97,7 +98,7 @@ export default function TasksDirectoryScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <View style={[styles.header, { paddingTop: topPad + 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
-        <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>
+        <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: 'Inter_600SemiBold' }]}>
           Tasks
         </Text>
         <Pressable onPress={() => router.push('/stats')} hitSlop={10}>
@@ -245,18 +246,18 @@ const styles = StyleSheet.create({
   },
   navCardLabel: {
     fontSize: 16,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: 'Inter_500Medium',
   },
   navCardCount: {
     fontSize: 24,
-    fontFamily: 'Inter_700Bold',
+    fontFamily: 'Inter_600SemiBold',
     position: 'absolute',
     top: 16,
     right: 16,
   },
   sectionTitle: {
     fontSize: 20,
-    fontFamily: 'Inter_700Bold',
+    fontFamily: 'Inter_600SemiBold',
     marginBottom: 16,
   },
   tagsGrid: {
@@ -280,7 +281,7 @@ const styles = StyleSheet.create({
   },
   tagPillLabel: {
     fontSize: 14,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: 'Inter_500Medium',
   },
   tagPillCount: {
     fontSize: 14,

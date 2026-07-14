@@ -817,6 +817,7 @@ export interface CustomApiKeys {
   openRouterKey?: string;
   openRouterModel?: string;
   nvidiaKey?: string;
+  nvidiaModel?: string;
   cloudflareAccountId?: string;
   cloudflareToken?: string;
   cloudflareModel?: string;
@@ -1030,5 +1031,13 @@ export const getWorkspaceOverview = async (): Promise<WorkspaceOverview> => {
     currentBlockers,
     lastUpdated: new Date().toISOString()
   };
+};
+
+export const getDailyFocusGoal = async (): Promise<number> => {
+  return await getLocal<number>('dailyFocusGoal', 180); // default to 180 mins
+};
+
+export const setDailyFocusGoal = async (minutes: number): Promise<void> => {
+  await setLocal<number>('dailyFocusGoal', minutes);
 };
 
