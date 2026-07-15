@@ -14,10 +14,20 @@ WebBrowser.maybeCompleteAuthSession();
 const WEB_CLIENT_ID = '924328259548-jng9i6gn6nhfon44h7911g2i1qh67595.apps.googleusercontent.com';
 const ANDROID_CLIENT_ID = '924328259548-vjl1rjisqqrrjbv3bit056msovbejjm4.apps.googleusercontent.com';
 
+const getRedirectUri = () => {
+  if (Platform.OS === 'web' && typeof window !== 'undefined') {
+    return window.location.origin; // Highly predictable: e.g. "http://localhost:8082" or "https://app.vercel.app"
+  }
+  return AuthSession.makeRedirectUri({ scheme: 'atlas' });
+};
+
+const exactRedirectUri = getRedirectUri();
+console.log('>>> EXACT REDIRECT URI FOR GOOGLE CLOUD:', exactRedirectUri);
+
 const config = {
   clientId: Platform.OS === 'android' ? ANDROID_CLIENT_ID : WEB_CLIENT_ID,
   scopes: ['https://www.googleapis.com/auth/calendar'],
-  redirectUri: AuthSession.makeRedirectUri({ scheme: 'atlas' }),
+  redirectUri: exactRedirectUri,
   responseType: AuthSession.ResponseType.Code,
   extraParams: {
     prompt: 'consent',
