@@ -12,9 +12,10 @@ import { API_URL } from '@/constants/Api';
 WebBrowser.maybeCompleteAuthSession();
 
 const WEB_CLIENT_ID = '924328259548-jng9i6gn6nhfon44h7911g2i1qh67595.apps.googleusercontent.com';
+const ANDROID_CLIENT_ID = '924328259548-vjl1rjisqqrrjbv3bit056msovbejjm4.apps.googleusercontent.com';
 
 const config = {
-  clientId: WEB_CLIENT_ID,
+  clientId: Platform.OS === 'android' ? ANDROID_CLIENT_ID : WEB_CLIENT_ID,
   scopes: ['https://www.googleapis.com/auth/calendar'],
   redirectUri: AuthSession.makeRedirectUri({ scheme: 'atlas' }),
   responseType: AuthSession.ResponseType.Code,
@@ -45,6 +46,12 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
     import('@/services/activityWatch').then(({ getWindowBucketId }) => {
       getWindowBucketId().then(id => {
         if (id) setIsAwConnected(true);
+      });
+    });
+
+    import('@react-native-async-storage/async-storage').then(({ default: AsyncStorage }) => {
+      AsyncStorage.getItem('@atlas:google_refresh_token').then(token => {
+        if (token) setIsConnected(true);
       });
     });
   }, []);
