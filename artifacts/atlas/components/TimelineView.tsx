@@ -66,24 +66,20 @@ export function TimelineView() {
         return { id: `reality-${s.id}`, type: 'reality' as const, session: s, startMins, duration, column: 0, totalColumns: 1 };
       });
 
-  const calBlocks = (calendarEvents || []).map(e => {
-    let date = new Date();
-    let duration = 60;
-    
-    if (e.start?.dateTime) {
-      date = parseISO(e.start.dateTime);
-    } else if (e.start?.date) {
-      date = parseISO(e.start.date);
-    }
-    
-    if (e.end?.dateTime) {
-      const endDate = parseISO(e.end.dateTime);
-      duration = Math.max(1, (endDate.getTime() - date.getTime()) / 60000);
-    }
-    
-    const startMins = (date.getHours() * 60) + date.getMinutes();
-    return { id: `cal-${e.id}`, type: 'calendar' as const, event: e, startMins, duration, column: 0, totalColumns: 1 };
-  });
+  const calBlocks = (calendarEvents || [])
+    .filter(e => e.start?.dateTime) // Filter out all-day events which break the timeline layout
+    .map(e => {
+      let date = parseISO(e.start.dateTime);
+      let duration = 60;
+      
+      if (e.end?.dateTime) {
+        const endDate = parseISO(e.end.dateTime);
+        duration = Math.max(1, (endDate.getTime() - date.getTime()) / 60000);
+      }
+      
+      const startMins = (date.getHours() * 60) + date.getMinutes();
+      return { id: `cal-${e.id}`, type: 'calendar' as const, event: e, startMins, duration, column: 0, totalColumns: 1 };
+    });
 
   const allBlocks: CalendarBlock[] = [...baseBlocks, ...calBlocks].sort((a, b) => a.startMins - b.startMins);
 
