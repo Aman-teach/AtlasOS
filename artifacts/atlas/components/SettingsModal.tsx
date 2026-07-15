@@ -53,18 +53,25 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
   const [isAwConnected, setIsAwConnected] = useState(false);
 
   useEffect(() => {
+    if (user?.prefs?.googleRefreshToken) {
+      setIsConnected(true);
+      import('@react-native-async-storage/async-storage').then(({ default: AsyncStorage }) => {
+        AsyncStorage.setItem('@atlas:google_refresh_token', user.prefs.googleRefreshToken);
+      });
+    } else {
+      import('@react-native-async-storage/async-storage').then(({ default: AsyncStorage }) => {
+        AsyncStorage.getItem('@atlas:google_refresh_token').then(token => {
+          if (token) setIsConnected(true);
+        });
+      });
+    }
+
     import('@/services/activityWatch').then(({ getWindowBucketId }) => {
       getWindowBucketId().then(id => {
         if (id) setIsAwConnected(true);
       });
     });
-
-    import('@react-native-async-storage/async-storage').then(({ default: AsyncStorage }) => {
-      AsyncStorage.getItem('@atlas:google_refresh_token').then(token => {
-        if (token) setIsConnected(true);
-      });
-    });
-  }, []);
+  }, [user]);
 
   const handleConnectAW = async () => {
     setIsAwConnecting(true);
