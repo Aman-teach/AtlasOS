@@ -7,7 +7,7 @@ import { format, isToday, parseISO } from 'date-fns';
 
 export function TimelineView() {
   const colors = useColors();
-  const { tasks, focusSessions } = useAtlas();
+  const { tasks, focusSessions, calendarEvents } = useAtlas();
   
   const [now, setNow] = useState(new Date());
   const [timelineView, setTimelineView] = useState<'intent' | 'reality'>('intent');
@@ -36,16 +36,17 @@ export function TimelineView() {
   // Combine and calculate overlaps for calendar blocks
   type CalendarBlock = {
     id: string;
-    type: 'ghost' | 'reality';
+    type: 'ghost' | 'reality' | 'calendar';
     task?: any;
     session?: any;
+    event?: any;
     startMins: number;
     duration: number;
     column: number;
     totalColumns: number;
   };
 
-  const allBlocks: CalendarBlock[] = (timelineView === 'intent' 
+  const baseBlocks: CalendarBlock[] = timelineView === 'intent' 
     ? scheduledTasks.map(t => {
         const date = parseISO(t.scheduledFor!);
         const startMins = (date.getHours() * 60) + date.getMinutes();
@@ -63,8 +64,28 @@ export function TimelineView() {
           duration = Math.min(elapsed, maxDuration);
         }
         return { id: `reality-${s.id}`, type: 'reality' as const, session: s, startMins, duration, column: 0, totalColumns: 1 };
-      })
-  ).sort((a, b) => a.startMins - b.startMins);
+      });
+
+  const calBlocks = (calendarEvents || []).map(e => {
+    let date = new Date();
+    let duration = 60;
+    
+    if (e.start?.dateTime) {
+      date = parseISO(e.start.dateTime);
+    } else if (e.start?.date) {
+      date = parseISO(e.start.date);
+    }
+    
+    if (e.end?.dateTime) {
+      const endDate = parseISO(e.end.dateTime);
+      duration = Math.max(1, (endDate.getTime() - date.getTime()) / 60000);
+    }
+    
+    const startMins = (date.getHours() * 60) + date.getMinutes();
+    return { id: `cal-${e.id}`, type: 'calendar' as const, event: e, startMins, duration, column: 0, totalColumns: 1 };
+  });
+
+  const allBlocks: CalendarBlock[] = [...baseBlocks, ...calBlocks].sort((a, b) => a.startMins - b.startMins);
 
   // Group overlapping blocks
   const groups: typeof allBlocks[] = [];
@@ -149,16 +170,35 @@ export function TimelineView() {
           <View style={{ position: 'absolute', top: 0, bottom: 0, left: 55, right: 10 }}>
             {allBlocks.map(block => {
               const isGhost = block.type === 'ghost';
-              const title = isGhost ? block.task.title : (tasks.find(t => t.id === block.session.taskId)?.title || 'Focus Session');
+              const isCalendar = block.type === 'calendar';
               
-              const dateObj = parseISO(isGhost ? block.task.scheduledFor : block.session.startedAt);
-              const timeLabel = isGhost 
-                ? `${format(dateObj, 'h:mm a')} (Plan)` 
-                : `${format(dateObj, 'h:mm a')} ${block.session.endedAt ? `(${Math.round(block.duration)}m)` : '(Live)'}`;
+              let title = 'Focus Session';
+              let dateObj = now;
+              let timeLabel = '';
+
+              if (isCalendar) {
+                title = block.event.summary || 'Busy';
+                dateObj = parseISO(block.event.start?.dateTime || block.event.start?.date);
+                timeLabel = `${format(dateObj, 'h:mm a')} (${Math.round(block.duration)}m)`;
+              } else if (isGhost) {
+                title = block.task.title;
+                dateObj = parseISO(block.task.scheduledFor);
+                timeLabel = `${format(dateObj, 'h:mm a')} (Plan)`;
+              } else {
+                title = tasks.find(t => t.id === block.session.taskId)?.title || 'Focus Session';
+                dateObj = parseISO(block.session.startedAt);
+                timeLabel = `${format(dateObj, 'h:mm a')} ${block.session.endedAt ? `(${Math.round(block.duration)}m)` : '(Live)'}`;
+              }
               
               // The container is 205px wide (320 sidebar - 40 padding - 10 grid margin - 55 left offset - 10 right offset = 205)
               const containerWidth = 205;
               
+              const bgColor = isCalendar ? '#3b82f630' : (isGhost ? colors.primary + '30' : colors.primary);
+              const bColor = isCalendar ? '#3b82f680' : (isGhost ? colors.primary + '50' : 'transparent');
+              const bLeftColor = isCalendar ? '#3b82f6' : (isGhost ? colors.primary : 'transparent');
+              const textColor = isCalendar ? (colors.foreground) : (isGhost ? colors.foreground : colors.primaryForeground);
+              const timeColor = isCalendar ? (colors.mutedForeground) : (isGhost ? colors.mutedForeground : colors.primaryForeground);
+
               return (
                 <View 
                   key={block.id} 
@@ -169,20 +209,20 @@ export function TimelineView() {
                       height: block.duration,
                       left: (block.column / block.totalColumns) * containerWidth,
                       width: (1 / block.totalColumns) * containerWidth,
-                      backgroundColor: isGhost ? colors.primary + '30' : colors.primary,
-                      borderColor: isGhost ? colors.primary + '50' : 'transparent',
-                      borderWidth: isGhost ? 1 : 0,
+                      backgroundColor: bgColor,
+                      borderColor: bColor,
+                      borderWidth: (isGhost || isCalendar) ? 1 : 0,
                       borderStyle: 'solid',
-                      borderLeftWidth: isGhost ? 3 : 0,
-                      borderLeftColor: isGhost ? colors.primary : 'transparent',
-                      zIndex: isGhost ? 5 : 10,
+                      borderLeftWidth: (isGhost || isCalendar) ? 3 : 0,
+                      borderLeftColor: bLeftColor,
+                      zIndex: isCalendar ? 3 : (isGhost ? 5 : 10),
                     }
                   ]}
                 >
-                  <Text style={[styles.taskBlockTitle, { color: isGhost ? colors.foreground : colors.primaryForeground }]} numberOfLines={1}>
+                  <Text style={[styles.taskBlockTitle, { color: textColor }]} numberOfLines={1}>
                     {title}
                   </Text>
-                  <Text style={[styles.taskBlockTime, { color: isGhost ? colors.mutedForeground : colors.primaryForeground, opacity: isGhost ? 1 : 0.8 }]} numberOfLines={1}>
+                  <Text style={[styles.taskBlockTime, { color: timeColor, opacity: (isGhost || isCalendar) ? 1 : 0.8 }]} numberOfLines={1}>
                     {timeLabel}
                   </Text>
                 </View>

@@ -63,6 +63,7 @@ interface AtlasContextType {
   memories: Memory[];
   lifeAreas: LifeArea[];
   tags: Tag[];
+  calendarEvents: any[];
   chatMessages: ChatMessage[];
   focusSessions: FocusSession[];
   reviews: Review[];
@@ -130,6 +131,7 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [lifeAreas, setLifeAreas] = useState<LifeArea[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
+  const [calendarEvents, setCalendarEvents] = useState<any[]>([]);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [focusSessions, setFocusSessions] = useState<FocusSession[]>([]);
   const [reviews, setReviews] = useState<Review[]>([]);
@@ -447,17 +449,17 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
          return acc;
       }, {} as Record<string, LifeArea[]>);
 
-      for (const [name, duplicates] of Object.entries(areaGroups)) {
-         if (duplicates.length > 1) {
-            for (let i = 1; i < duplicates.length; i++) {
-               const dup = duplicates[i];
-               const hasGoals = realGoals.some(goal => goal.lifeAreaId === dup.id);
-               if (!hasGoals) {
-                  storage.deleteLifeArea(dup.id).catch(console.error);
-                  finalLifeAreas = finalLifeAreas.filter(area => area.id !== dup.id);
-               }
-            }
+      const duplicatesToRemove = [];
+      for (const group of Object.values(areaGroups)) {
+         if (group.length > 1) {
+            group.sort((a, b) => b.xp! - a.xp!);
+            duplicatesToRemove.push(...group.slice(1).map(x => x.id));
          }
+      }
+      
+      if (duplicatesToRemove.length > 0) {
+         Promise.all(duplicatesToRemove.map(id => storage.deleteLifeArea(id))).catch(console.error);
+         finalLifeAreas = finalLifeAreas.filter(la => !duplicatesToRemove.includes(la.id));
       }
 
       setTasks(realTasks);
@@ -474,6 +476,24 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
       setHabits(h);
       setHabitLogs(hLogs);
       setDailyFocusGoal(dfg);
+
+      if (user?.$id) {
+        try {
+          const res = await fetch(`${API_URL}/api/calendar/read`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ userId: user.$id })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.events) {
+              setCalendarEvents(data.events);
+            }
+          }
+        } catch (e) {
+          console.error("Failed to fetch calendar events", e);
+        }
+      }
 
       const now = new Date();
       const adjustedDate = new Date(now);
@@ -514,7 +534,7 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
       storage.clearStorageUser();
       setTasks([]); setProjects([]); setGoals([]); setCaptures([]);
       setMemories([]); setLifeAreas([]); setTags([]); setChatMessages([]); setFocusSessions([]);
-      setHabits([]); setHabitLogs([]);
+      setHabits([]); setHabitLogs([]); setCalendarEvents([]);
       setIsLoading(false);
     }
   }, [user, loadAll]);
@@ -537,6 +557,7 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
     setDailyDirective(null);
     setHabits([]);
     setHabitLogs([]);
+    setCalendarEvents([]);
     
     await loadAll();
     setIsLoading(false);
@@ -1604,7 +1625,7 @@ ${ATLAS_WRITING_SOUL}`;
           const parsed = JSON.parse(cleaned);
           return parsed;
         } catch (e) {
-          console.error("Failed to parse drafted insights JSON", e);
+          console.error("Failed to draft insights JSON", e);
         }
       }
     } catch {}
@@ -1683,6 +1704,7 @@ ${ATLAS_WRITING_SOUL}`;
   return (
     <AtlasContext.Provider value={{
       tasks, projects, goals, captures, memories, lifeAreas, tags,
+      calendarEvents,
       chatMessages, focusSessions, reviews, isLoading, dailyDirective, markDirectiveRead,
       addTask, updateTask, deleteTask, completeTask,
       addProject, updateProject, deleteProject,
