@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useCallback } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet, RefreshControl, Platform, ActivityIndicator,
 } from 'react-native';
-import { router } from 'expo-router';
+import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CheckCircle2, Settings, ArrowRight, CheckCircle, Moon, ChevronRight, ChevronDown, ActivitySquare, Monitor } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
@@ -40,6 +40,38 @@ export default function HomeScreen() {
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [habitModalVisible, setHabitModalVisible] = useState(false);
   const [logSheetHabit, setLogSheetHabit] = useState<Habit | null>(null);
+
+  const [dynamicGreeting, setDynamicGreeting] = useState('');
+  const [conversationalPrompt, setConversationalPrompt] = useState('');
+
+  useFocusEffect(
+    useCallback(() => {
+      const now = new Date();
+      const hr = now.getHours();
+      
+      const greetings = hr < 12 
+        ? ['Good morning', 'Rise and shine', 'Let’s win the morning', 'Ready for a great day']
+        : hr < 17 
+        ? ['Good afternoon', 'Midday check-in', 'Hey there', 'Keep the momentum going']
+        : ['Good evening', 'Winding down', 'Great work today', 'Time to recharge'];
+        
+      const prompts = hr < 12 
+        ? ['What’s the main focus for today?', 'Ready to tackle your goals?', 'Let’s set the tone for the day.', 'What’s on the agenda?']
+        : hr < 17 
+        ? ['How is your progress so far?', 'Anything on your mind?', 'Let’s review the afternoon plan.', 'Still crushing it?']
+        : ['Ready to wrap up?', 'Let’s review what you accomplished.', 'Time to wind down and reflect.', 'Any final thoughts for today?'];
+        
+      // Create a deterministic seed based on the day of the year and the time block
+      // This ensures it changes every day/block, but stays stable when switching tabs
+      const startOfYear = new Date(now.getFullYear(), 0, 0).getTime();
+      const dayOfYear = Math.floor((now.getTime() - startOfYear) / 86400000);
+      const block = hr < 12 ? 0 : hr < 17 ? 1 : 2;
+      const seed = dayOfYear + block;
+      
+      setDynamicGreeting(greetings[seed % greetings.length]);
+      setConversationalPrompt(prompts[(seed + 1) % prompts.length]);
+    }, [])
+  );
 
   const [tasksExpanded, setTasksExpanded] = useState(true);
   const [areasExpanded, setAreasExpanded] = useState(true);
@@ -124,10 +156,13 @@ export default function HomeScreen() {
         <View style={styles.headerRow}>
           <View>
             <Text style={[styles.greeting, { color: colors.mutedForeground, fontFamily: Fonts.Body.regular }]}>
-              {greeting}
+              {dynamicGreeting || greeting},
             </Text>
             <Text style={[styles.name, { color: colors.foreground, fontFamily: Fonts.Heading.bold }]}>
               {firstName}
+            </Text>
+            <Text style={{ color: colors.primary, fontFamily: 'Inter_500Medium', fontSize: 14, marginTop: 4 }}>
+              {conversationalPrompt}
             </Text>
           </View>
           <View style={[styles.headerRight, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>

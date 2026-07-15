@@ -260,7 +260,7 @@ export default function FocusScreen() {
         { 
           backgroundColor: lifeAreaColor,
           opacity: 0.15,
-          height: `${progressRatio * 100}%` 
+          height: height * progressRatio 
         }
       ]} />
 
@@ -310,12 +310,20 @@ export default function FocusScreen() {
           <Text style={[styles.timerStatus, { color: lifeAreaColor }]}>
             {timerStatus}
           </Text>
-           <Text style={[styles.timerTextHuge, { color: colors.foreground, opacity: 0.95, fontSize: timerFontSize, lineHeight: timerLineHeight }]}> 
-             {mins}
-           </Text>
-           <Text style={[styles.timerTextHuge, { color: colors.foreground, opacity: 0.6, fontSize: timerFontSize, lineHeight: timerLineHeight }]}> 
-             {secs}
-           </Text>
+          {Platform.OS === 'web' ? (
+             <Text style={[styles.timerTextHuge, { color: colors.foreground, opacity: 0.95, fontSize: timerFontSize, lineHeight: timerLineHeight }]}> 
+               {mins}<Text style={{ opacity: 0.6 }}>:{secs}</Text>
+             </Text>
+          ) : (
+            <>
+             <Text style={[styles.timerTextHuge, { color: colors.foreground, opacity: 0.95, fontSize: timerFontSize, lineHeight: timerLineHeight }]}> 
+               {mins}
+             </Text>
+             <Text style={[styles.timerTextHuge, { color: colors.foreground, opacity: 0.6, fontSize: timerFontSize, lineHeight: timerLineHeight }]}> 
+               {secs}
+             </Text>
+            </>
+          )}
         </View>
 
         <View style={[styles.bottomControls, { paddingBottom: insets.bottom + 14 }]}>

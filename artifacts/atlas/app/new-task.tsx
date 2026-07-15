@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, TextInput, ActivityIndicator, Modal, TouchableWithoutFeedback, Alert } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable, TextInput, ActivityIndicator, Modal, TouchableWithoutFeedback, Alert, Platform } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
+import { TimelineView } from '@/components/TimelineView';
 import type { TaskPriority, RecurrenceRule } from '@/types/atlas';
 import { Calendar, DateData } from 'react-native-calendars';
 import { scheduleReminderNotification } from '@/utils/notifications';
@@ -96,6 +97,7 @@ export default function NewTaskModal() {
       
       let finalReminderTime = undefined;
       let reminderNotifId = undefined;
+      let finalScheduledFor = scheduledFor.trim() || undefined;
 
       if (scheduledFor && reminderTime) {
         const [hh, mm] = reminderTime.split(':');
@@ -105,6 +107,9 @@ export default function NewTaskModal() {
           const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
           d.setHours(parseInt(hh, 10), parseInt(mm, 10), 0, 0);
           finalReminderTime = d.toISOString();
+          
+          // Also set the main scheduledFor to this exact time so the timeline reads it correctly!
+          finalScheduledFor = d.toISOString();
 
           // Schedule local notification
           const nid = await scheduleReminderNotification(`Reminder: ${title.trim()}`, 'It is time to focus on this task.', finalReminderTime);
@@ -115,7 +120,7 @@ export default function NewTaskModal() {
       const taskData = {
         title: title.trim(),
         notes: notes.trim() || undefined,
-        scheduledFor: scheduledFor.trim() || undefined,
+        scheduledFor: finalScheduledFor,
         priority,
         leverageScore: priority === 'high' ? 80 : priority === 'medium' ? 50 : 20,
         estimateMin: estimate ? parseInt(estimate, 10) * sessionCount : undefined,
@@ -199,8 +204,10 @@ export default function NewTaskModal() {
   const PRIORITY_BORDER: Record<string, string> = { high: '#C0392B', medium: '#C87941', low: '#6B9E6E' };
 
   return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: colors.background, paddingTop: Math.max(insets.top, 16), borderBottomColor: colors.border }]}>
+    <View style={[styles.root, { backgroundColor: colors.background, flexDirection: Platform.OS === 'web' ? 'row' : 'column' }]}>
+      <View style={{ flex: 1, alignItems: 'center' }}>
+        <View style={{ width: '100%', maxWidth: 768, flex: 1 }}>
+          <View style={[styles.header, { backgroundColor: colors.background, paddingTop: Math.max(insets.top, 16), borderBottomColor: colors.border }]}>
         <Pressable 
           onPress={() => {
             router.back();
@@ -488,6 +495,7 @@ export default function NewTaskModal() {
         </View>
 
       </ScrollView>
+      </View>
 
       {/* Time Picker Modal */}
       <Modal
@@ -671,6 +679,13 @@ export default function NewTaskModal() {
           </View>
         </View>
       </Modal>
+        </View>
+
+      {Platform.OS === 'web' && (
+        <View style={{ width: 320, borderLeftWidth: 1, borderLeftColor: colors.border, backgroundColor: colors.card, padding: 16 }}>
+          <TimelineView />
+        </View>
+      )}
 
     </View>
   );
@@ -742,6 +757,9 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.1,
     shadowRadius: 20,
     elevation: 10,
+    width: '100%',
+    maxWidth: 500,
+    alignSelf: 'center',
   },
   modalTitle: {
     fontSize: 18,
