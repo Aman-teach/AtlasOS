@@ -304,6 +304,52 @@ export default function HomeScreen() {
           </View>
         )}
 
+        {/* Daily Habits */}
+        <View style={styles.section}>
+          <View style={styles.sectionHeader}>
+            <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setHabitsExpanded(!habitsExpanded)} hitSlop={8}>
+              {habitsExpanded ? <ChevronDown size={20} color={colors.foreground} /> : <ChevronRight size={20} color={colors.foreground} />}
+              <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
+                Daily habits
+              </Text>
+            </Pressable>
+            <Pressable onPress={() => setHabitModalVisible(true)} hitSlop={8}>
+              <Text style={[styles.seeAll, { color: colors.primary, fontFamily: 'Inter_500Medium' }]}>
+                + Add
+              </Text>
+            </Pressable>
+          </View>
+
+          {habitsExpanded && (habits.length === 0 ? (
+            <Pressable
+              onPress={() => setHabitModalVisible(true)}
+              style={[styles.emptyState, { backgroundColor: colors.card, borderColor: colors.border, padding: 16 }]}
+            >
+              <Text style={[styles.emptyText, { color: colors.mutedForeground, fontSize: 14 }]}>
+                No habits yet. Start tracking your daily routines!
+              </Text>
+            </Pressable>
+          ) : (
+            habits.map(habit => {
+              const stats = calculateHabitStats(habit, habitLogs);
+              const todayLog = habitLogs.find(log => log.habitId === habit.id && isToday(log.date));
+              return (
+                <HabitRow
+                  key={habit.id}
+                  habit={habit}
+                  logStatus={todayLog?.completionStatus}
+                  currentStreak={stats.currentStreak}
+                  onPress={() => setLogSheetHabit(habit)}
+                  onToggle={async () => {
+                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                    await toggleHabitLog(habit.id, todayStr);
+                  }}
+                />
+              );
+            })
+          ))}
+        </View>
+
         {/* Macro Goals */}
         {activeGoals.length > 0 && (
           <View style={styles.section}>
@@ -387,52 +433,6 @@ export default function HomeScreen() {
             )}
           </View>
         )}
-
-        {/* Daily Habits */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setHabitsExpanded(!habitsExpanded)} hitSlop={8}>
-              {habitsExpanded ? <ChevronDown size={20} color={colors.foreground} /> : <ChevronRight size={20} color={colors.foreground} />}
-              <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
-                Daily habits
-              </Text>
-            </Pressable>
-            <Pressable onPress={() => setHabitModalVisible(true)} hitSlop={8}>
-              <Text style={[styles.seeAll, { color: colors.primary, fontFamily: 'Inter_500Medium' }]}>
-                + Add
-              </Text>
-            </Pressable>
-          </View>
-
-          {habitsExpanded && (habits.length === 0 ? (
-            <Pressable
-              onPress={() => setHabitModalVisible(true)}
-              style={[styles.emptyState, { backgroundColor: colors.card, borderColor: colors.border, padding: 16 }]}
-            >
-              <Text style={[styles.emptyText, { color: colors.mutedForeground, fontSize: 14 }]}>
-                No habits yet. Start tracking your daily routines!
-              </Text>
-            </Pressable>
-          ) : (
-            habits.map(habit => {
-              const stats = calculateHabitStats(habit, habitLogs);
-              const todayLog = habitLogs.find(log => log.habitId === habit.id && isToday(log.date));
-              return (
-                <HabitRow
-                  key={habit.id}
-                  habit={habit}
-                  logStatus={todayLog?.completionStatus}
-                  currentStreak={stats.currentStreak}
-                  onPress={() => setLogSheetHabit(habit)}
-                  onToggle={async () => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    await toggleHabitLog(habit.id, todayStr);
-                  }}
-                />
-              );
-            })
-          ))}
-        </View>
 
         <AddHabitModal visible={habitModalVisible} onClose={() => setHabitModalVisible(false)} />
       

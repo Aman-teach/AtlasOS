@@ -140,7 +140,7 @@ export default function ProjectDetailScreen() {
             style={[styles.taskInputCard, { backgroundColor: colors.card, borderColor: colors.border }]}
             onPress={() => {
               router.push({
-                pathname: '/(tabs)/tasks/new',
+                pathname: '/new-task',
                 params: { projectId: id, lifeAreaId: project.lifeAreaId }
               });
             }}

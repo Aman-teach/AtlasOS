@@ -25,7 +25,7 @@ export function calculateDynamicMomentum(
   }
 
   return lifeAreas.map(area => {
-    let currentMomentum = 0; // Start baseline 30 days ago at 0 to make it hard
+    let currentMomentum = 0; // User requested to start at 0 to earn it
     let consecutiveDaysMissed = 0;
     
     // Calculate day by day
@@ -50,13 +50,23 @@ export function calculateDynamicMomentum(
         else joulesEarned += 1;
       }
 
-      // Projects completed on this day
+      // Projects completed or updated on this day
+      const updatedProjects = projects.filter(
+        p => p.lifeAreaId === area.id && isSameDay(p.updatedAt)
+      );
+      joulesEarned += (updatedProjects.length * 3); // Reward for working on a project
+      
       const completedProjects = projects.filter(
         p => p.lifeAreaId === area.id && p.status === 'completed' && isSameDay(p.completedAt)
       );
       joulesEarned += (completedProjects.length * 8);
 
-      // Goals completed on this day
+      // Goals completed or updated on this day
+      const updatedGoals = goals.filter(
+        g => g.lifeAreaId === area.id && isSameDay(g.updatedAt) // e.g. updated progress
+      );
+      joulesEarned += (updatedGoals.length * 4); // Reward for making progress on macro goals
+
       const completedGoals = goals.filter(
         g => g.lifeAreaId === area.id && g.status === 'completed' && isSameDay(g.completedAt)
       );
@@ -68,7 +78,9 @@ export function calculateDynamicMomentum(
         consecutiveDaysMissed = 0;
       } else {
         consecutiveDaysMissed += 1;
-        const decay = consecutiveDaysMissed * 2; // Inertia decay: 2%, 4%, 6%, etc.
+        // User wants hard decay to make progress feel earned. 
+        // Decay scales exponentially with days missed: 2, 4, 6, 8...
+        const decay = consecutiveDaysMissed * 2; 
         currentMomentum = Math.max(0, currentMomentum - decay);
       }
     }

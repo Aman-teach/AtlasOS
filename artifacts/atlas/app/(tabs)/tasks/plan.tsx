@@ -111,7 +111,7 @@ export default function PlanScreen() {
                        style={styles.taskInputRow}
                        onPress={() => {
                          router.push({
-                           pathname: '/(tabs)/tasks/new',
+                           pathname: '/new-task',
                            params: { projectId: project.id, lifeAreaId: project.lifeAreaId }
                          });
                        }}

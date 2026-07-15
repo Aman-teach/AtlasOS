@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, Modal, ActivityIndicator, Alert, Platform } from 'react-native';
-import { X, Calendar, CheckCircle2, ActivitySquare, Cpu, AlertTriangle } from 'lucide-react-native';
+import { View, Text, StyleSheet, Pressable, Modal, ActivityIndicator, Alert, Platform, ScrollView } from 'react-native';
+import { X, Calendar, ActivitySquare, Cpu, AlertTriangle, ChevronRight } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useAtlas } from '@/context/AtlasContext';
 import * as WebBrowser from 'expo-web-browser';
 import * as AuthSession from 'expo-auth-session';
-
+import { Fonts } from '@/constants/theme';
 import { API_URL } from '@/constants/Api';
 
 WebBrowser.maybeCompleteAuthSession();
@@ -42,7 +42,6 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
   const [isAwConnected, setIsAwConnected] = useState(false);
 
   useEffect(() => {
-    // Check if ActivityWatch is running
     import('@/services/activityWatch').then(({ getWindowBucketId }) => {
       getWindowBucketId().then(id => {
         if (id) setIsAwConnected(true);
@@ -108,94 +107,87 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <View style={[styles.container, { backgroundColor: colors.background }]}>
         <View style={[styles.header, { borderBottomColor: colors.border }]}>
-          <Text style={[styles.title, { color: colors.foreground }]}>Settings</Text>
-          <Pressable onPress={onClose} hitSlop={10}>
-            <X size={24} color={colors.foreground} strokeWidth={2} />
+          <Text style={[styles.title, { color: colors.foreground, fontFamily: Fonts.Heading.bold }]}>Settings</Text>
+          <Pressable onPress={onClose} hitSlop={10} style={styles.closeBtn}>
+            <X size={22} color={colors.mutedForeground} strokeWidth={2.5} />
           </Pressable>
         </View>
-        <View style={styles.content}>
-          <Text style={[styles.sectionTitle, { color: colors.mutedForeground }]}>Integrations</Text>
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.cardHeader}>
-              <Calendar size={24} color={colors.primary} strokeWidth={2} />
-              <Text style={[styles.cardTitle, { color: colors.foreground }]}>Google Calendar</Text>
-            </View>
-            <Text style={[styles.cardDesc, { color: colors.mutedForeground }]}>
-              Allow Atlas to read your schedule and time-block tasks for you.
-            </Text>
-            
-            {isConnected ? (
-              <View style={[styles.button, { backgroundColor: colors.craftColor + '20' }]}>
-                <CheckCircle2 size={18} color={colors.craftColor} strokeWidth={2.5} />
-                <Text style={[styles.btnText, { color: colors.craftColor, marginLeft: 6 }]}>Connected</Text>
-              </View>
-            ) : (
-              <Pressable 
-                onPress={() => promptAsync()} 
-                style={[styles.button, { backgroundColor: colors.primary }]}
-                disabled={!request || isConnecting}
-              >
-                {isConnecting ? (
-                  <ActivityIndicator color={colors.primaryForeground} />
-                ) : (
-                  <Text style={[styles.btnText, { color: colors.primaryForeground }]}>Connect Calendar</Text>
-                )}
-              </Pressable>
-            )}
-          </View>
+        
+        <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: 60, padding: 20 }}>
           
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border, marginTop: 16 }]}>
-            <View style={styles.cardHeader}>
-              <ActivitySquare size={24} color={colors.primary} strokeWidth={2} />
-              <Text style={[styles.cardTitle, { color: colors.foreground }]}>ActivityWatch</Text>
-            </View>
-            <Text style={[styles.cardDesc, { color: colors.mutedForeground }]}>
-              Sync your digital activity from your PC to track deep work vs distractions automatically.
-            </Text>
+          <Text style={[styles.sectionTitle, { color: colors.mutedForeground, fontFamily: Fonts.Heading.semiBold }]}>INTEGRATIONS</Text>
+          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border }]}>
             
-            {isAwConnected ? (
-              <View style={[styles.button, { backgroundColor: colors.craftColor + '20' }]}>
-                <CheckCircle2 size={18} color={colors.craftColor} strokeWidth={2.5} />
-                <Text style={[styles.btnText, { color: colors.craftColor, marginLeft: 6 }]}>Connected</Text>
+            {/* Google Calendar */}
+            <View style={[styles.item, { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+              <View style={styles.itemLeft}>
+                <View style={[styles.iconWrap, { backgroundColor: colors.primary + '15' }]}>
+                  <Calendar size={20} color={colors.primary} />
+                </View>
+                <View>
+                  <Text style={[styles.itemTitle, { color: colors.foreground, fontFamily: Fonts.Body.semiBold }]}>Google Calendar</Text>
+                  <Text style={[styles.itemSub, { color: colors.mutedForeground, fontFamily: Fonts.Body.regular }]}>Sync your schedule</Text>
+                </View>
               </View>
-            ) : (
-              <Pressable 
-                onPress={handleConnectAW} 
-                style={[styles.button, { backgroundColor: colors.primary }]}
-                disabled={isAwConnecting}
-              >
-                {isAwConnecting ? (
-                  <ActivityIndicator color={colors.primaryForeground} />
-                ) : (
-                  <Text style={[styles.btnText, { color: colors.primaryForeground }]}>Connect ActivityWatch</Text>
-                )}
-              </Pressable>
-            )}
+              {isConnected ? (
+                <Text style={[styles.connectedText, { color: colors.primary, fontFamily: Fonts.Body.medium }]}>Connected</Text>
+              ) : (
+                <Pressable onPress={() => promptAsync()} disabled={!request || isConnecting} style={[styles.actionBtn, { backgroundColor: colors.primary }]}>
+                  {isConnecting ? <ActivityIndicator size="small" color={colors.primaryForeground} /> : <Text style={[styles.actionText, { color: colors.primaryForeground, fontFamily: Fonts.Body.semiBold }]}>Connect</Text>}
+                </Pressable>
+              )}
+            </View>
+
+            {/* ActivityWatch */}
+            <View style={styles.item}>
+              <View style={styles.itemLeft}>
+                <View style={[styles.iconWrap, { backgroundColor: colors.craftColor + '15' }]}>
+                  <ActivitySquare size={20} color={colors.craftColor} />
+                </View>
+                <View>
+                  <Text style={[styles.itemTitle, { color: colors.foreground, fontFamily: Fonts.Body.semiBold }]}>ActivityWatch</Text>
+                  <Text style={[styles.itemSub, { color: colors.mutedForeground, fontFamily: Fonts.Body.regular }]}>Track digital activity</Text>
+                </View>
+              </View>
+              {isAwConnected ? (
+                <Text style={[styles.connectedText, { color: colors.craftColor, fontFamily: Fonts.Body.medium }]}>Connected</Text>
+              ) : (
+                <Pressable onPress={handleConnectAW} disabled={isAwConnecting} style={[styles.actionBtn, { backgroundColor: colors.craftColor }]}>
+                  {isAwConnecting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={[styles.actionText, { color: '#fff', fontFamily: Fonts.Body.semiBold }]}>Connect</Text>}
+                </Pressable>
+              )}
+            </View>
           </View>
 
-          <Text style={[styles.sectionTitle, { color: colors.mutedForeground, marginTop: 24 }]}>Advanced</Text>
-          <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={styles.cardHeader}>
-              <Cpu size={24} color={colors.primary} strokeWidth={2} />
-              <Text style={[styles.cardTitle, { color: colors.foreground }]}>API Configuration</Text>
-            </View>
-            <Text style={[styles.cardDesc, { color: colors.mutedForeground }]}>
-              Manage your API keys for GitHub Models, Groq, OpenRouter, and NVIDIA NIM.
-            </Text>
+          <Text style={[styles.sectionTitle, { color: colors.mutedForeground, fontFamily: Fonts.Heading.semiBold, marginTop: 32 }]}>ADVANCED</Text>
+          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            
+            {/* API Config */}
             <Pressable 
+              style={[styles.item, { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth }]}
               onPress={() => {
                 onClose();
                 import('expo-router').then(({ router }) => router.push('/api-settings'));
-              }} 
-              style={[styles.button, { backgroundColor: colors.primary }]}
+              }}
             >
-              <Text style={[styles.btnText, { color: colors.primaryForeground }]}>Configure APIs</Text>
+              <View style={styles.itemLeft}>
+                <View style={[styles.iconWrap, { backgroundColor: colors.businessColor + '15' }]}>
+                  <Cpu size={20} color={colors.businessColor} />
+                </View>
+                <View>
+                  <Text style={[styles.itemTitle, { color: colors.foreground, fontFamily: Fonts.Body.semiBold }]}>API Configuration</Text>
+                  <Text style={[styles.itemSub, { color: colors.mutedForeground, fontFamily: Fonts.Body.regular }]}>Manage LLM providers</Text>
+                </View>
+              </View>
+              <ChevronRight size={20} color={colors.mutedForeground} />
             </Pressable>
-
+            
+            {/* Factory Reset */}
             <Pressable 
+              style={styles.item}
               onPress={() => {
                 if (Platform.OS === 'web') {
-                   if (window.confirm('Are you sure you want to wipe all tasks, habits, and captures? This cannot be undone.')) {
+                   if (window.confirm('Are you sure you want to wipe all testing data? This cannot be undone.')) {
                       factoryReset().then(onClose);
                    }
                 } else {
@@ -204,25 +196,31 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
                      { text: 'Wipe Data', style: 'destructive', onPress: () => { factoryReset().then(onClose); } }
                    ]);
                 }
-              }} 
-              style={[styles.button, { backgroundColor: colors.destructive || '#FF3B30', marginTop: 12 }]}
+              }}
             >
-              <AlertTriangle size={18} color="#FFF" style={{ marginRight: 8 }} />
-              <Text style={[styles.btnText, { color: '#FFFFFF' }]}>Factory Reset (Wipe Data)</Text>
+              <View style={styles.itemLeft}>
+                <View style={[styles.iconWrap, { backgroundColor: '#FF3B3015' }]}>
+                  <AlertTriangle size={20} color="#FF3B30" />
+                </View>
+                <Text style={[styles.itemTitle, { color: '#FF3B30', fontFamily: Fonts.Body.semiBold }]}>Wipe All Data</Text>
+              </View>
             </Pressable>
           </View>
-          
-          <Text style={[styles.sectionTitle, { color: colors.mutedForeground, marginTop: 24 }]}>Account</Text>
-          <Pressable 
-            onPress={async () => {
-              await logout();
-              onClose();
-            }} 
-            style={[styles.button, { backgroundColor: colors.destructive || '#FF3B30' }]}
-          >
-            <Text style={[styles.btnText, { color: '#FFFFFF' }]}>Log Out</Text>
-          </Pressable>
-        </View>
+
+          <Text style={[styles.sectionTitle, { color: colors.mutedForeground, fontFamily: Fonts.Heading.semiBold, marginTop: 32 }]}>ACCOUNT</Text>
+          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <Pressable 
+              style={[styles.item, { justifyContent: 'center' }]}
+              onPress={async () => {
+                await logout();
+                onClose();
+              }}
+            >
+              <Text style={[styles.itemTitle, { color: '#FF3B30', fontFamily: Fonts.Body.semiBold }]}>Log Out</Text>
+            </Pressable>
+          </View>
+
+        </ScrollView>
       </View>
     </Modal>
   );
@@ -234,23 +232,53 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  title: { fontSize: 20, fontFamily: 'Inter_700Bold' },
-  content: { padding: 16 },
-  sectionTitle: { fontSize: 14, fontFamily: 'Inter_600SemiBold', marginBottom: 12, textTransform: 'uppercase', letterSpacing: 0.5 },
-  card: { padding: 16, borderRadius: 12, borderWidth: 1, gap: 12 },
-  cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  cardTitle: { fontSize: 18, fontFamily: 'Inter_600SemiBold' },
-  cardDesc: { fontSize: 14, fontFamily: 'Inter_400Regular', lineHeight: 20 },
-  button: {
+  title: { fontSize: 24, letterSpacing: -0.5 },
+  closeBtn: { padding: 4, backgroundColor: 'transparent', borderRadius: 16 },
+  content: { flex: 1 },
+  sectionTitle: { 
+    fontSize: 12, 
+    letterSpacing: 0.8, 
+    marginBottom: 8,
+    marginLeft: 4,
+  },
+  group: {
+    borderRadius: 16,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  item: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 12,
-    borderRadius: 8,
-    marginTop: 8,
+    justifyContent: 'space-between',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
   },
-  btnText: { fontSize: 16, fontFamily: 'Inter_600SemiBold' },
+  itemLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+  },
+  iconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  itemTitle: { fontSize: 16, marginBottom: 2 },
+  itemSub: { fontSize: 13 },
+  actionBtn: {
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 100,
+    minWidth: 80,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  actionText: { fontSize: 14 },
+  connectedText: { fontSize: 15, paddingRight: 4 },
 });

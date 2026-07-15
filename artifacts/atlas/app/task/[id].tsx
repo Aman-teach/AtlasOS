@@ -193,7 +193,7 @@ export default function TaskDetailScreen() {
           </View>
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 16 }}>
-          <Pressable onPress={() => router.push(`/tasks/new?editTaskId=${id}`)} hitSlop={8}>
+          <Pressable onPress={() => router.push(`/new-task?editTaskId=${id}`)} hitSlop={8}>
             <Ionicons name="pencil" size={20} color={colors.foreground} />
           </Pressable>
           <Pressable onPress={handleDelete} hitSlop={8}>

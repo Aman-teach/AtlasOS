@@ -28,6 +28,7 @@ export default function NewTaskModal() {
   const [estimate, setEstimate] = useState('25');
   const [sessionCount, setSessionCount] = useState(1);
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+  const [selectedLifeAreaId, setSelectedLifeAreaId] = useState<string | undefined>(lifeAreaId);
   const [recurrence, setRecurrence] = useState<RecurrenceRule>('none');
   const [reminderTime, setReminderTime] = useState(''); // HH:MM 24hr format
   const [addLoading, setAddLoading] = useState(false);
@@ -52,7 +53,7 @@ export default function NewTaskModal() {
   const [isCreatingTag, setIsCreatingTag] = useState(false);
   const [newTagName, setNewTagName] = useState('');
 
-  const { addTask, updateTask, tasks, tags, addTag } = useAtlas();
+  const { addTask, updateTask, tasks, tags, addTag, lifeAreas } = useAtlas();
 
   // Load existing task data if in edit mode
   React.useEffect(() => {
@@ -71,6 +72,7 @@ export default function NewTaskModal() {
            setSessionCount(Math.ceil(existingTask.estimateMin / 25));
         }
         setSelectedTagIds(existingTask.tagIds || []);
+        setSelectedLifeAreaId(existingTask.lifeAreaId);
         setRecurrence(existingTask.recurrenceRule || 'none');
         
         if (existingTask.reminderTime) {
@@ -118,12 +120,14 @@ export default function NewTaskModal() {
         leverageScore: priority === 'high' ? 80 : priority === 'medium' ? 50 : 20,
         estimateMin: estimate ? parseInt(estimate, 10) * sessionCount : undefined,
         defaultFocusMin: estimate ? parseInt(estimate, 10) : undefined,
+        sessionCount: sessionCount > 1 ? sessionCount : undefined,
+        sessionDurationMin: estimate ? parseInt(estimate, 10) : undefined,
         tagIds: selectedTagIds.length > 0 ? selectedTagIds : undefined,
         recurrenceRule: recurrence,
         reminderTime: finalReminderTime,
         reminderNotificationId: reminderNotifId,
         projectId,
-        lifeAreaId,
+        lifeAreaId: selectedLifeAreaId,
       };
 
       console.log('[Task Save] Task data prepared:', taskData);
@@ -196,16 +200,43 @@ export default function NewTaskModal() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { backgroundColor: colors.background, paddingTop: insets.top }]}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text style={{ color: colors.primary, fontSize: 16 }}>Cancel</Text>
+      <View style={[styles.header, { backgroundColor: colors.background, paddingTop: Math.max(insets.top, 16), borderBottomColor: colors.border }]}>
+        <Pressable 
+          onPress={() => {
+            router.back();
+          }} 
+          style={({ pressed }) => [
+            styles.navBtn, 
+            { backgroundColor: colors.card, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }
+          ]}
+        >
+          <Ionicons name="close" size={20} color={colors.foreground} />
         </Pressable>
-        <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>{editTaskId ? 'Edit Task' : 'New Task'}</Text>
-        <Pressable onPress={handleSave} disabled={addLoading || !title.trim()} hitSlop={12}>
+
+        <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>
+          {editTaskId ? 'Edit Task' : 'New Task'}
+        </Text>
+
+        <Pressable 
+          onPress={handleSave} 
+          disabled={addLoading || !title.trim()} 
+          style={({ pressed }) => [
+            styles.navBtnSave, 
+            { 
+              backgroundColor: title.trim() ? colors.primary : colors.card, 
+              borderColor: title.trim() ? colors.primary : colors.border,
+              opacity: pressed || addLoading || !title.trim() ? 0.6 : 1 
+            }
+          ]}
+        >
           {addLoading ? (
-            <ActivityIndicator size="small" color={colors.primary} />
+            <ActivityIndicator size="small" color={title.trim() ? '#fff' : colors.mutedForeground} />
           ) : (
-            <Text style={{ color: title.trim() ? colors.primary : colors.mutedForeground, fontFamily: 'Inter_600SemiBold', fontSize: 16 }}>
+            <Text style={{ 
+              color: title.trim() ? '#fff' : colors.mutedForeground, 
+              fontFamily: 'Inter_600SemiBold', 
+              fontSize: 14 
+            }}>
               {editTaskId ? 'Save' : 'Create'}
             </Text>
           )}
@@ -272,6 +303,47 @@ export default function NewTaskModal() {
               </Pressable>
             )}
           </View>
+        </View>
+
+        <View style={styles.fieldGroup}>
+          <Text style={[styles.fieldLabel, { color: colors.mutedForeground }]}>Life Area</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
+            <Pressable
+              onPress={() => setSelectedLifeAreaId(undefined)}
+              style={[styles.tagPill, {
+                backgroundColor: !selectedLifeAreaId ? colors.card : 'transparent',
+                borderColor: !selectedLifeAreaId ? colors.border : 'transparent',
+              }]}
+            >
+              <Text style={[styles.tagPillText, { 
+                color: !selectedLifeAreaId ? colors.foreground : colors.mutedForeground,
+                fontFamily: !selectedLifeAreaId ? 'Inter_600SemiBold' : 'Inter_400Regular'
+              }]}>
+                None
+              </Text>
+            </Pressable>
+            {lifeAreas.map(area => {
+              const isSelected = selectedLifeAreaId === area.id;
+              const areaColor = colors[`${area.id}Color` as keyof typeof colors] as string || colors.primary;
+              return (
+                <Pressable
+                  key={area.id}
+                  onPress={() => setSelectedLifeAreaId(area.id)}
+                  style={[styles.tagPill, {
+                    backgroundColor: isSelected ? areaColor : colors.card,
+                    borderColor: isSelected ? areaColor : colors.border,
+                  }]}
+                >
+                  <Text style={[styles.tagPillText, { 
+                    color: isSelected ? '#fff' : areaColor,
+                    fontFamily: isSelected ? 'Inter_600SemiBold' : 'Inter_400Regular'
+                  }]}>
+                    {area.name}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
         </View>
 
         <View style={styles.fieldGroup}>
@@ -611,8 +683,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 16,
-    paddingTop: 20,
     borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  navBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navBtnSave: {
+    height: 36,
+    paddingHorizontal: 16,
+    borderRadius: 18,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerTitle: { fontSize: 17 },
   body: { padding: 16 },

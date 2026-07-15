@@ -8,7 +8,6 @@ export default function TasksLayout() {
       <Stack.Screen name="list" />
       <Stack.Screen name="calendar" />
       <Stack.Screen name="completed" />
-      <Stack.Screen name="new" options={{ presentation: 'modal' }} />
     </Stack>
   );
 }

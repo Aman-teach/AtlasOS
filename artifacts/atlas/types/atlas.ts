@@ -79,6 +79,7 @@ export interface Goal {
   status: 'active' | 'completed' | 'paused' | 'achieved';
   completedAt?: string;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export type CaptureStatus = 'raw' | 'processing' | 'processed' | 'reviewed' | 'done';

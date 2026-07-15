@@ -59,7 +59,7 @@ export function TaskCard({ task, tags = [], onComplete, onPress, onFocus, onDele
               color: colors.foreground,
               textDecorationLine: isDone ? 'line-through' : 'none',
               fontFamily: Fonts.Body.medium,
-              fontSize: Fonts.Size.body,
+              fontSize: Fonts.Size.body - 1,
             }]}
             numberOfLines={2}
           >
@@ -118,10 +118,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderRadius: UI.radius,
     borderWidth: UI.border.width,
-    paddingHorizontal: UI.padding.card,
-    paddingVertical: 12,
-    marginBottom: 10,
-    gap: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    marginBottom: 8,
+    gap: 8,
   },
   checkBtn: { padding: 4 },
   check: {
@@ -133,7 +133,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   content: { flex: 1, gap: UI.spacing.xs },
-  title: { lineHeight: 22 },
+  title: { lineHeight: 20 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', gap: UI.spacing.xs, alignItems: 'center' },
   badge: {
     paddingHorizontal: 8,

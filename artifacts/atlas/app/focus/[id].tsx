@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Pressable, StyleSheet, Modal, useWindowDimensions } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Modal, useWindowDimensions, Platform } from 'react-native';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
 import * as Haptics from 'expo-haptics';
-
+import { Audio } from 'expo-av';
 export default function FocusScreen() {
   const { id, autoStart } = useLocalSearchParams<{ id: string; autoStart?: string }>();
   const colors = useColors();
@@ -27,13 +27,49 @@ export default function FocusScreen() {
 
   const task = tasks.find(t => t.id === id);
   const isThisTaskActive = globalTimer.activeTaskId === id;
-  const defaultSeconds = (task?.estimateMin || 25) * 60;
+  const sessionDuration = task?.sessionDurationMin || task?.estimateMin || 25;
+  const defaultSeconds = sessionDuration * 60;
 
   const [displaySeconds, setDisplaySeconds] = useState(defaultSeconds);
   const [showStopModal, setShowStopModal] = useState(false);
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [completedSessions, setCompletedSessions] = useState(0);
   const didAutoStart = useRef(false);
+  const tickSound = useRef<Audio.Sound | null>(null);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const lastTickRef = useRef(displaySeconds);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadSound() {
+      try {
+        const { sound } = await Audio.Sound.createAsync(
+          require('../../assets/tick.wav')
+        );
+        if (isMounted) tickSound.current = sound;
+      } catch (err) {
+        console.log('Failed to load tick sound', err);
+      }
+    }
+    loadSound();
+    return () => {
+      isMounted = false;
+      if (tickSound.current) {
+        tickSound.current.unloadAsync();
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (soundEnabled && isThisTaskActive && globalTimer.state === 'running') {
+      if (lastTickRef.current !== displaySeconds) {
+        lastTickRef.current = displaySeconds;
+        tickSound.current?.replayAsync();
+      }
+    } else {
+      lastTickRef.current = displaySeconds;
+    }
+  }, [displaySeconds, soundEnabled, isThisTaskActive, globalTimer.state]);
 
   // Sync with global timer
   useEffect(() => {
@@ -73,7 +109,7 @@ export default function FocusScreen() {
        alert("Please stop your current focus session first.");
        return;
     }
-    await startGlobalTimer(task.id, task.estimateMin || 25);
+    await startGlobalTimer(task.id, sessionDuration);
   };
 
 
@@ -83,8 +119,8 @@ export default function FocusScreen() {
     if (isThisTaskActive && globalTimer.state === 'running') return;
 
     didAutoStart.current = true;
-    startGlobalTimer(task.id, task.estimateMin || 25);
-  }, [autoStart, globalTimer.activeTaskId, globalTimer.state, id, isThisTaskActive, startGlobalTimer, task]);
+    startGlobalTimer(task.id, sessionDuration);
+  }, [autoStart, globalTimer.activeTaskId, globalTimer.state, id, isThisTaskActive, startGlobalTimer, task, sessionDuration]);
   const handlePause = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     pauseGlobalTimer();
@@ -101,6 +137,44 @@ export default function FocusScreen() {
       await stopGlobalTimer(0);
     }
     setDisplaySeconds(defaultSeconds);
+  };
+
+  // Web specific features
+  const bcRef = useRef<any>(null);
+  useEffect(() => {
+    if (Platform.OS === 'web') {
+      bcRef.current = new BroadcastChannel('atlas_timer');
+    }
+    return () => bcRef.current?.close();
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web') return;
+    const m = Math.floor(displaySeconds / 60);
+    const s = displaySeconds % 60;
+    const timeStr = `${m}:${s.toString().padStart(2, '0')}`;
+    
+    if (globalTimer.state === 'running' || globalTimer.state === 'paused') {
+      document.title = `${timeStr} - Atlas`;
+    } else {
+      document.title = 'Atlas';
+    }
+
+    if (bcRef.current) {
+      bcRef.current.postMessage({ 
+        type: 'TICK', 
+        state: globalTimer.state, 
+        seconds: displaySeconds, 
+        taskTitle: task?.title || 'Focus',
+        lifeAreaId: task?.lifeAreaId 
+      });
+    }
+  }, [displaySeconds, globalTimer.state, task]);
+
+  const popOutTimer = () => {
+    if (Platform.OS === 'web') {
+      window.open('/mini-timer', 'MiniTimer', 'width=350,height=200,menubar=no,toolbar=no,location=no,status=no,titlebar=no');
+    }
   };
 
   const handleComplete = async () => {
@@ -120,7 +194,7 @@ export default function FocusScreen() {
     if (!task) return;
     setShowSuccessModal(false);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    await startGlobalTimer(task.id, task.estimateMin || 25);
+    await startGlobalTimer(task.id, sessionDuration);
   };
 
   const handleStartBreak = () => {
@@ -184,7 +258,8 @@ export default function FocusScreen() {
       <View style={[
         styles.drainingFill, 
         { 
-          backgroundColor: lifeAreaColor + '20',
+          backgroundColor: lifeAreaColor,
+          opacity: 0.15,
           height: `${progressRatio * 100}%` 
         }
       ]} />
@@ -192,9 +267,24 @@ export default function FocusScreen() {
       <View style={[styles.content, { paddingTop: insets.top + 20, paddingBottom: insets.bottom + 104 }]}>
         
         <View style={[styles.topHeader, { borderBottomColor: colors.border }]}>
-           <Pressable onPress={() => router.back()} hitSlop={20} style={{ marginBottom: 20 }}>
-             <Ionicons name="chevron-down" size={32} color={colors.foreground} />
-           </Pressable>
+           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
+             <Pressable onPress={() => router.back()} hitSlop={20}>
+               <Ionicons name="chevron-down" size={32} color={colors.foreground} />
+             </Pressable>
+             <View style={{ flexDirection: 'row', gap: 24, alignItems: 'center' }}>
+               {Platform.OS === 'web' && (
+                 <Pressable onPress={popOutTimer} hitSlop={20} style={{ opacity: 0.8 }}>
+                   <Ionicons name="expand" size={24} color={colors.foreground} />
+                 </Pressable>
+               )}
+               <Pressable onPress={() => {
+                 Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                 setSoundEnabled(!soundEnabled);
+               }} hitSlop={20}>
+                 <Ionicons name={soundEnabled ? 'volume-high' : 'volume-mute'} size={28} color={soundEnabled ? lifeAreaColor : colors.mutedForeground} />
+               </Pressable>
+             </View>
+           </View>
 
            <View style={[styles.taskBox, { borderColor: colors.border }]}>
              <View style={[styles.taskBoxLine, { backgroundColor: lifeAreaColor }]} />
@@ -223,7 +313,7 @@ export default function FocusScreen() {
            <Text style={[styles.timerTextHuge, { color: colors.foreground, opacity: 0.95, fontSize: timerFontSize, lineHeight: timerLineHeight }]}> 
              {mins}
            </Text>
-           <Text style={[styles.timerTextHuge, { color: colors.foreground, marginTop: -30, opacity: 0.6, fontSize: timerFontSize, lineHeight: timerLineHeight }]}> 
+           <Text style={[styles.timerTextHuge, { color: colors.foreground, opacity: 0.6, fontSize: timerFontSize, lineHeight: timerLineHeight }]}> 
              {secs}
            </Text>
         </View>
@@ -231,22 +321,22 @@ export default function FocusScreen() {
         <View style={[styles.bottomControls, { paddingBottom: insets.bottom + 14 }]}>
           {showStart && (
              <Pressable 
-               style={[styles.actionBtn, { backgroundColor: lifeAreaColor, flex: 1 }]} 
+               style={[styles.actionBtn, { flex: 1 }]} 
                onPress={handleStart}
              >
-               <Ionicons name="play" size={24} color="#fff" />
-               <Text style={[styles.actionBtnText, { color: '#fff' }]}>START</Text>
+               <Ionicons name="play" size={24} color={lifeAreaColor} />
+               <Text style={[styles.actionBtnText, { color: lifeAreaColor }]}>START</Text>
              </Pressable>
           )}
 
           {showPause && (
             <View style={styles.rowControls}>
-              <Pressable style={[styles.actionBtn, styles.actionBtnOutline, { borderColor: colors.border, flex: 1 }]} onPress={handlePause}>
+              <Pressable style={[styles.actionBtn, { flex: 1 }]} onPress={handlePause}>
                 <Ionicons name="pause" size={24} color={colors.foreground} />
                 <Text style={[styles.actionBtnText, { color: colors.foreground }]}>PAUSE</Text>
               </Pressable>
               
-              <Pressable style={[styles.actionBtn, styles.actionBtnOutline, { borderColor: colors.border, flex: 1 }]} onPress={reset}>
+              <Pressable style={[styles.actionBtn, { flex: 1 }]} onPress={reset}>
                 <Ionicons name="refresh" size={24} color={colors.destructive} />
                 <Text style={[styles.actionBtnText, { color: colors.destructive }]}>RESET</Text>
               </Pressable>
@@ -255,18 +345,15 @@ export default function FocusScreen() {
 
           {showContinueStop && (
             <View style={styles.rowControls}>
-               <Pressable 
-                 style={[styles.actionBtn, { backgroundColor: lifeAreaColor, flex: 1 }]} 
-                 onPress={handleResume}
-               >
-                 <Ionicons name="play" size={24} color="#fff" />
-                 <Text style={[styles.actionBtnText, { color: '#fff' }]}>RESUME</Text>
-               </Pressable>
-               
-               <Pressable style={[styles.actionBtn, styles.actionBtnOutline, { borderColor: colors.border, flex: 1 }]} onPress={reset}>
-                 <Ionicons name="refresh" size={24} color={colors.destructive} />
-                 <Text style={[styles.actionBtnText, { color: colors.destructive }]}>RESET</Text>
-               </Pressable>
+              <Pressable style={[styles.actionBtn, { flex: 1 }]} onPress={handleComplete}>
+                <Ionicons name="square" size={24} color={colors.foreground} />
+                <Text style={[styles.actionBtnText, { color: colors.foreground }]}>FINISH</Text>
+              </Pressable>
+              
+              <Pressable style={[styles.actionBtn, { flex: 1 }]} onPress={handleResume}>
+                <Ionicons name="play" size={24} color={lifeAreaColor} />
+                <Text style={[styles.actionBtnText, { color: lifeAreaColor }]}>RESUME</Text>
+              </Pressable>
             </View>
           )}
         </View>
@@ -426,7 +513,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   timerTextHuge: {
-    fontFamily: 'Teko_600SemiBold',
+    fontFamily: 'InstrumentSerif_400Regular',
     fontVariant: ['tabular-nums'],
     letterSpacing: 0,
     includeFontPadding: false,

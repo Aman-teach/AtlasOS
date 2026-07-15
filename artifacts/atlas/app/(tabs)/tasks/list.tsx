@@ -88,7 +88,7 @@ export default function TasksListScreen() {
         {/* Input box to add task (simulated for now, can open modal later) */}
         <Pressable 
           style={[styles.quickAdd, { backgroundColor: colors.card, borderColor: colors.border }]}
-          onPress={() => router.push('/(tabs)/tasks/new')}
+          onPress={() => router.push('/new-task')}
         >
           <Ionicons name="add" size={24} color={colors.mutedForeground} />
           <Text style={[styles.quickAddText, { color: colors.mutedForeground }]}>Add a task...</Text>

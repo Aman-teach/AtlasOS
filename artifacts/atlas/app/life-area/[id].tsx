@@ -142,7 +142,7 @@ export default function LifeAreaDetailScreen() {
                 setSelectedGoalId(goal.id);
                 setProjectModalVisible(true);
               }} onAddTaskToProject={(projectId) => {
-                router.push({ pathname: '/(tabs)/tasks/new', params: { projectId, lifeAreaId: area.id } });
+                router.push({ pathname: '/new-task', params: { projectId, lifeAreaId: area.id } });
               }} onDeleteGoal={() => {
                 setGoalToDelete(goal);
                 setDeleteGoalModalVisible(true);
@@ -207,10 +207,10 @@ export default function LifeAreaDetailScreen() {
             
             <View style={{ flexDirection: 'row', marginTop: 16, gap: 8 }}>
               <Pressable onPress={() => setGoalType('boolean')} style={[styles.typeBtn, { borderColor: colors.border }, goalType === 'boolean' && { backgroundColor: areaColor, borderColor: areaColor }]}>
-                <Text style={{ color: goalType === 'boolean' ? '#000' : colors.foreground, fontFamily: 'Inter_500Medium' }}>Simple</Text>
+                <Text style={{ color: goalType === 'boolean' ? '#FFF' : colors.foreground, fontFamily: 'Inter_500Medium' }}>Simple</Text>
               </Pressable>
               <Pressable onPress={() => setGoalType('numeric')} style={[styles.typeBtn, { borderColor: colors.border }, goalType === 'numeric' && { backgroundColor: areaColor, borderColor: areaColor }]}>
-                <Text style={{ color: goalType === 'numeric' ? '#000' : colors.foreground, fontFamily: 'Inter_500Medium' }}>Numerical</Text>
+                <Text style={{ color: goalType === 'numeric' ? '#FFF' : colors.foreground, fontFamily: 'Inter_500Medium' }}>Numerical</Text>
               </Pressable>
             </View>
 
@@ -253,9 +253,9 @@ export default function LifeAreaDetailScreen() {
                     backgroundColor: colors.card,
                     calendarBackground: colors.card,
                     textSectionTitleColor: colors.mutedForeground,
-                    selectedDayBackgroundColor: colors.primary,
-                    selectedDayTextColor: '#000',
-                    todayTextColor: colors.primary,
+                    selectedDayBackgroundColor: areaColor,
+                    selectedDayTextColor: '#FFF',
+                    todayTextColor: areaColor,
                     dayTextColor: colors.foreground,
                     textDisabledColor: colors.mutedForeground + '50',
                     monthTextColor: colors.foreground,
@@ -268,8 +268,8 @@ export default function LifeAreaDetailScreen() {
             <Text style={{ color: colors.foreground, marginBottom: 8, marginTop: 16, fontFamily: 'Inter_500Medium' }}>Why? (Motivation)</Text>
             <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border, height: 80 }]} placeholder="Why is this important?" placeholderTextColor={colors.mutedForeground} multiline value={goalWhy} onChangeText={setGoalWhy} />
 
-            <Pressable onPress={handleCreateGoal} style={[styles.submitBtn, { backgroundColor: colors.primary }]}>
-              <Text style={{ color: '#000', fontFamily: 'Inter_600SemiBold' }}>Create Goal</Text>
+            <Pressable onPress={handleCreateGoal} style={[styles.submitBtn, { backgroundColor: areaColor }]}>
+              <Text style={{ color: '#FFF', fontFamily: 'Inter_600SemiBold' }}>Create Goal</Text>
             </Pressable>
           </View>
         </View>

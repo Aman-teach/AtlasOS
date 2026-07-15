@@ -662,8 +662,9 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
   };
 
   const updateGoal = async (id: string, updates: Partial<Goal>) => {
-    await storage.updateGoal(id, updates);
-    setGoals(prev => prev.map(g => g.id === id ? { ...g, ...updates } : g));
+    const enrichedUpdates = { ...updates, updatedAt: new Date().toISOString() };
+    await storage.updateGoal(id, enrichedUpdates);
+    setGoals(prev => prev.map(g => g.id === id ? { ...g, ...enrichedUpdates } : g));
   };
 
   const deleteGoal = async (id: string) => {

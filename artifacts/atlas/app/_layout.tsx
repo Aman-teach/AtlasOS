@@ -12,6 +12,7 @@ import {
   useFonts as useInterFonts,
 } from '@expo-google-fonts/inter';
 import { Teko_400Regular, Teko_600SemiBold, useFonts as useTeko } from '@expo-google-fonts/teko';
+import { InstrumentSerif_400Regular, useFonts as useInstrumentSerif } from '@expo-google-fonts/instrument-serif';
 import { useFonts as useCustomFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -38,9 +39,10 @@ export default function RootLayout() {
   });
 
   const [tekoLoaded, tekoError] = useTeko({ Teko_400Regular, Teko_600SemiBold });
+  const [instrumentLoaded, instrumentError] = useInstrumentSerif({ InstrumentSerif_400Regular });
 
-  const fontsLoaded = interLoaded && switzerLoaded && tekoLoaded;
-  const fontError = interError || switzerError || tekoError;
+  const fontsLoaded = interLoaded && switzerLoaded && tekoLoaded && instrumentLoaded;
+  const fontError = interError || switzerError || tekoError || instrumentError;
 
   useEffect(() => {
     if (fontsLoaded || fontError) {
@@ -64,6 +66,7 @@ export default function RootLayout() {
                     <Stack.Screen name="task/[id]" options={{ animation: 'slide_from_right' }} />
                     <Stack.Screen name="memory/[id]" options={{ animation: 'slide_from_right' }} />
                     <Stack.Screen name="focus/[id]" options={{ animation: 'slide_from_bottom' }} />
+                    <Stack.Screen name="new-task" options={{ presentation: 'modal' }} />
                     <Stack.Screen name="session" options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
                   </Stack>
                 </AtlasProvider>

@@ -20,11 +20,11 @@ const colors = {
     input: '#EAEAEA',
     surface: '#FAFAFA',
     // Life area accent colors
-    businessColor: '#C87941',
-    craftColor: '#6B9E6E',
-    healthColor: '#B85C5C',
-    mindColor: '#5C7EA8',
-    learningColor: '#8B6BB5',
+    businessColor: '#F97316', // Orange 500
+    craftColor: '#10B981',    // Emerald 500
+    healthColor: '#EF4444',   // Red 500
+    mindColor: '#0EA5E9',     // Sky 500
+    learningColor: '#8B5CF6', // Violet 500
   },
   dark: {
     text: '#F0E6DA',
@@ -46,11 +46,11 @@ const colors = {
     border: '#3D2E1E',
     input: '#3D2E1E',
     surface: '#211710',
-    businessColor: '#D4884D',
-    craftColor: '#7AB57E',
-    healthColor: '#C87070',
-    mindColor: '#7090BC',
-    learningColor: '#9B7BC5',
+    businessColor: '#FB923C', // Orange 400
+    craftColor: '#34D399',    // Emerald 400
+    healthColor: '#F87171',   // Red 400
+    mindColor: '#38BDF8',     // Sky 400
+    learningColor: '#A78BFA', // Violet 400
   },
   radius: 12,
 };
