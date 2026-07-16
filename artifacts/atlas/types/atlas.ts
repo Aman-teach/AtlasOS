@@ -23,6 +23,7 @@ export interface Task {
   tagIds?: string[];
   title: string;
   notes?: string;
+  subtasksJson?: string;
   status: TaskStatus;
   priority: TaskPriority;
   leverageScore: number; // 0-100

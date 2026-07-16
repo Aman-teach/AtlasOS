@@ -109,7 +109,7 @@ export function calculateDynamicMomentum(
 
     let state: LifeAreaState = 'attention';
     if (currentMomentum >= 70) state = 'momentum';
-    else if (currentMomentum <= 30) state = 'neglect';
+    else if (currentMomentum <= 20) state = 'neglect';
 
     return {
       ...area,

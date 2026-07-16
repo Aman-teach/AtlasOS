@@ -182,10 +182,20 @@ export const getTasks = async (): Promise<Task[]> => {
                 }
                 return true;
             });
+            let subtasksJson = undefined;
+            let notes = d.notes;
+            if (notes && notes.includes('<!--ATLAS_SUBTASKS:')) {
+                const parts = notes.split('<!--ATLAS_SUBTASKS:');
+                notes = parts[0].trim();
+                subtasksJson = parts[1].replace('-->', '').trim();
+            }
+
             return {
                 ...d,
                 id: d.$id,
                 tagIds: cleanTags,
+                notes: notes,
+                subtasksJson: subtasksJson,
                 lifeAreaId,
                 projectId
             };
@@ -201,6 +211,11 @@ export const addTask = async (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>
     if (task.lifeAreaId) tags.push(`lifeAreaId:${task.lifeAreaId}`);
     if (task.projectId) tags.push(`projectId:${task.projectId}`);
 
+    let finalNotes = task.notes || '';
+    if (task.subtasksJson) {
+        finalNotes = finalNotes + (finalNotes ? '\n\n' : '') + `<!--ATLAS_SUBTASKS:${task.subtasksJson}-->`;
+    }
+
     // Strictly send ONLY fields that are known to exist in the Appwrite schema
     const payload = {
         title: task.title,
@@ -213,7 +228,7 @@ export const addTask = async (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>
         recurrenceRule: task.recurrenceRule || null,
         reminderTime: task.reminderTime || null,
         tagIds: tags,
-        notes: task.notes || null,
+        notes: finalNotes || null,
         sourceCaptureId: task.sourceCaptureId || null
     };
 
@@ -222,8 +237,35 @@ export const addTask = async (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>
 };
 
 export const updateTask = async (id: string, updates: Partial<Task>): Promise<void> => {
-    const { lifeAreaId, ...restUpdates } = updates;
-    await databases.updateDocument(DATABASE_ID, 'tasks', id, restUpdates);
+    const allowedKeys = [
+        'title', 'status', 'priority', 'leverageScore', 'completedAt', 
+        'scheduledFor', 'dueDate', 'recurrenceRule', 'reminderTime', 
+        'tagIds', 'notes', 'sourceCaptureId'
+    ];
+    
+    const payload: any = {};
+    for (const key of allowedKeys) {
+        if (key in updates) {
+            payload[key] = (updates as any)[key];
+        }
+    }
+
+    if ('notes' in updates || 'subtasksJson' in updates) {
+        // We need to merge notes and subtasksJson
+        const currentTask = (await getTasks()).find(t => t.id === id);
+        let currentNotes = updates.notes !== undefined ? updates.notes : (currentTask?.notes || '');
+        let currentSubtasks = updates.subtasksJson !== undefined ? updates.subtasksJson : (currentTask?.subtasksJson || '');
+        
+        let finalNotes = currentNotes;
+        if (currentSubtasks) {
+            finalNotes = finalNotes + (finalNotes ? '\n\n' : '') + `<!--ATLAS_SUBTASKS:${currentSubtasks}-->`;
+        }
+        payload.notes = finalNotes || null;
+    }
+
+    if (Object.keys(payload).length > 0) {
+        await databases.updateDocument(DATABASE_ID, 'tasks', id, payload);
+    }
 };
 
 export const deleteTask = async (id: string): Promise<void> => {
@@ -510,11 +552,25 @@ export const addGoal = async (g: Omit<Goal, 'id' | 'createdAt'>): Promise<Goal> 
 export const updateGoal = async (id: string, updates: Partial<Goal>): Promise<void> => {
   if (!isLocalUser()) {
     try {
-      const { id: _id, createdAt, milestones, ...rest } = updates;
-      await databases.updateDocument(DATABASE_ID, 'goals', id, compact({
-        ...rest,
-        milestonesJson: milestones ? JSON.stringify(milestones) : undefined,
-      }));
+      const allowedKeys = [
+        'lifeAreaId', 'title', 'type', 'numericCurrent', 'numericTarget', 
+        'numericUnit', 'progress', 'milestones', 'why', 'targetDate', 
+        'status', 'completedAt'
+      ];
+      const payload: any = {};
+      for (const key of allowedKeys) {
+          if (key in updates) {
+              payload[key] = (updates as any)[key];
+          }
+      }
+      if (payload.milestones) {
+        payload.milestonesJson = JSON.stringify(payload.milestones);
+        delete payload.milestones;
+      }
+
+      if (Object.keys(payload).length > 0) {
+        await databases.updateDocument(DATABASE_ID, 'goals', id, payload);
+      }
       return;
     } catch (e) {
       console.warn('Failed to update cloud goal, using local fallback:', e);

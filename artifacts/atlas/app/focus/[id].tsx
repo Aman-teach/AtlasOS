@@ -179,7 +179,8 @@ export default function FocusScreen() {
 
   const handleComplete = async () => {
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    const actualMin = Math.round(globalTimer.plannedSeconds / 60);
+    const elapsedSeconds = globalTimer.plannedSeconds - displaySeconds;
+    const actualMin = Math.round(elapsedSeconds / 60);
     await stopGlobalTimer(actualMin);
     
     if (globalTimer.mode === 'focus') {

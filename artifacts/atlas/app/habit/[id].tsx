@@ -8,6 +8,7 @@ import { useAtlas } from '@/context/AtlasContext';
 import { calculateHabitStats } from '@/utils/habitStats';
 import { Fonts } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
+import HabitLogSheet from '@/components/habits/HabitLogSheet';
 
 const { width } = Dimensions.get('window');
 
@@ -31,6 +32,7 @@ export default function HabitDetailsScreen() {
   const [editTarget, setEditTarget] = useState('');
   const [editFreqType, setEditFreqType] = useState<'daily' | 'specific'>('daily');
   const [editSelectedDays, setEditSelectedDays] = useState<string[]>([]);
+  const [logSheetDate, setLogSheetDate] = useState<string | null>(null);
   
   React.useEffect(() => {
     if (habit) {
@@ -236,7 +238,11 @@ export default function HabitDetailsScreen() {
                     const isNone = day.status === 'none';
                     
                     return (
-                      <View key={day.dateStr} style={styles.calDayBox}>
+                      <Pressable 
+                        key={day.dateStr} 
+                        style={styles.calDayBox}
+                        onPress={() => setLogSheetDate(day.dateStr)}
+                      >
                         <Text style={[styles.calDayName, { color: colors.mutedForeground }]}>{day.dayName}</Text>
                         <View 
                           style={[
@@ -255,7 +261,7 @@ export default function HabitDetailsScreen() {
                             {day.dayNum}
                           </Text>
                         </View>
-                      </View>
+                      </Pressable>
                     );
                   })}
                 </View>
@@ -390,6 +396,13 @@ export default function HabitDetailsScreen() {
 
         <View style={{ height: 60 }} />
       </ScrollView>
+
+      <HabitLogSheet 
+        habit={habit} 
+        visible={!!logSheetDate} 
+        onClose={() => setLogSheetDate(null)} 
+        dateStr={logSheetDate || today.toISOString().split('T')[0]} 
+      />
     </View>
   );
 }

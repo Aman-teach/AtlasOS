@@ -128,6 +128,18 @@ export default function TaskDetailScreen() {
   };
 
   const handleComplete = async () => {
+    if (task?.subtasksJson) {
+      try {
+        const subtasks = JSON.parse(task.subtasksJson);
+        if (subtasks.some((st: any) => !st.completed)) {
+          Alert.alert('Subtasks Pending', 'Please complete all subtasks before marking this task as done.');
+          return;
+        }
+      } catch (e) {
+        console.error('Failed to parse subtasks for completion check', e);
+      }
+    }
+
     reset();
     await completeTask(id ?? '');
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -274,6 +286,35 @@ export default function TaskDetailScreen() {
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.primaryForeground} opacity={0.6} />
           </Pressable>
+        )}
+
+        {/* Subtasks */}
+        {task.subtasksJson && JSON.parse(task.subtasksJson).length > 0 && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: 'Inter_600SemiBold' }]}>
+              Subtasks
+            </Text>
+            <View style={{ gap: 8 }}>
+              {JSON.parse(task.subtasksJson).map((st: any, index: number) => {
+                const subtasks = JSON.parse(task.subtasksJson || '[]');
+                return (
+                  <Pressable 
+                    key={st.id} 
+                    onPress={() => {
+                       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                       const newSubtasks = [...subtasks];
+                       newSubtasks[index].completed = !newSubtasks[index].completed;
+                       updateTask(id ?? '', { subtasksJson: JSON.stringify(newSubtasks) });
+                    }}
+                    style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: colors.card, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border, gap: 12 }}
+                  >
+                     <Ionicons name={st.completed ? "checkmark-circle" : "ellipse-outline"} size={22} color={st.completed ? colors.craftColor : colors.mutedForeground} />
+                     <Text style={{ flex: 1, color: st.completed ? colors.mutedForeground : colors.foreground, fontFamily: 'Inter_400Regular', textDecorationLine: st.completed ? 'line-through' : 'none' }}>{st.title}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
         )}
 
         {/* Notes */}
