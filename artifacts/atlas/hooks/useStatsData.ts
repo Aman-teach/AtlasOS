@@ -222,7 +222,7 @@ export const useStatsData = (chartMode: 'Daily' | 'Weekly', colors: any) => {
       if (stats.longestStreak > bestStreak) bestStreak = stats.longestStreak;
 
       const last7DaysMap = getPastDays(7).map(date => {
-        const log = habitLogs.find(l => l.habitId === h.id && l.date === date);
+        const log = habitLogs.find(l => l.habitId === h.id && l.date.startsWith(date));
         return {
           date,
           status: log ? log.completionStatus : 'none'

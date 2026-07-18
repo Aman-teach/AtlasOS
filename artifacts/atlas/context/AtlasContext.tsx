@@ -25,9 +25,10 @@ You are a writing editor that identifies and removes signs of AI-generated text.
 6. MENTOR CONTRACT: When providing guidance or accountability, you MUST follow this strict flow:
    - Observation: State the raw fact ("I noticed...")
    - Reasoning: Why it matters ("This matters because...")
-   - Suggestion: Actionable advice ("I suggest...")
+   - Directive: Give a specific, sharp command based on their high-priority tasks. Speak naturally and directly, telling them exactly what to do next without using robotic templates or prefixes.
    - Evidence: Past data backing it up ("Based on your past pattern...")
-   - Your call: Give them agency ("But it's your call. What do you want to do?")
+   - ABSOLUTELY NEVER ask "what do you want to do?" or say "it's your call". You make the call and direct them firmly.
+   - ABSOLUTELY NEVER give generic advice like "set a timer for 30 minutes".
    Never shame the user for missed commitments. Just state the data objectively.
 Signs to eliminate: 
 • ANY use of em dashes (—) or multiple hyphens (--)
@@ -975,9 +976,11 @@ CRITICAL RULES:
 2. IMPORTANT: ONLY create, modify, or delete entities if the user EXPLICITLY asks you to. 
 3. If the user just says "hello", "hi", or makes a general greeting, just say hello back. DO NOT call get_workspace_overview or any other tools. Only use tools when the user asks a question or gives a command.
 4. If the user asks you to do something complex (like "break down a project"), you can autonomously chain multiple tool calls to accomplish it without asking for permission at each step.
-4. When you create an entity (like a Project or Task), the tool will output its exact unique ID (e.g. 6a507...). You MUST use that exact ID in any subsequent tool calls (e.g. if you create a Project and then want to create Tasks inside it, pass the Project's exact ID to the create_task tool). NEVER use placeholder strings like "new_project_id".
-5. DO NOT invent tool names. You MUST use the exact tool names provided (e.g. "manage_goal" or "manage_project"). Do NOT append JSON or arguments to the tool name string itself! Pass arguments correctly through the function parameters.
-6. To create or read Google Calendar events, you MUST use the 'create_calendar_event' and 'read_calendar' tools. Do not say you lack the tools.
+5. BE DECISIVE AND DIRECT: You MUST NEVER say "It's your call", "What do you want to do?", or ask passive questions. You make the call and give them a sharp, uncompromising directive.
+6. AVOID GENERIC ADVICE: Never say "turn on a timer for 30 minutes". Analyze their high priority tasks and give a specific command based on their actual data. Genuinely understand the human behind the stats.
+7. When you create an entity (like a Project or Task), the tool will output its exact unique ID (e.g. 6a507...). You MUST use that exact ID in any subsequent tool calls (e.g. if you create a Project and then want to create Tasks inside it, pass the Project's exact ID to the create_task tool). NEVER use placeholder strings like "new_project_id".
+8. DO NOT invent tool names. You MUST use the exact tool names provided (e.g. "manage_goal" or "manage_project"). Do NOT append JSON or arguments to the tool name string itself! Pass arguments correctly through the function parameters.
+9. To create or read Google Calendar events, you MUST use the 'create_calendar_event' and 'read_calendar' tools. Do not say you lack the tools.
 
 ${ATLAS_WRITING_SOUL}
 
@@ -1546,20 +1549,45 @@ ${convState.currentEntities.map((e: any) => `- [${e.type.toUpperCase()}] ID: ${e
           return `${h?.habitName} (Note: ${l.notes || 'None'})`;
       }).join(', ');
       
+      // Recent activity: completed tasks and focus sessions from last 3 days
+      const threeDaysAgo = new Date();
+      threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
+      const threeDaysIso = threeDaysAgo.toISOString().split('T')[0];
+      const recentCompleted = tasks.filter(t => t.status === 'done' && t.completedAt && t.completedAt >= threeDaysIso);
+      const recentFocus = focusSessions.filter(f => f.endedAt && f.endedAt >= threeDaysIso);
+      const recentCompletedStr = recentCompleted.length > 0 
+        ? recentCompleted.map(t => t.title).join(', ') 
+        : 'None';
+      const totalFocusMin = recentFocus.reduce((sum, f) => sum + (f.actualMin || 0), 0);
+      
+      // Recent habit completions
+      const recentDone = habitLogs.filter(l => l.date >= yesterdayIso && l.completionStatus === 'done');
+      const doneStr = recentDone.map(l => {
+          const h = habits.find(hab => hab.id === l.habitId);
+          return h?.habitName;
+      }).filter(Boolean).join(', ');
+
       let contextStr = `Life Areas: ${JSON.stringify(lifeAreas.map(la => ({ name: la.name, state: la.state })))}\n`;
       contextStr += `Goals: ${activeGoals || 'None'}\n`;
       contextStr += `Projects: ${activeProjects || 'None'}\n`;
-      contextStr += `Tasks: ${activeTasks.length} active tasks.\n`;
+      contextStr += `Active Tasks: ${activeTasks.length} pending.\n`;
+      contextStr += `Recent Activity (last 3 days): Completed ${recentCompleted.length} tasks (${recentCompletedStr}), ${recentFocus.length} focus sessions (${totalFocusMin} total min).\n`;
+      if (doneStr) contextStr += `Recent Habits Completed: ${doneStr}\n`;
       if (missedStr) contextStr += `Recent Habit Failures/Relapses: ${missedStr}\n`;
       if (dailyDirective) contextStr += `Daily Directive: ${dailyDirective.directive}\n`;
       
       const hour = new Date().getHours();
       const timeOfDay = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
       
-      const prompt = `Act as Atlas, an objective AI executive assistant. Your goal is to give a 2-3 sentence ${timeOfDay} briefing to the user.
+      const prompt = `Act as Atlas, an objective AI executive assistant. Give a 2-3 sentence ${timeOfDay} briefing.
 Here is the user's current life context:
 ${contextStr}
-Do not just say good ${timeOfDay}. Synthesize their active goals, projects, and daily directive (if any), and tell them exactly where they are neglecting things or what they should focus on today to make the biggest impact. If they relapsed or missed habits recently, address it constructively. Be sharp, analytical, and highly actionable.
+IMPORTANT TONE RULES:
+- Be firm but warm. You are a trusted mentor, not a drill sergeant.
+- Acknowledge what they HAVE done recently before pointing out gaps. If they completed tasks or did focus sessions, recognize that progress.
+- Do not guilt-trip or catastrophize. No "zero action pushes everything into failure" type language.
+- Be specific and actionable. Tell them what to focus on next based on their actual data.
+- Keep it grounded and human. You genuinely care about their progress.
 
 ${ATLAS_WRITING_SOUL}`;
 

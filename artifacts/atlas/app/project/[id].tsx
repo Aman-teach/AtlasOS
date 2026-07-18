@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
 import * as Haptics from 'expo-haptics';
+import DateTimePicker from '@react-native-community/datetimepicker';
 
 export default function ProjectDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -22,6 +23,7 @@ export default function ProjectDetailScreen() {
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState('');
   const [newTaskTitle, setNewTaskTitle] = useState('');
+  const [showDatePicker, setShowDatePicker] = useState(false);
 
   useEffect(() => {
     if (project) {
@@ -86,9 +88,9 @@ export default function ProjectDetailScreen() {
             </View>
           )}
           {parentGoal && (
-            <View style={[styles.badge, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}>
+            <View style={[styles.badge, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1, flexShrink: 1, maxWidth: '80%' }]}>
               <Ionicons name="flag" size={12} color={colors.foreground} />
-              <Text style={[styles.badgeText, { color: colors.foreground }]} numberOfLines={1}>{parentGoal.title}</Text>
+              <Text style={[styles.badgeText, { color: colors.foreground, flexShrink: 1 }]} numberOfLines={1} ellipsizeMode="tail">{parentGoal.title}</Text>
             </View>
           )}
         </View>
@@ -106,31 +108,42 @@ export default function ProjectDetailScreen() {
 
         {/* Description & Due Date */}
         <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <View style={styles.fieldRow}>
+          <Pressable style={styles.fieldRow} onPress={() => setShowDatePicker(true)}>
             <Ionicons name="calendar-outline" size={20} color={colors.mutedForeground} style={{ width: 24 }} />
-            <TextInput 
-              value={dueDate}
-              onChangeText={setDueDate}
-              placeholder="Due Date (YYYY-MM-DD)"
-              placeholderTextColor={colors.mutedForeground}
-              style={[styles.fieldInput, { color: colors.foreground }]}
-              onBlur={handleSave}
-            />
-          </View>
+            <Text style={[styles.fieldInput, { color: dueDate ? colors.foreground : colors.mutedForeground, marginTop: 2 }]}>
+              {dueDate ? dueDate : "Set Due Date (YYYY-MM-DD)"}
+            </Text>
+          </Pressable>
           <View style={[styles.divider, { backgroundColor: colors.border }]} />
           <View style={[styles.fieldRow, { alignItems: 'flex-start' }]}>
-            <Ionicons name="document-text-outline" size={20} color={colors.mutedForeground} style={{ width: 24, marginTop: 2 }} />
+            <Ionicons name="document-text-outline" size={20} color={colors.mutedForeground} style={{ width: 24, paddingTop: Platform.OS === 'ios' ? 4 : 8 }} />
             <TextInput 
               value={description}
               onChangeText={setDescription}
               placeholder="Add project description or notes..."
               placeholderTextColor={colors.mutedForeground}
-              style={[styles.fieldInput, { color: colors.foreground, minHeight: 80 }]}
+              style={[styles.fieldInput, { color: colors.foreground, minHeight: 80, textAlignVertical: 'top', paddingTop: Platform.OS === 'ios' ? 4 : 8 }]}
               multiline
               onBlur={handleSave}
             />
           </View>
         </View>
+
+        {showDatePicker && (
+          <DateTimePicker
+            value={dueDate ? new Date(dueDate) : new Date()}
+            mode="date"
+            display="default"
+            onChange={(event, selectedDate) => {
+              setShowDatePicker(false);
+              if (event.type === 'set' && selectedDate) {
+                const ymd = selectedDate.toISOString().split('T')[0];
+                setDueDate(ymd);
+                updateProject(id, { dueDate: ymd });
+              }
+            }}
+          />
+        )}
 
         {/* Tasks Section */}
         <View style={styles.section}>
@@ -172,6 +185,28 @@ export default function ProjectDetailScreen() {
           </View>
         </View>
         
+        {/* Complete Project Button */}
+        <Pressable 
+          style={[styles.completeBtn, { backgroundColor: colors.primary + '15', borderColor: colors.primary }]}
+          onPress={() => {
+            Alert.alert(
+              "Complete Project", 
+              "Are you sure you want to mark this project as completed?", 
+              [
+                { text: "Cancel", style: "cancel" },
+                { text: "Complete", style: "default", onPress: () => {
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                  updateProject(id, { status: 'completed', completedAt: new Date().toISOString() });
+                  router.back();
+                }}
+              ]
+            );
+          }}
+        >
+          <Ionicons name="checkmark-circle" size={20} color={colors.primary} />
+          <Text style={[styles.completeBtnText, { color: colors.primary }]}>Mark Project as Completed</Text>
+        </Pressable>
+
       </ScrollView>
     </View>
   );
@@ -276,5 +311,19 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 15,
     fontFamily: 'Inter_500Medium',
+  },
+  completeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    marginTop: 32,
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+  },
+  completeBtnText: {
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
   },
 });

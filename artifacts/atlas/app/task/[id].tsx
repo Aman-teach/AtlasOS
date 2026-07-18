@@ -4,6 +4,7 @@ import {
   Platform, Alert, AppState, Modal
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
@@ -22,10 +23,12 @@ export default function TaskDetailScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { tasks, lifeAreas, updateTask, completeTask, addFocusSession, deleteTask } = useAtlas();
+  const { tasks, lifeAreas, projects, tags, updateTask, completeTask, addFocusSession, deleteTask } = useAtlas();
 
   const task = tasks.find(t => t.id === id);
   const lifeArea = lifeAreas.find(la => la.id === task?.lifeAreaId);
+  const project = projects.find(p => p.id === task?.projectId);
+  const taskTags = tags.filter(t => task?.tagIds?.includes(t.id));
 
   const [notes, setNotes] = useState(task?.notes ?? '');
   const [title, setTitle] = useState(task?.title ?? '');
@@ -34,6 +37,11 @@ export default function TaskDetailScreen() {
   const [focusMin, setFocusMin] = useState(task?.defaultFocusMin ?? DEFAULT_FOCUS_MIN);
   const [secondsLeft, setSecondsLeft] = useState((task?.defaultFocusMin ?? DEFAULT_FOCUS_MIN) * 60);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [showManualLogModal, setShowManualLogModal] = useState(false);
+  const [manualMin, setManualMin] = useState(task?.defaultFocusMin?.toString() || '25');
+  const [manualStartDate, setManualStartDate] = useState(new Date());
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const sessionStartRef = useRef<string | null>(null);
   const sessionIdRef = useRef<string | null>(null);
@@ -162,6 +170,33 @@ export default function TaskDetailScreen() {
     router.replace('/(tabs)');
   };
 
+  const handleManualLog = async () => {
+    const mins = parseInt(manualMin, 10);
+    if (isNaN(mins) || mins <= 0) return;
+    
+    const startedAt = manualStartDate.getTime();
+    const endedAt = startedAt + mins * 60000;
+
+    await addFocusSession({
+      taskId: id ?? '',
+      startedAt: new Date(startedAt).toISOString(),
+      endedAt: new Date(endedAt).toISOString(),
+      plannedMin: mins,
+      actualMin: mins,
+    });
+    
+    // Also update accumulated time on the task
+    const currentAccumulated = task?.accumulatedFocusMin || 0;
+    const currentSessionCount = task?.sessionCount || 0;
+    await updateTask(id ?? '', { 
+      accumulatedFocusMin: currentAccumulated + mins,
+      sessionCount: currentSessionCount + 1
+    });
+
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setShowManualLogModal(false);
+  };
+
   if (!task) {
     return (
       <View style={[styles.root, styles.centered, { backgroundColor: colors.background }]}>
@@ -247,6 +282,82 @@ export default function TaskDetailScreen() {
         </View>
       </Modal>
 
+      {/* Manual Log Modal */}
+      <Modal visible={showManualLogModal} transparent animationType="fade" onRequestClose={() => setShowManualLogModal(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.modalIconWrap, { backgroundColor: colors.primary + '20' }]}>
+              <Ionicons name="time" size={32} color={colors.primary} />
+            </View>
+            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Log Manual Time</Text>
+            <Text style={[styles.modalDesc, { color: colors.mutedForeground, marginBottom: 16 }]}>
+              How many minutes did you work on this task?
+            </Text>
+            
+            <TextInput
+              style={[styles.minutesInput, { color: colors.foreground, borderColor: colors.border }]}
+              value={manualMin}
+              onChangeText={setManualMin}
+              keyboardType="number-pad"
+              maxLength={4}
+            />
+
+            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 20, width: '100%' }}>
+              <Pressable 
+                onPress={() => setShowDatePicker(true)}
+                style={{ flex: 1, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: colors.border, alignItems: 'center' }}
+              >
+                <Text style={{ color: colors.foreground, fontFamily: 'Inter_500Medium' }}>
+                  {manualStartDate.toLocaleDateString()}
+                </Text>
+              </Pressable>
+              
+              <Pressable 
+                onPress={() => setShowTimePicker(true)}
+                style={{ flex: 1, padding: 12, borderRadius: 8, borderWidth: 1, borderColor: colors.border, alignItems: 'center' }}
+              >
+                <Text style={{ color: colors.foreground, fontFamily: 'Inter_500Medium' }}>
+                  {manualStartDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </Text>
+              </Pressable>
+            </View>
+
+            {showDatePicker && (
+              <DateTimePicker
+                value={manualStartDate}
+                mode="date"
+                display="default"
+                onChange={(event, selectedDate) => {
+                  setShowDatePicker(false);
+                  if (selectedDate) setManualStartDate(selectedDate);
+                }}
+              />
+            )}
+
+            {showTimePicker && (
+              <DateTimePicker
+                value={manualStartDate}
+                mode="time"
+                display="default"
+                onChange={(event, selectedDate) => {
+                  setShowTimePicker(false);
+                  if (selectedDate) setManualStartDate(selectedDate);
+                }}
+              />
+            )}
+
+            <View style={styles.modalActions}>
+              <Pressable style={[styles.modalBtn, { backgroundColor: colors.muted }]} onPress={() => setShowManualLogModal(false)}>
+                <Text style={[styles.modalBtnText, { color: colors.foreground }]}>Cancel</Text>
+              </Pressable>
+              <Pressable style={[styles.modalBtn, { backgroundColor: colors.primary }]} onPress={handleManualLog}>
+                <Text style={[styles.modalBtnText, { color: '#fff' }]}>Log Time</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       <ScrollView
         contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, gap: 24 }}
         showsVerticalScrollIndicator={false}
@@ -285,6 +396,20 @@ export default function TaskDetailScreen() {
               </View>
             </View>
             <Ionicons name="chevron-forward" size={20} color={colors.primaryForeground} opacity={0.6} />
+          </Pressable>
+        )}
+
+        {/* Manual Log Button */}
+        {task.status !== 'done' && (
+          <Pressable 
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              setShowManualLogModal(true);
+            }}
+            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingVertical: 10 }}
+          >
+            <Ionicons name="time-outline" size={18} color={colors.primary} />
+            <Text style={{ marginLeft: 6, color: colors.primary, fontFamily: 'Inter_600SemiBold' }}>Log Time Manually</Text>
           </Pressable>
         )}
 
@@ -359,15 +484,62 @@ export default function TaskDetailScreen() {
           <View style={styles.metaRow}>
             <Ionicons name="calendar-outline" size={15} color={colors.mutedForeground} />
             <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
-              Created {new Date(task.createdAt).toLocaleDateString()}
+              Created {task.createdAt && task.createdAt !== 'undefined' ? new Date(task.createdAt).toLocaleDateString() : 'Unknown'}
             </Text>
           </View>
-          {task.completedAt && (
+          {task.completedAt && task.completedAt !== 'undefined' && (
             <View style={styles.metaRow}>
               <Ionicons name="checkmark-circle-outline" size={15} color={colors.craftColor} />
               <Text style={[styles.metaText, { color: colors.craftColor }]}>
                 Completed {new Date(task.completedAt).toLocaleDateString()}
               </Text>
+            </View>
+          )}
+
+          {project && (
+            <View style={styles.metaRow}>
+              <Ionicons name="folder-outline" size={15} color={colors.mutedForeground} />
+              <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
+                Project: {project.title}
+              </Text>
+            </View>
+          )}
+
+          {task.leverageScore > 0 && (
+            <View style={styles.metaRow}>
+              <Ionicons name="rocket-outline" size={15} color={colors.mutedForeground} />
+              <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
+                Leverage Score: {task.leverageScore}
+              </Text>
+            </View>
+          )}
+
+          {task.scheduledFor && (
+            <View style={styles.metaRow}>
+              <Ionicons name="calendar-number-outline" size={15} color={colors.mutedForeground} />
+              <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
+                Scheduled: {new Date(task.scheduledFor).toLocaleDateString()}
+              </Text>
+            </View>
+          )}
+
+          {task.dueDate && (
+            <View style={styles.metaRow}>
+              <Ionicons name="flag-outline" size={15} color={colors.mutedForeground} />
+              <Text style={[styles.metaText, { color: colors.mutedForeground }]}>
+                Due: {new Date(task.dueDate).toLocaleDateString()}
+              </Text>
+            </View>
+          )}
+
+          {taskTags.length > 0 && (
+            <View style={styles.metaRow}>
+              <Ionicons name="pricetag-outline" size={15} color={colors.mutedForeground} />
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 4 }}>
+                {taskTags.map(t => (
+                  <Text key={t.id} style={[styles.metaText, { color: colors.mutedForeground }]}>#{t.name}</Text>
+                ))}
+              </View>
             </View>
           )}
         </View>
@@ -449,6 +621,16 @@ const styles = StyleSheet.create({
   metaCard: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, padding: 14, gap: 10 },
   metaRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   metaText: { fontSize: 13, fontFamily: 'Inter_400Regular' },
+  minutesInput: {
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+    fontSize: 20,
+    fontFamily: 'Inter_600SemiBold',
+    textAlign: 'center',
+    marginBottom: 20,
+    width: '100%'
+  },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   modalContent: { width: '100%', borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, padding: 24, alignItems: 'center' },
   modalIconWrap: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },

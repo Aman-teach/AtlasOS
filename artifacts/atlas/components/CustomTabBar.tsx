@@ -1,26 +1,32 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, Platform, useColorScheme } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Home, CheckCircle2, Mic, MessageSquare, Library, LucideIcon } from 'lucide-react-native';
+import { HomeIcon as HomeOutline, CheckCircleIcon as CheckCircleOutline, MicrophoneIcon as MicOutline, MoonIcon as MoonOutline, BookOpenIcon as LibraryOutline } from 'react-native-heroicons/outline';
+import { HomeIcon as HomeSolid, CheckCircleIcon as CheckCircleSolid, MicrophoneIcon as MicSolid, MoonIcon as MoonSolid, BookOpenIcon as LibrarySolid } from 'react-native-heroicons/solid';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useColors } from '@/hooks/useColors';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
+import { Brain } from 'lucide-react-native';
+
+const BrainOutline = (props: any) => <Brain {...props} strokeWidth={2} />;
+const BrainSolid = (props: any) => <Brain {...props} fill={props.color} strokeWidth={2} />;
 
 type TabConfig = {
   name: string;
-  Icon: LucideIcon;
+  IconOutline: any;
+  IconSolid: any;
   label: string;
   isCenter?: boolean;
 };
 
 const TAB_CONFIG: TabConfig[] = [
-  { name: 'index', Icon: Home, label: 'Home' },
-  { name: 'tasks', Icon: CheckCircle2, label: 'Tasks' },
-  { name: 'capture', Icon: Mic, label: '', isCenter: true },
-  { name: 'atlas', Icon: MessageSquare, label: 'Atlas' },
-  { name: 'brain', Icon: Library, label: 'Brain' },
+  { name: 'index', IconOutline: HomeOutline, IconSolid: HomeSolid, label: 'Home' },
+  { name: 'tasks', IconOutline: CheckCircleOutline, IconSolid: CheckCircleSolid, label: 'Tasks' },
+  { name: 'capture', IconOutline: MicOutline, IconSolid: MicSolid, label: '', isCenter: true },
+  { name: 'reflect', IconOutline: MoonOutline, IconSolid: MoonSolid, label: 'Reflect' },
+  { name: 'brain', IconOutline: BrainOutline, IconSolid: BrainSolid, label: 'Brain' },
 ];
 
 function AnimatedTabItem({
@@ -40,7 +46,7 @@ function AnimatedTabItem({
     return (
       <Pressable onPress={handle} style={styles.centerWrapper}>
         <Animated.View style={[styles.centerBtn, { backgroundColor: colors.primary }, animStyle]}>
-          <tab.Icon size={26} color={colors.primaryForeground} strokeWidth={2.5} />
+          <tab.IconSolid size={26} color={colors.primaryForeground} />
         </Animated.View>
       </Pressable>
     );
@@ -50,7 +56,11 @@ function AnimatedTabItem({
   return (
     <Pressable onPress={handle} style={styles.tabItem}>
       <Animated.View style={[styles.tabInner, animStyle]}>
-        <tab.Icon size={22} color={iconColor} strokeWidth={isActive ? 2.5 : 2} />
+        {isActive ? (
+          <tab.IconSolid size={22} color={iconColor} />
+        ) : (
+          <tab.IconOutline size={22} color={iconColor} strokeWidth={2} />
+        )}
         <Text style={[styles.label, { color: iconColor }]}>{tab.label}</Text>
       </Animated.View>
     </Pressable>

@@ -2,16 +2,18 @@ import React, { useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Platform, Alert, Modal } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search, Plus, Compass, Sun, Calendar, CalendarClock, CheckCircle, BarChart2, LucideIcon } from 'lucide-react-native';
+import { Search, Plus, Compass, Sun, Calendar, CalendarClock, CheckCircle, BarChart2, LucideIcon, FolderOpen } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
 import { TaskListHeader } from '@/components/tasks/TaskListHeader';
 import { AnimatedPressable } from '@/components/AnimatedPressable';
+import { TaskCard } from '@/components/tasks/TaskCard';
+import * as Haptics from 'expo-haptics';
 
 export default function TasksDirectoryScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { tags, tasks, addTag, deleteTag } = useAtlas();
+  const { tags, tasks, addTag, deleteTag, completeTask, deleteTask } = useAtlas();
   const [search, setSearch] = useState('');
   
   const [isCreatingTag, setIsCreatingTag] = useState(false);
@@ -23,6 +25,13 @@ export default function TasksDirectoryScreen() {
   const tomorrowObj = new Date();
   tomorrowObj.setDate(tomorrowObj.getDate() + 1);
   const tomorrowStr = tomorrowObj.toISOString().split('T')[0];
+
+  const searchResults = search.trim() 
+    ? tasks.filter(t => 
+        t.title.toLowerCase().includes(search.toLowerCase()) || 
+        t.notes?.toLowerCase().includes(search.toLowerCase())
+      ).sort((a, b) => b.leverageScore - a.leverageScore)
+    : [];
 
   const getCount = (filter: string) => {
     const activeTasks = tasks.filter(t => t.status !== 'done');
@@ -58,9 +67,9 @@ export default function TasksDirectoryScreen() {
           <IconComponent size={24} color={color} strokeWidth={2} />
         </View>
         <Text style={[styles.navCardLabel, { color: colors.foreground }]}>{label}</Text>
-        {count > 0 && (
+        {count > 0 ? (
           <Text style={[styles.navCardCount, { color: colors.foreground }]}>{count}</Text>
-        )}
+        ) : null}
       </AnimatedPressable>
     );
   };
@@ -88,9 +97,9 @@ export default function TasksDirectoryScreen() {
       >
         <View style={[styles.tagDot, { backgroundColor: tag.color }]} />
         <Text style={[styles.tagPillLabel, { color: tag.color }]}>{tag.name}</Text>
-        {count > 0 && (
+        {count > 0 ? (
           <Text style={[styles.tagPillCount, { color: tag.color }]}>{count}</Text>
-        )}
+        ) : null}
       </Pressable>
     );
   };
@@ -120,7 +129,7 @@ export default function TasksDirectoryScreen() {
         <View style={[styles.searchContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
           <Search size={20} color={colors.mutedForeground} strokeWidth={2} />
           <TextInput 
-            placeholder="Search"
+            placeholder="Search tasks..."
             placeholderTextColor={colors.mutedForeground}
             style={[styles.searchInput, { color: colors.foreground }]}
             value={search}
@@ -128,29 +137,65 @@ export default function TasksDirectoryScreen() {
           />
         </View>
 
-        <View style={styles.grid}>
-          <NavCard IconComponent={Compass} label="Plan Week" color={colors.mindColor} route="/(tabs)/tasks/plan" fullWidth />
-          <NavCard IconComponent={Sun} label="Today" filter="today" color={colors.craftColor} />
-          <NavCard IconComponent={Calendar} label="Tomorrow" filter="tomorrow" color={colors.businessColor} />
-          <NavCard IconComponent={CalendarClock} label="Planned" filter="planned" color={colors.primary} />
-          <NavCard IconComponent={Calendar} label="Calendar" color={colors.healthColor} route="/(tabs)/tasks/calendar" />
-          <NavCard IconComponent={CheckCircle} label="Completed" filter="completed" color={colors.mutedForeground} fullWidth />
-        </View>
+        {search.trim() ? (
+          <View style={{ gap: 0, marginTop: 8 }}>
+            {searchResults.length === 0 ? (
+              <Text style={{ color: colors.mutedForeground, textAlign: 'center', marginTop: 32, fontFamily: 'Inter_400Regular' }}>
+                No tasks found for "{search}"
+              </Text>
+            ) : (
+              searchResults.map(task => {
+                const taskTags = tags.filter(tag => task.tagIds?.includes(tag.id));
+                return (
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    tags={taskTags}
+                    onComplete={() => {
+                      if (task.status !== 'done') {
+                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                        completeTask(task.id);
+                      }
+                    }}
+                    onDelete={() => {
+                      Alert.alert('Delete Task', 'Are you sure?', [
+                        { text: 'Cancel', style: 'cancel' },
+                        { text: 'Delete', style: 'destructive', onPress: () => deleteTask(task.id) }
+                      ]);
+                    }}
+                    onPress={() => router.push(`/task/${task.id}`)}
+                    onFocus={() => router.push({ pathname: '/focus/[id]', params: { id: task.id, autoStart: '1' } })}
+                  />
+                );
+              })
+            )}
+          </View>
+        ) : (
+          <>
+            <View style={styles.grid}>
+              <NavCard IconComponent={FolderOpen} label="Projects" color={colors.businessColor} route="/(tabs)/tasks/plan" fullWidth />
+              <NavCard IconComponent={Sun} label="Today" filter="today" color={colors.craftColor} />
+              <NavCard IconComponent={Calendar} label="Tomorrow" filter="tomorrow" color={colors.businessColor} />
+              <NavCard IconComponent={CalendarClock} label="Planned" filter="planned" color={colors.primary} />
+              <NavCard IconComponent={Calendar} label="Calendar" color={colors.healthColor} route="/(tabs)/tasks/calendar" />
+              <NavCard IconComponent={CheckCircle} label="Completed" filter="completed" color={colors.mutedForeground} fullWidth />
+            </View>
 
-        <View style={styles.divider} />
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>My Tags</Text>
+            <View style={styles.divider} />
+            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>My Tags</Text>
 
-        <View style={styles.tagsGrid}>
-          {tags.map(tag => (
-            <TagPill key={tag.id} tag={tag} />
-          ))}
+            <View style={styles.tagsGrid}>
+              {tags.map(tag => (
+                <TagPill key={tag.id} tag={tag} />
+              ))}
 
-          <Pressable style={({ pressed }) => [styles.createTagPill, { borderColor: colors.border }, pressed && { opacity: 0.7 }]} onPress={() => setIsCreatingTag(true)}>
-            <Plus size={16} color={colors.mutedForeground} strokeWidth={2.5} />
-            <Text style={[styles.createTagText, { color: colors.mutedForeground }]}>Add Tag</Text>
-          </Pressable>
-        </View>
-
+              <Pressable style={({ pressed }) => [styles.createTagPill, { borderColor: colors.border }, pressed && { opacity: 0.7 }]} onPress={() => setIsCreatingTag(true)}>
+                <Plus size={16} color={colors.mutedForeground} strokeWidth={2.5} />
+                <Text style={[styles.createTagText, { color: colors.mutedForeground }]}>Add Tag</Text>
+              </Pressable>
+            </View>
+          </>
+        )}
       </ScrollView>
 
       {/* Create Tag Modal */}
@@ -270,7 +315,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 20,
+    borderRadius: 8,
     borderWidth: 1,
     gap: 6,
   },
@@ -293,7 +338,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 14,
     paddingVertical: 10,
-    borderRadius: 20,
+    borderRadius: 8,
     borderWidth: 1,
     borderStyle: 'dashed',
     gap: 4,

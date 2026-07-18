@@ -1,10 +1,10 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  View, Text, ScrollView, Pressable, StyleSheet, RefreshControl, Platform, ActivityIndicator,
+  View, Text, ScrollView, Pressable, StyleSheet, RefreshControl, Platform, ActivityIndicator, TextInput, LayoutAnimation, UIManager,
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { CheckCircle2, Settings, ArrowRight, CheckCircle, Moon, ChevronRight, ChevronDown, ActivitySquare, Monitor } from 'lucide-react-native';
+import { CheckCircle2, Settings, ArrowRight, CheckCircle, Moon, ChevronRight, ChevronDown, ActivitySquare, Monitor, Check } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useAtlas } from '@/context/AtlasContext';
@@ -20,14 +20,114 @@ import * as Haptics from 'expo-haptics';
 import { UI, Fonts } from '@/constants/theme';
 import Animated, { FadeInUp, FadeIn, LinearTransition, Layout } from 'react-native-reanimated';
 import { AnimatedPressable } from '@/components/AnimatedPressable';
+import { DotsLoader } from '@/components/DotsLoader';
+import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
+
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 const TAB_BAR_HEIGHT = 80;
+
+function UsableHours({ dayStartTime, dayEndTime, colors }: { dayStartTime: string, dayEndTime: string, colors: any }) {
+  const parseTime = (timeStr: string) => {
+     try {
+       const clean = timeStr ? timeStr.trim() : '10:00 PM';
+       const parts = clean.split(' ');
+       const time = parts[0];
+       const modifier = parts.length > 1 ? parts[1] : '';
+       let [hours, minutes] = time.split(':').map(Number);
+       if (isNaN(hours)) hours = 10;
+       if (isNaN(minutes)) minutes = 0;
+       if (modifier) {
+         if (hours === 12 && modifier.toLowerCase() === 'am') hours = 0;
+         if (hours < 12 && modifier.toLowerCase() === 'pm') hours += 12;
+       }
+       const d = new Date();
+       d.setHours(hours, minutes, 0, 0);
+       return d;
+     } catch (e) {
+       return new Date();
+     }
+  };
+
+  const start = parseTime(dayStartTime || '04:00 AM');
+  const end = parseTime(dayEndTime || '10:00 PM');
+  const now = new Date();
+  
+  if (end < start) end.setDate(end.getDate() + 1);
+
+  let progress = 0;
+  let remainingMs = 0;
+  let isResting = false;
+
+  const totalMs = end.getTime() - start.getTime();
+
+  if (now < start) {
+    progress = 0;
+    remainingMs = end.getTime() - start.getTime();
+  } else if (now > end) {
+    progress = 1;
+    isResting = true;
+  } else {
+    progress = totalMs > 0 ? (now.getTime() - start.getTime()) / totalMs : 0;
+    remainingMs = end.getTime() - now.getTime();
+  }
+
+  if (isNaN(progress)) progress = 0;
+  progress = Math.max(0, Math.min(1, progress));
+
+  let hoursRemaining = Math.floor(remainingMs / (1000 * 60 * 60));
+  let minutesRemaining = Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60));
+  if (isNaN(hoursRemaining)) hoursRemaining = 0;
+  if (isNaN(minutesRemaining)) minutesRemaining = 0;
+
+  let barColor = colors.primary;
+  let situationText = "Finish strong";
+
+  if (isResting || progress >= 1) {
+    barColor = colors.mutedForeground;
+    situationText = "Time to rest. You've earned it.";
+  } else if (progress < 0.2) {
+    barColor = '#3b82f6'; // Blue
+    situationText = "Fresh start. Make it count.";
+  } else if (progress < 0.5) {
+    barColor = '#14b8a6'; // Teal
+    situationText = "Building momentum. Keep pushing.";
+  } else if (progress < 0.75) {
+    barColor = '#eab308'; // Yellow
+    situationText = "Halfway there. Maintain focus.";
+  } else if (progress < 0.9) {
+    barColor = '#f97316'; // Orange
+    situationText = "Crunch time. Focus up!";
+  } else {
+    barColor = '#ef4444'; // Red
+    situationText = "Final stretch. Empty the tank.";
+  }
+
+  return (
+    <View style={{ marginBottom: 16, backgroundColor: colors.card, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border }}>
+      <View style={{ marginBottom: 12 }}>
+        <Text style={{ color: colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 16 }}>
+          {isResting ? "Rest & Recharge" : `${hoursRemaining}h ${minutesRemaining}m usable time left`}
+        </Text>
+        <Text style={{ color: barColor, fontFamily: 'Inter_500Medium', fontSize: 13, opacity: 0.9, marginTop: 4 }}>
+          {situationText}
+        </Text>
+      </View>
+      <View style={{ height: 8, backgroundColor: colors.border, borderRadius: 4, overflow: 'hidden' }}>
+        <View style={{ width: `${progress * 100}%`, height: '100%', backgroundColor: barColor, borderRadius: 4 }} />
+      </View>
+    </View>
+  );
+}
 
 export default function HomeScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { tasks, lifeAreas, tags, fetchDailyBrief, refresh, isLoading, completeTask, deleteTask, goals, projects, dailyDirective, habits, habitLogs, toggleHabitLog } = useAtlas();
+  const { tasks, lifeAreas, tags, fetchDailyBrief, refresh, isLoading, completeTask, deleteTask, goals, projects, dailyDirective, habits, habitLogs, toggleHabitLog, saveHabitLog, dayStartTime, dayEndTime } = useAtlas();
   const [brief, setBrief] = useState('');
   const [briefLoading, setBriefLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -40,6 +140,7 @@ export default function HomeScreen() {
   const [settingsVisible, setSettingsVisible] = useState(false);
   const [habitModalVisible, setHabitModalVisible] = useState(false);
   const [logSheetHabit, setLogSheetHabit] = useState<Habit | null>(null);
+  const [inlineNote, setInlineNote] = useState('');
 
   const [dynamicGreeting, setDynamicGreeting] = useState('');
   const [conversationalPrompt, setConversationalPrompt] = useState('');
@@ -83,9 +184,9 @@ export default function HomeScreen() {
 
   const todayStr = new Date().toISOString().split('T')[0];
 
-  // Today's plan = non-done tasks sorted by leverage score
+  // Today's plan = non-done tasks scheduled for today (or past due), sorted by leverage score
   const todaysTasks = tasks
-    .filter(t => t.status !== 'done')
+    .filter(t => t.status !== 'done' && t.scheduledFor && t.scheduledFor <= todayStr)
     .sort((a, b) => b.leverageScore - a.leverageScore)
     .slice(0, 5);
 
@@ -182,40 +283,54 @@ export default function HomeScreen() {
 
         <SettingsModal visible={settingsVisible} onClose={() => setSettingsVisible(false)} />
 
-        {/* Atlas Brief */}
-        <Animated.View entering={FadeInUp.delay(50).springify()} style={[styles.briefCard, { backgroundColor: colors.card, borderColor: colors.primary + '14' }]}>
-          <View style={styles.briefHeader}>
-            <View style={[styles.atlasAvatar, { backgroundColor: colors.primary }]}>
-              <Text style={[styles.atlasAvatarText, { color: colors.primaryForeground }]}>A</Text>
-            </View>
-            <Text style={[styles.briefLabel, { color: colors.primary, fontFamily: Fonts.Heading.semiBold }]}>
-              Atlas Command Center
-            </Text>
-          </View>
-          
-          {dailyDirective && !dailyDirective.read && (
-            <Animated.View entering={FadeInUp.delay(100).springify()} style={[styles.directiveBox, { backgroundColor: colors.craftColor + '15', borderColor: colors.craftColor + '30' }]}>
-              <Text style={[styles.directiveLabel, { color: colors.craftColor }]}>DAILY DIRECTIVE</Text>
-              <Text style={[styles.directiveText, { color: colors.foreground }]}>{dailyDirective.directive}</Text>
-            </Animated.View>
-          )}
+        <UsableHours dayStartTime={dayStartTime} dayEndTime={dayEndTime} colors={colors} />
 
-          {briefLoading
-            ? <ActivityIndicator color={colors.primary} style={{ alignSelf: 'flex-start' }} />
-            : <Text style={[styles.briefText, { color: colors.foreground, fontFamily: 'Inter_400Regular' }]}>
-                {brief || 'Loading your daily brief...'}
+        {/* Atlas Brief */}
+        <Animated.View entering={FadeInUp.delay(50).springify()} style={{ borderRadius: UI.radius + 4, backgroundColor: colors.card, elevation: 4, shadowColor: colors.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 24, borderWidth: 1, borderColor: colors.primary + '30' }}>
+          <View style={{ borderRadius: UI.radius + 3, overflow: 'hidden' }}>
+            <LinearGradient colors={[colors.primary + '15', colors.background]} style={StyleSheet.absoluteFill} />
+            <BlurView intensity={Platform.OS === 'ios' ? 40 : 100} tint={colors.background === '#000000' ? 'dark' : 'light'} style={[styles.briefCard, { backgroundColor: 'transparent', borderColor: 'transparent', shadowOpacity: 0, elevation: 0 }]}>
+            <View style={styles.briefHeader}>
+              <View style={[styles.atlasAvatar, { backgroundColor: colors.primary }]}>
+                <Text style={[styles.atlasAvatarText, { color: colors.primaryForeground }]}>A</Text>
+              </View>
+              <Text style={[styles.briefLabel, { color: colors.primary, fontFamily: Fonts.Heading.semiBold, letterSpacing: 0.5 }]}>
+                ATLAS COMMAND CENTER
               </Text>
-          }
-          <AnimatedPressable
-            onPress={() => router.push('/(tabs)/atlas')}
-            style={styles.briefAction}
-            scaleTo={0.96}
-          >
-            <Text style={[styles.briefActionText, { color: colors.primary, fontFamily: 'Inter_600SemiBold' }]}>
-              Talk to Atlas
-            </Text>
-            <ArrowRight size={14} color={colors.primary} strokeWidth={2.5} />
-          </AnimatedPressable>
+            </View>
+            
+            {dailyDirective && !dailyDirective.read && (
+              <AnimatedPressable 
+                onPress={() => router.push('/directive')}
+                entering={FadeInUp.delay(100).springify()} 
+                style={[styles.directiveBox, { backgroundColor: colors.craftColor + '15', borderColor: colors.craftColor + '30', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+              >
+                <View>
+                  <Text style={[styles.directiveLabel, { color: colors.craftColor }]}>DAILY DIGEST</Text>
+                  <Text style={[styles.directiveText, { color: colors.foreground, marginTop: 4 }]}>Your personalized daily digest is prepared.</Text>
+                </View>
+                <ChevronRight size={20} color={colors.craftColor} />
+              </AnimatedPressable>
+            )}
+
+            {briefLoading
+              ? <DotsLoader color={colors.primary} />
+              : <Text style={[styles.briefText, { color: colors.foreground, fontFamily: 'Inter_400Regular' }]}>
+                  {brief || 'Loading your daily brief...'}
+                </Text>
+            }
+            <AnimatedPressable
+              onPress={() => router.push('/(tabs)/atlas')}
+              style={[styles.briefAction, { backgroundColor: colors.primary, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, alignSelf: 'flex-start', marginTop: 8 }]}
+              scaleTo={0.96}
+            >
+              <Text style={[styles.briefActionText, { color: colors.primaryForeground, fontFamily: 'Inter_600SemiBold' }]}>
+                Talk to Atlas
+              </Text>
+              <ArrowRight size={14} color={colors.primaryForeground} strokeWidth={2.5} />
+            </AnimatedPressable>
+          </BlurView>
+          </View>
         </Animated.View>
 
         {/* Digital Activity (ActivityWatch) */}
@@ -245,6 +360,47 @@ export default function HomeScreen() {
           </View>
         )}
 
+        {/* Life Area Momentum Row */}
+        {lifeAreas.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setAreasExpanded(!areasExpanded)} hitSlop={8}>
+                {areasExpanded ? <ChevronDown size={20} color={colors.foreground} /> : <ChevronRight size={20} color={colors.foreground} />}
+                <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
+                  Life areas
+                </Text>
+              </Pressable>
+            </View>
+            
+            {areasExpanded && (
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -UI.padding.screen, paddingHorizontal: UI.padding.screen }}>
+              <View style={styles.areaRow}>
+                {lifeAreas.map(area => {
+                  const areaColor = getAreaColor(area.name, colors);
+                  return (
+                    <AnimatedPressable
+                      key={area.id}
+                      onPress={() => router.push(`/life-area/${area.id}`)}
+                      style={[styles.areaChip, { backgroundColor: areaColor + '16', borderColor: areaColor + '35' }]}
+                      scaleTo={0.95}
+                    >
+                      <View style={[styles.areaStateDot, {
+                        backgroundColor: area.state === 'momentum' ? colors.craftColor
+                          : area.state === 'attention' ? colors.businessColor
+                          : colors.healthColor
+                      }]} />
+                      <Text style={[styles.areaChipText, { color: areaColor, fontFamily: 'Inter_600SemiBold' }]}>
+                        {area.name}
+                      </Text>
+                    </AnimatedPressable>
+                  );
+                })}
+              </View>
+            </ScrollView>
+            )}
+          </View>
+        )}
+
         {/* Today's Plan */}
         <Animated.View entering={FadeInUp.delay(150).springify()} style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -262,7 +418,7 @@ export default function HomeScreen() {
           </View>
 
           {tasksExpanded && (isLoading ? (
-            <ActivityIndicator color={colors.primary} />
+            <DotsLoader color={colors.primary} />
           ) : todaysTasks.length === 0 ? (
             <View style={[styles.emptyState, { backgroundColor: colors.card, borderColor: colors.border }]}>
               <CheckCircle size={32} color={colors.mutedForeground} strokeWidth={1.5} />
@@ -299,46 +455,6 @@ export default function HomeScreen() {
           ))}
         </Animated.View>
 
-        {/* Life Area Momentum Row */}
-        {lifeAreas.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setAreasExpanded(!areasExpanded)} hitSlop={8}>
-                {areasExpanded ? <ChevronDown size={20} color={colors.foreground} /> : <ChevronRight size={20} color={colors.foreground} />}
-                <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
-                  Life areas
-                </Text>
-              </Pressable>
-            </View>
-            
-            {areasExpanded && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -UI.padding.screen, paddingHorizontal: UI.padding.screen }}>
-              <View style={styles.areaRow}>
-                {lifeAreas.map(area => {
-                  const areaColor = getAreaColor(area.name, colors);
-                  return (
-                    <Pressable
-                      key={area.id}
-                      onPress={() => router.push(`/life-area/${area.id}`)}
-                      style={[styles.areaChip, { backgroundColor: areaColor + '16', borderColor: areaColor + '35' }]}
-                    >
-                      <View style={[styles.areaStateDot, {
-                        backgroundColor: area.state === 'momentum' ? colors.craftColor
-                          : area.state === 'attention' ? colors.businessColor
-                          : colors.healthColor
-                      }]} />
-                      <Text style={[styles.areaChipText, { color: areaColor, fontFamily: 'Inter_600SemiBold' }]}>
-                        {area.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </ScrollView>
-            )}
-          </View>
-        )}
-
         {/* Daily Habits */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
@@ -368,18 +484,75 @@ export default function HomeScreen() {
             habits.map(habit => {
               const stats = calculateHabitStats(habit, habitLogs);
               const todayLog = habitLogs.find(log => log.habitId === habit.id && isToday(log.date));
+              const isExpanded = logSheetHabit?.id === habit.id;
+              const isQuit = habit.habitType === 'quit';
+              const themeColor = isQuit ? (colors.destructive || '#FF3B30') : (habit.Color || colors.primary);
               return (
-                <HabitRow
-                  key={habit.id}
-                  habit={habit}
-                  logStatus={todayLog?.completionStatus}
-                  currentStreak={stats.currentStreak}
-                  onPress={() => setLogSheetHabit(habit)}
-                  onToggle={async () => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-                    await toggleHabitLog(habit.id, todayStr);
-                  }}
-                />
+                <View key={habit.id}>
+                  <HabitRow
+                    habit={habit}
+                    logStatus={todayLog?.completionStatus}
+                    currentStreak={stats.currentStreak}
+                    onPress={() => {
+                      LayoutAnimation.configureNext(LayoutAnimation.create(250, 'easeInEaseOut', 'opacity'));
+                      if (isExpanded) {
+                        setLogSheetHabit(null);
+                        setInlineNote('');
+                      } else {
+                        setLogSheetHabit(habit);
+                        setInlineNote('');
+                      }
+                    }}
+                    onToggle={async () => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                      await toggleHabitLog(habit.id, todayStr);
+                    }}
+                  />
+                  {isExpanded && (
+                    <View style={{ backgroundColor: colors.card, borderWidth: 1, borderTopWidth: 0, borderColor: colors.border, borderBottomLeftRadius: 12, borderBottomRightRadius: 12, marginTop: -9, marginBottom: 8, padding: 16, gap: 12 }}>
+                      <TextInput
+                        value={inlineNote}
+                        onChangeText={setInlineNote}
+                        placeholder="How did it go?"
+                        placeholderTextColor={colors.mutedForeground}
+                        multiline
+                        style={{ borderWidth: 1, borderColor: colors.border, borderRadius: 10, padding: 12, fontSize: 14, fontFamily: 'Inter_400Regular', color: colors.foreground, minHeight: 60, textAlignVertical: 'top' }}
+                      />
+                      <View style={{ flexDirection: 'row', gap: 10 }}>
+                        <Pressable
+                          onPress={async () => {
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                            await saveHabitLog({ habitId: habit.id, date: new Date(todayStr).toISOString(), completionStatus: 'missed', actualDurationMinutes: 0, notes: inlineNote });
+                            setLogSheetHabit(null);
+                            setInlineNote('');
+                          }}
+                          style={{ flex: 1, paddingVertical: 12, borderRadius: 10, borderWidth: 1, borderColor: colors.border, alignItems: 'center' }}
+                        >
+                          <Text style={{ color: colors.destructive || '#FF3B30', fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>
+                            {isQuit ? 'Relapsed' : 'Missed It'}
+                          </Text>
+                        </Pressable>
+                        <Pressable
+                          onPress={async () => {
+                            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                            await saveHabitLog({ habitId: habit.id, date: new Date(todayStr).toISOString(), completionStatus: 'completed', actualDurationMinutes: habit.durationMinutes || 1, notes: inlineNote });
+                            setLogSheetHabit(null);
+                            setInlineNote('');
+                          }}
+                          style={{ flex: 1, paddingVertical: 12, borderRadius: 10, backgroundColor: themeColor, alignItems: 'center', flexDirection: 'row', justifyContent: 'center', gap: 6 }}
+                        >
+                          <Check size={16} color="#fff" />
+                          <Text style={{ color: '#fff', fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>
+                            {isQuit ? 'Stayed Clean' : 'Done'}
+                          </Text>
+                        </Pressable>
+                      </View>
+                      <Pressable onPress={() => { setLogSheetHabit(null); router.push(`/habit/${habit.id}`); }} style={{ alignItems: 'center', paddingTop: 4 }}>
+                        <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_500Medium', fontSize: 13, textDecorationLine: 'underline' }}>View Full Details</Text>
+                      </Pressable>
+                    </View>
+                  )}
+                </View>
               );
             })
           ))}
@@ -397,32 +570,49 @@ export default function HomeScreen() {
               </Pressable>
             </View>
 
-            {goalsExpanded && activeGoals.map(goal => {
-              const progress = goal.type === 'numeric' && goal.numericTarget ? Math.min(100, Math.round((goal.numericCurrent || 0) / goal.numericTarget * 100)) : 0;
-              const lifeArea = lifeAreas.find(la => la.id === goal.lifeAreaId);
-              const laColor = lifeArea ? getAreaColor(lifeArea.name, colors) : colors.primary;
+            {goalsExpanded && (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -UI.padding.screen, paddingHorizontal: UI.padding.screen }}>
+                <View style={[styles.areaRow, { paddingRight: 40 }]}>
+                  {activeGoals.map(goal => {
+                    const progress = goal.type === 'numeric' && goal.numericTarget ? Math.min(100, Math.round((goal.numericCurrent || 0) / goal.numericTarget * 100)) : 0;
+                    const lifeArea = lifeAreas.find(la => la.id === goal.lifeAreaId);
+                    const laColor = lifeArea ? getAreaColor(lifeArea.name, colors) : colors.primary;
 
-              return (
-                <View key={goal.id} style={[styles.goalCard, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                  <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                    <Text style={[styles.goalTitle, { color: colors.foreground, flex: 1 }]}>{goal.title}</Text>
-                    {lifeArea && (
-                      <View style={[styles.laTag, { backgroundColor: laColor + '20' }]}>
-                        <Text style={[styles.laTagText, { color: laColor }]}>{lifeArea.name}</Text>
-                      </View>
-                    )}
-                  </View>
-                  {goal.type === 'numeric' && (
-                    <View style={styles.progressContainer}>
-                      <View style={[styles.progressBar, { backgroundColor: colors.border }]}>
-                        <View style={[styles.progressFill, { width: `${progress}%`, backgroundColor: laColor }]} />
-                      </View>
-                      <Text style={[styles.progressText, { color: colors.mutedForeground }]}>{goal.numericCurrent} / {goal.numericTarget} {goal.numericUnit}</Text>
-                    </View>
-                  )}
+                    return (
+                      <AnimatedPressable 
+                        key={goal.id} 
+                        onPress={() => router.push(`/life-area/${goal.lifeAreaId}`)}
+                        style={[styles.goalCard, { backgroundColor: colors.card, borderColor: laColor + '30', width: 240 }]}
+                        scaleTo={0.97}
+                      >
+                        <View style={[StyleSheet.absoluteFill, { backgroundColor: laColor, opacity: 0.06, borderRadius: UI.radius }]} pointerEvents="none" />
+                        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
+                          <Text style={[styles.goalTitle, { color: colors.foreground, flex: 1 }]} numberOfLines={2}>{goal.title}</Text>
+                        </View>
+                        {goal.type === 'numeric' && (
+                          <View style={styles.progressContainer}>
+                            <View style={[styles.progressBar, { backgroundColor: colors.border }]}>
+                              <View style={[styles.progressFill, { width: `${progress}%`, backgroundColor: laColor }]} />
+                            </View>
+                            <Text style={[styles.progressText, { color: colors.mutedForeground }]}>{progress}%</Text>
+                          </View>
+                        )}
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
+                           {lifeArea && (
+                            <View style={[styles.laTag, { backgroundColor: laColor + '15', marginLeft: 0 }]}>
+                              <Text style={[styles.laTagText, { color: laColor }]}>{lifeArea.name}</Text>
+                            </View>
+                          )}
+                          {goal.type === 'numeric' && (
+                             <Text style={[styles.progressText, { color: colors.mutedForeground }]}>{goal.numericCurrent} / {goal.numericTarget}</Text>
+                          )}
+                        </View>
+                      </AnimatedPressable>
+                    );
+                  })}
                 </View>
-              );
-            })}
+              </ScrollView>
+            )}
           </View>
         )}
 
@@ -471,34 +661,9 @@ export default function HomeScreen() {
 
         <AddHabitModal visible={habitModalVisible} onClose={() => setHabitModalVisible(false)} />
       
-        <HabitLogSheet 
-          habit={logSheetHabit} 
-          visible={!!logSheetHabit} 
-          onClose={() => setLogSheetHabit(null)} 
-          dateStr={todayStr} 
-        />
 
-        {/* Daily Reflection Call to Action */}
-        <Pressable
-          onPress={() => {
-            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-            router.push('/reflect');
-          }}
-          style={[styles.reflectBtn, { backgroundColor: colors.primary, borderColor: colors.primaryForeground + '20' }]}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <Moon size={24} color={colors.primaryForeground} strokeWidth={2} />
-            <View>
-              <Text style={{ color: colors.primaryForeground, fontFamily: 'Inter_600SemiBold', fontSize: 16 }}>
-                Close the Day
-              </Text>
-              <Text style={{ color: colors.primaryForeground, opacity: 0.8, fontSize: 13, marginTop: 2 }}>
-                Daily Reflection & Journal
-              </Text>
-            </View>
-          </View>
-          <ChevronRight size={20} color={colors.primaryForeground} opacity={0.6} strokeWidth={2} />
-        </Pressable>
+
+
       </Animated.ScrollView>
     </View>
   );
@@ -555,7 +720,7 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: Fonts.Size.section },
   seeAll: { fontSize: Fonts.Size.body },
   areaRow: { flexDirection: 'row', gap: UI.spacing.sm, paddingRight: UI.padding.screen },
-  areaChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, borderWidth: 1 },
+  areaChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1 },
   areaStateDot: { width: 6, height: 6, borderRadius: 3 },
   areaChipText: { fontSize: Fonts.Size.meta },
   emptyState: { borderRadius: UI.radius, borderWidth: UI.border.width, padding: 24, alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF' },

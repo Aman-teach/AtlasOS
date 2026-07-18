@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -17,8 +17,23 @@ export default function CaptureDetailScreen() {
   const { captures, approveCapture } = useAtlas();
 
   const [activeTab, setActiveTab] = useState<Tab>('overview');
+  const [selectedTaskIndices, setSelectedTaskIndices] = useState<Set<number>>(new Set());
 
   const capture = captures.find(c => c.id === id);
+
+  useEffect(() => {
+    if (capture?.extractedTasks && capture.status !== 'done') {
+      const indices = new Set(capture.extractedTasks.map((_, i) => i));
+      setSelectedTaskIndices(indices);
+    }
+  }, [capture?.extractedTasks, capture?.status]);
+
+  const toggleTask = (index: number) => {
+    const newSet = new Set(selectedTaskIndices);
+    if (newSet.has(index)) newSet.delete(index);
+    else newSet.add(index);
+    setSelectedTaskIndices(newSet);
+  };
 
   if (!capture) {
     return (
@@ -127,38 +142,55 @@ export default function CaptureDetailScreen() {
             {capture.extractedTasks && capture.extractedTasks.length > 0 && (
               <View style={{ gap: 16, marginTop: 24 }}>
                 <Text style={{ color: colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 18 }}>Suggested Tasks</Text>
-                {capture.extractedTasks.map((t, i) => (
-                  <View key={i} style={{ padding: 12, backgroundColor: colors.card, borderRadius: 8, borderWidth: 1, borderColor: colors.border }}>
-                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <Text style={{ color: colors.foreground, fontFamily: 'Inter_500Medium', flex: 1 }}>
-                        • {t.title}
-                      </Text>
-                      {t.priority && (
-                        <View style={{ backgroundColor: t.priority === 'high' ? '#ef444420' : t.priority === 'low' ? '#8b5cf620' : '#f59e0b20', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
-                          <Text style={{ fontSize: 10, fontFamily: 'Inter_600SemiBold', color: t.priority === 'high' ? '#ef4444' : t.priority === 'low' ? '#8b5cf6' : '#f59e0b', textTransform: 'uppercase' }}>
-                            {t.priority}
+                {capture.extractedTasks.map((t, i) => {
+                  const isSelected = selectedTaskIndices.has(i);
+                  return (
+                    <Pressable 
+                      key={i} 
+                      onPress={() => toggleTask(i)}
+                      style={{ padding: 12, backgroundColor: colors.card, borderRadius: 8, borderWidth: 1, borderColor: isSelected ? colors.primary : colors.border, opacity: isSelected ? 1 : 0.6 }}
+                    >
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1, gap: 10 }}>
+                          <Ionicons 
+                            name={isSelected ? "checkmark-circle" : "ellipse-outline"} 
+                            size={20} 
+                            color={isSelected ? colors.primary : colors.mutedForeground} 
+                          />
+                          <Text style={{ color: colors.foreground, fontFamily: 'Inter_500Medium', flex: 1 }}>
+                            {t.title}
                           </Text>
                         </View>
+                        {t.priority && (
+                          <View style={{ backgroundColor: t.priority === 'high' ? '#ef444420' : t.priority === 'low' ? '#8b5cf620' : '#f59e0b20', paddingHorizontal: 6, paddingVertical: 2, borderRadius: 4 }}>
+                            <Text style={{ fontSize: 10, fontFamily: 'Inter_600SemiBold', color: t.priority === 'high' ? '#ef4444' : t.priority === 'low' ? '#8b5cf6' : '#f59e0b', textTransform: 'uppercase' }}>
+                              {t.priority}
+                            </Text>
+                          </View>
+                        )}
+                      </View>
+                      {t.estimateMin && (
+                        <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 4, marginLeft: 30, fontFamily: 'Inter_400Regular' }}>
+                          Est. Time: {t.estimateMin} mins
+                        </Text>
                       )}
-                    </View>
-                    {t.estimateMin && (
-                      <Text style={{ color: colors.mutedForeground, fontSize: 12, marginTop: 4, fontFamily: 'Inter_400Regular' }}>
-                        Est. Time: {t.estimateMin} mins
-                      </Text>
-                    )}
-                  </View>
-                ))}
+                    </Pressable>
+                  );
+                })}
                 
-                {/* Approve Button */}
-                {capture.status !== 'done' || capture.extractedTasks.length > 0 ? (
+                {capture.extractedTasks.length > 0 ? (
                   <Pressable 
                     onPress={async () => {
-                       await approveCapture(capture.id, capture.extractedTasks || [], []);
-                       alert("Tasks added to your workspace!");
+                       const tasksToApprove = capture.extractedTasks!.filter((_, i) => selectedTaskIndices.has(i));
+                       await approveCapture(capture.id, tasksToApprove, []);
+                       alert(`Added ${tasksToApprove.length} task(s) to your workspace!`);
                     }}
                     style={{ backgroundColor: colors.primary, padding: 16, borderRadius: 8, alignItems: 'center', marginTop: 8 }}
+                    disabled={selectedTaskIndices.size === 0}
                   >
-                    <Text style={{ color: colors.primaryForeground, fontFamily: 'Inter_600SemiBold' }}>Approve & Add All Tasks</Text>
+                    <Text style={{ color: colors.primaryForeground, fontFamily: 'Inter_600SemiBold' }}>
+                      Approve & Add ({selectedTaskIndices.size}) Tasks
+                    </Text>
                   </Pressable>
                 ) : null}
               </View>

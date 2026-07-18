@@ -345,7 +345,15 @@ If no artifacts or connectors, output empty arrays.`;
         } catch(e) { console.error(e); }
       }
 
-      const tasksPrompt = `Extract any actionable tasks from this session. Output STRICTLY as JSON with this schema: { "tasks": [{ "title": string, "priority": "high" | "medium" | "low", "estimateMin": number, "notes": string }] }. If no tasks, output { "tasks": [] }.`;
+      const tasksPrompt = `Extract actionable tasks from this session. For each task, pick the BEST formula and write a concise title under 15 words. No dates or times.
+
+FORMULAS (pick best fit per task):
+1. Core Execution: [Action Verb] + [Object] + [Preposition] + [Metric] (e.g. "Draft report to 500 words")
+2. Condition-Action: When [Cue], [Action] [Object] [Metric] (e.g. "When feeling stuck, write 50 words of free text")
+3. Definition of Done: [Action] [Object]: [2-3 verification criteria] (e.g. "Review code: passed tests, no lint errors, documented")
+4. Input-Output: Transform [Input State] into [Output State] using [Method] (e.g. "Transform raw notes into 3 bullet points using summary method")
+
+Output STRICTLY as JSON: { "tasks": [{ "title": string, "priority": "high" | "medium" | "low", "estimateMin": number, "notes": string }] }. If no tasks, output { "tasks": [] }.`;
       const resTasks = await fetch(`${API_URL}/api/ai/chat/completions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

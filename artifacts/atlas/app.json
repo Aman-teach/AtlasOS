@@ -18,7 +18,8 @@
       "bundleIdentifier": "com.atlas.app"
     },
     "android": {
-      "package": "com.atlas.app"
+      "package": "com.atlas.app",
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "favicon": "./assets/images/favicon.png"

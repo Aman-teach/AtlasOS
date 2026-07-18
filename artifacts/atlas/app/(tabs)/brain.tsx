@@ -6,6 +6,7 @@ import {
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronRight, Search, Sparkles, Globe, Infinity as InfinityIcon } from 'lucide-react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
 import { LifeAreaCard } from '@/components/brain/LifeAreaCard';
@@ -38,68 +39,84 @@ function BrainBriefing() {
       style={[
         styles.card, 
         { 
-          backgroundColor: colors.card, 
-          borderColor: colors.border, 
-          padding: 16, 
+          backgroundColor: '#FFFFFF',
+          borderWidth: 1.5,
+          borderColor: colors.primary + '20',
+          borderRadius: 20,
+          padding: 18, 
           marginHorizontal: 16,
           flexDirection: 'row',
           justifyContent: 'space-between',
-          alignItems: 'center'
+          alignItems: 'center',
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 6 },
+          shadowOpacity: 0.08,
+          shadowRadius: 12,
+          elevation: 4,
         }
       ]}
     >
-      <View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
-          <Text style={{ color: colors.primary, fontFamily: Fonts.Body.bold, fontSize: Fonts.Size.meta, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-            Atlas Daily Directive
-          </Text>
-          {dailyDirective && !dailyDirective.read && (
-            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: '#E74C3C' }} />
-          )}
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
+        <View style={{ backgroundColor: colors.primary + '10', padding: 10, borderRadius: 14 }}>
+           <Ionicons name="compass-outline" size={22} color={colors.primary} />
         </View>
-        <Text style={{ color: colors.mutedForeground, fontSize: 13 }}>
-          {dailyDirective ? `Generated for ${dailyDirective.date}` : 'Generating your directive...'}
-        </Text>
+        <View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 }}>
+            <Text style={{ color: colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 15, letterSpacing: 0.3 }}>
+              Daily Directive
+            </Text>
+            {dailyDirective && !dailyDirective.read && (
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: '#ef4444' }} />
+            )}
+          </View>
+          <Text style={{ color: colors.mutedForeground, fontSize: 13, fontFamily: 'Inter_400Regular' }}>
+            {dailyDirective ? `Generated for ${dailyDirective.date}` : 'Generating your directive...'}
+          </Text>
+        </View>
       </View>
-      <ChevronRight size={20} color={colors.mutedForeground} strokeWidth={2} />
+      <View style={{ backgroundColor: colors.background, padding: 6, borderRadius: 20 }}>
+        <ChevronRight size={18} color={colors.mutedForeground} strokeWidth={2.5} />
+      </View>
     </Pressable>
   );
 }
 
-function ThoughtSearch() {
+function TheNexusBar() {
   const colors = useColors();
-  const [query, setQuery] = useState('');
 
   return (
-    <View style={{ paddingHorizontal: 16, marginTop: 8 }}>
-      <View style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        backgroundColor: '#FFFFFF', // Clean white
-        borderWidth: UI.border.width,
-        borderColor: colors.border,
-        borderRadius: UI.radius,
-        paddingHorizontal: UI.padding.card,
-        paddingVertical: UI.spacing.sm,
-        gap: 8,
-        ...UI.shadow.card,
-      }}>
-        <Search size={20} color={colors.mutedForeground} strokeWidth={2} />
-        <TextInput 
-          placeholder="Thought search (e.g. 'burnout lessons')..."
-          placeholderTextColor={colors.mutedForeground}
-          style={{ flex: 1, color: colors.foreground, fontSize: Fonts.Size.body, fontFamily: Fonts.Body.regular }}
-          value={query}
-          onChangeText={setQuery}
-          returnKeyType="search"
-          onSubmitEditing={() => {
-            if (query.trim()) {
-              router.push(`/search?q=${encodeURIComponent(query)}`);
-            }
-          }}
-        />
-        <Sparkles size={18} color={colors.primary} strokeWidth={2} />
-      </View>
+    <View style={{ paddingHorizontal: 16, marginTop: 12 }}>
+      <Pressable onPress={() => router.push('/search')}>
+        <View style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: '#FFFFFF',
+          borderWidth: 1.5,
+          borderColor: colors.primary + '30',
+          borderRadius: 20,
+          paddingHorizontal: 16,
+          paddingVertical: 14,
+          gap: 12,
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 8 },
+          shadowOpacity: 0.12,
+          shadowRadius: 16,
+          elevation: 5,
+        }}>
+          <View style={{ backgroundColor: colors.primary + '15', padding: 6, borderRadius: 12 }}>
+             <Sparkles size={18} color={colors.primary} strokeWidth={2.5} />
+          </View>
+          <Text 
+            style={{ flex: 1, color: colors.foreground, fontSize: 15, fontFamily: 'Inter_500Medium' }}
+            numberOfLines={1}
+          >
+            Search The Nexus...
+          </Text>
+          <View style={{ backgroundColor: colors.background, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+            <Text style={{ fontSize: 12, fontFamily: 'Inter_600SemiBold', color: colors.mutedForeground, letterSpacing: 0.5 }}>⌘ K</Text>
+          </View>
+        </View>
+      </Pressable>
     </View>
   );
 }
@@ -213,33 +230,8 @@ export default function BrainScreen() {
         </Text>
       </View>
 
-      <ThoughtSearch />
-
-      {/* The Nexus Button */}
-      <View style={{ paddingHorizontal: UI.padding.screen }}>
-        <Pressable 
-          onPress={() => router.push('/nexus')}
-          style={{
-            backgroundColor: colors.primary + '08',
-            borderWidth: UI.border.width,
-            borderColor: colors.primary + '30',
-            padding: UI.padding.card,
-            borderRadius: UI.radius,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <View style={{ gap: 4 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <InfinityIcon size={20} color={colors.primary} strokeWidth={2.5} />
-              <Text style={{ color: colors.primary, fontFamily: Fonts.Heading.bold, fontSize: Fonts.Size.body }}>The Nexus</Text>
-            </View>
-            <Text style={{ color: colors.primary, fontFamily: Fonts.Body.medium, fontSize: Fonts.Size.meta, opacity: 0.8 }}>Master Cluster (All Projects & Nodes)</Text>
-          </View>
-          <ChevronRight size={20} color={colors.primary} strokeWidth={2.5} />
-        </Pressable>
-      </View>
+      {/* The Nexus Bar */}
+      <TheNexusBar />
 
       {/* AI Briefing */}
       <BrainBriefing />

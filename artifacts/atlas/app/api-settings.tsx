@@ -10,6 +10,7 @@ import * as Haptics from 'expo-haptics';
 import { BlurView } from 'expo-blur';
 
 const MODEL_OPTIONS = {
+  naraModel: ['tencent-hy3', 'glm-5.2-free', 'mistral-medium', 'mistral-large'],
   githubModel: ['gpt-4o', 'gpt-4o-mini', 'Meta-Llama-3.1-70B-Instruct', 'Cohere-command-r-plus'],
   groqModel: ['llama-3.3-70b-versatile', 'mixtral-8x7b-32768', 'gemma2-9b-it'],
   openRouterModel: ['tencent/hy3:free', 'google/gemma-2-9b-it:free', 'meta-llama/llama-3.1-70b-instruct:free', 'deepseek/deepseek-chat:free'],
@@ -22,7 +23,7 @@ export default function ApiSettingsScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [keys, setKeys] = useState<CustomApiKeys & { groqModel?: string }>({});
-  const [expandedSection, setExpandedSection] = useState<string | null>('relay');
+  const [expandedSection, setExpandedSection] = useState<string | null>('nara');
 
   useEffect(() => {
     loadKeys();
@@ -158,7 +159,12 @@ export default function ApiSettingsScreen() {
         </View>
 
         <View style={styles.sectionGroup}>
-          <Accordion id="relay" title="RelayFreeLLM" sub="Primary routing server" icon={Cpu} color={colors.primary}>
+          <Accordion id="nara" title="Nara Router" sub="Primary Routing API" icon={Cpu} color={colors.primary}>
+            {renderInput('Nara API Key', 'naraKey', 'sk-nry-...')}
+            {renderModelSelector('naraModel', 'tencent-hy3')}
+          </Accordion>
+
+          <Accordion id="relay" title="RelayFreeLLM" sub="Secondary routing server" icon={Cpu} color={colors.primary}>
             {renderInput('Relay Server URL', 'relayServerUrl', 'e.g. http://ip:8000/v1')}
             {renderInput('Relay API Key', 'relayApiKey', 'Leave blank for default')}
           </Accordion>

@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, Modal, ActivityIndicator, Alert, Platform, ScrollView } from 'react-native';
-import { X, Calendar, ActivitySquare, Cpu, AlertTriangle, ChevronRight } from 'lucide-react-native';
+import { View, Text, StyleSheet, Pressable, Modal, ActivityIndicator, Alert, Platform, ScrollView, TextInput } from 'react-native';
+import { X, Calendar, ActivitySquare, Cpu, AlertTriangle, ChevronRight, Clock } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
 import { useAtlas } from '@/context/AtlasContext';
@@ -44,7 +44,7 @@ const discovery = {
 export function SettingsModal({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const colors = useColors();
   const { user, logout } = useAuth();
-  const { factoryReset } = useAtlas();
+  const { factoryReset, dayStartTime, dayEndTime, updateDayStartTime, updateDayEndTime } = useAtlas();
   const [request, response, promptAsync] = AuthSession.useAuthRequest(config, discovery);
   const [isConnecting, setIsConnecting] = useState(false);
   const [isConnected, setIsConnected] = useState(false);
@@ -180,6 +180,46 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
                   {isAwConnecting ? <ActivityIndicator size="small" color="#fff" /> : <Text style={[styles.actionText, { color: '#fff', fontFamily: Fonts.Body.semiBold }]}>Connect</Text>}
                 </Pressable>
               )}
+            </View>
+          </View>
+
+          <Text style={[styles.sectionTitle, { color: colors.mutedForeground, fontFamily: Fonts.Heading.semiBold, marginTop: 32 }]}>TIME MANAGEMENT</Text>
+          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border }]}>
+            <View style={[styles.item, { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+              <View style={styles.itemLeft}>
+                <View style={[styles.iconWrap, { backgroundColor: colors.mindColor + '15' }]}>
+                  <Clock size={20} color={colors.mindColor} />
+                </View>
+                <View>
+                  <Text style={[styles.itemTitle, { color: colors.foreground, fontFamily: Fonts.Body.semiBold }]}>Day Start Time</Text>
+                  <Text style={[styles.itemSub, { color: colors.mutedForeground, fontFamily: Fonts.Body.regular }]}>e.g. 4:00 AM</Text>
+                </View>
+              </View>
+              <TextInput
+                style={{ fontSize: 16, fontFamily: Fonts.Body.medium, color: colors.foreground, backgroundColor: colors.background, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.border, width: 100, textAlign: 'center' }}
+                value={dayStartTime}
+                onChangeText={updateDayStartTime}
+                placeholder="4:00 AM"
+                placeholderTextColor={colors.mutedForeground}
+              />
+            </View>
+            <View style={styles.item}>
+              <View style={styles.itemLeft}>
+                <View style={[styles.iconWrap, { backgroundColor: colors.mindColor + '15' }]}>
+                  <Clock size={20} color={colors.mindColor} />
+                </View>
+                <View>
+                  <Text style={[styles.itemTitle, { color: colors.foreground, fontFamily: Fonts.Body.semiBold }]}>Day End Time</Text>
+                  <Text style={[styles.itemSub, { color: colors.mutedForeground, fontFamily: Fonts.Body.regular }]}>e.g. 10:00 PM</Text>
+                </View>
+              </View>
+              <TextInput
+                style={{ fontSize: 16, fontFamily: Fonts.Body.medium, color: colors.foreground, backgroundColor: colors.background, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 8, borderWidth: 1, borderColor: colors.border, width: 100, textAlign: 'center' }}
+                value={dayEndTime}
+                onChangeText={updateDayEndTime}
+                placeholder="10:00 PM"
+                placeholderTextColor={colors.mutedForeground}
+              />
             </View>
           </View>
 

@@ -1,34 +1,37 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Platform, Alert, Modal, TouchableWithoutFeedback } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Platform, Modal, TouchableWithoutFeedback, KeyboardAvoidingView } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { FolderOpen, Plus, MoreHorizontal, Trash2, LayoutGrid, Circle, CheckCircle2, Target, Briefcase } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
 import * as Haptics from 'expo-haptics';
+import { UI, Fonts } from '@/constants/theme';
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 
-export default function PlanScreen() {
+export default function ProjectsDashboardScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { goals, projects, addGoal, addProject, addTask, lifeAreas, deleteGoal, deleteProject } = useAtlas();
+  const { goals, projects, tasks, addGoal, addProject, deleteGoal, deleteProject, lifeAreas } = useAtlas();
 
   const [itemToDelete, setItemToDelete] = useState<{type: 'goal'|'project', id: string, name: string} | null>(null);
+  
   const [newGoalTitle, setNewGoalTitle] = useState('');
   const [newGoalLifeAreaId, setNewGoalLifeAreaId] = useState<string>(lifeAreas[0]?.id || '');
   const [newProjectTitle, setNewProjectTitle] = useState<{ [goalId: string]: string }>({});
-  const [newTaskTitle, setNewTaskTitle] = useState<{ [projectId: string]: string }>({});
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   
   const activeGoals = goals.filter(g => g.status === 'active');
   const activeProjects = projects.filter(p => p.status === 'active');
+  const completedProjects = projects.filter(p => p.status === 'completed');
 
   const handleAddGoal = async () => {
     if (!newGoalTitle.trim()) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     await addGoal({
       title: newGoalTitle.trim(),
-      lifeAreaId: newGoalLifeAreaId || lifeAreas[0]?.id, // Use selected life area
+      lifeAreaId: newGoalLifeAreaId || lifeAreas[0]?.id,
       status: 'active',
       type: 'boolean'
     });
@@ -49,134 +52,162 @@ export default function PlanScreen() {
     setNewProjectTitle(prev => ({ ...prev, [goalId]: '' }));
   };
 
-  // Removed handleAddTask to use global task modal
-
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPad + 12, borderBottomColor: colors.border }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={10}>
-          <Ionicons name="chevron-back" size={24} color={colors.foreground} />
-        </Pressable>
-        <Text style={[styles.headerTitle, { color: colors.foreground }]}>Planning Ritual</Text>
+      <View style={[styles.header, { paddingTop: topPad + 12 }]}>
+        <View style={styles.headerLeft}>
+          <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={10}>
+            <Text style={{ fontSize: 24, color: colors.foreground }}>←</Text>
+          </Pressable>
+          <View>
+            <Text style={[styles.headerTitle, { color: colors.foreground }]}>Projects</Text>
+            <Text style={[styles.headerSub, { color: colors.mutedForeground }]}>Manage your initiatives and tasks</Text>
+          </View>
+        </View>
       </View>
 
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 100 }} showsVerticalScrollIndicator={false}>
-        <Text style={[styles.subText, { color: colors.mutedForeground }]}>
-          Break down your macro goals into actionable projects and tasks for this week.
-        </Text>
-
-        {activeGoals.map(goal => {
-          const goalProjects = activeProjects.filter(p => p.goalId === goal.id);
-          const lifeArea = lifeAreas.find(la => la.id === goal.lifeAreaId);
-          const laColor = lifeArea ? getAreaColor(lifeArea.name, colors) : colors.primary;
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 120 }} showsVerticalScrollIndicator={false}>
           
-          return (
-            <View key={goal.id} style={[styles.goalSection, { backgroundColor: colors.card, borderColor: colors.border }]}>
-              <View style={styles.goalHeader}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}>
-                  <Ionicons name="flag" size={18} color={laColor} />
-                  <Text style={[styles.goalTitle, { color: colors.foreground }]}>{goal.title}</Text>
-                  {lifeArea && (
-                     <View style={[styles.laTag, { backgroundColor: laColor + '20' }]}>
-                        <Text style={[styles.laTagText, { color: laColor }]}>{lifeArea.name}</Text>
-                     </View>
-                  )}
-                </View>
-                <Pressable onPress={() => {
-                  setItemToDelete({ type: 'goal', id: goal.id, name: goal.title });
-                }} hitSlop={10}>
-                  <Ionicons name="trash-outline" size={16} color={colors.mutedForeground} />
-                </Pressable>
-              </View>
-
-              <View style={styles.projectsList}>
-                {goalProjects.map(project => (
-                  <View key={project.id} style={[styles.projectSection, { borderLeftColor: colors.border }]}>
-                    <View style={styles.projectHeader}>
-                      <Pressable 
-                        onPress={() => router.push(`/project/${project.id}`)}
-                        style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flex: 1 }}
-                      >
-                        <Ionicons name="folder-open" size={16} color={colors.businessColor} />
-                        <Text style={[styles.projectTitle, { color: colors.foreground }]}>{project.title}</Text>
-                      </Pressable>
-                      <Pressable onPress={() => {
-                        setItemToDelete({ type: 'project', id: project.id, name: project.title });
-                      }} hitSlop={10} style={{ padding: 4 }}>
-                        <Ionicons name="close-circle-outline" size={16} color={colors.mutedForeground} />
-                      </Pressable>
+          {activeGoals.map(goal => {
+            const goalProjects = activeProjects.filter(p => p.goalId === goal.id);
+            const lifeArea = lifeAreas.find(la => la.id === goal.lifeAreaId);
+            const laColor = lifeArea ? getAreaColor(lifeArea.name, colors) : colors.primary;
+            
+            return (
+              <View key={goal.id} style={styles.swimlane}>
+                
+                {/* Macro Goal Header */}
+                <View style={[styles.swimlaneHeader, { borderLeftColor: laColor }]}>
+                  <View style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                      <Target size={14} color={laColor} />
+                      <Text style={[styles.swimlaneLabel, { color: laColor }]}>MACRO GOAL</Text>
                     </View>
-
-                    <Pressable 
-                       style={styles.taskInputRow}
-                       onPress={() => {
-                         router.push({
-                           pathname: '/new-task',
-                           params: { projectId: project.id, lifeAreaId: project.lifeAreaId }
-                         });
-                       }}
-                    >
-                      <Ionicons name="add-circle-outline" size={20} color={colors.mutedForeground} />
-                      <Text style={[styles.taskInput, { color: colors.mutedForeground, marginTop: 4 }]}>
-                        Add a task for today...
-                      </Text>
-                    </Pressable>
+                    <Text style={[styles.swimlaneTitle, { color: colors.foreground }]}>{goal.title}</Text>
                   </View>
-                ))}
-
-                <View style={[styles.addProjectRow, { borderLeftColor: colors.border }]}>
-                  <TextInput 
-                    placeholder="New Project..."
-                    placeholderTextColor={colors.mutedForeground}
-                    style={[styles.projectInput, { color: colors.foreground }]}
-                    value={newProjectTitle[goal.id] || ''}
-                    onChangeText={(txt) => setNewProjectTitle(prev => ({ ...prev, [goal.id]: txt }))}
-                    onSubmitEditing={() => handleAddProject(goal.id)}
-                    returnKeyType="done"
-                  />
+                  <Pressable onPress={() => setItemToDelete({ type: 'goal', id: goal.id, name: goal.title })} hitSlop={10} style={{ padding: 8 }}>
+                    <MoreHorizontal size={20} color={colors.mutedForeground} />
+                  </Pressable>
                 </View>
-              </View>
-            </View>
-          );
-        })}
 
-        <View style={[styles.addGoalCard, { borderColor: colors.border, backgroundColor: colors.card }]}>
-           <TextInput 
-              placeholder="Define a new Macro Goal..."
+                {/* Projects Grid */}
+                <View style={styles.projectsContainer}>
+                  {goalProjects.map(project => {
+                    const projectTasks = tasks.filter(t => t.projectId === project.id && t.status !== 'done');
+                    
+                    return (
+                      <AnimatedPressable 
+                        key={project.id}
+                        onPress={() => router.push(`/project/${project.id}`)}
+                        style={[styles.projectCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                        scaleTo={0.98}
+                      >
+                        <View style={styles.projectHeader}>
+                          <View style={{ flexDirection: 'row', gap: 10, alignItems: 'flex-start', flex: 1 }}>
+                            <FolderOpen size={20} color={colors.businessColor} style={{ marginTop: 2 }} />
+                            <View style={{ flex: 1 }}>
+                              <Text style={[styles.projectTitle, { color: colors.foreground }]}>{project.title}</Text>
+                              {project.dueDate && (
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 6 }}>
+                                  <Text style={[styles.projectDueDate, { color: colors.primary }]}>Due {project.dueDate}</Text>
+                                </View>
+                              )}
+                            </View>
+                          </View>
+                          <Pressable onPress={() => setItemToDelete({ type: 'project', id: project.id, name: project.title })} hitSlop={15} style={{ paddingLeft: 12 }}>
+                            <Trash2 size={16} color={colors.mutedForeground} />
+                          </Pressable>
+                        </View>
+
+                        {/* Task Previews */}
+                        {projectTasks.length > 0 && (
+                          <View style={styles.taskPreviewContainer}>
+                            {projectTasks.slice(0, 3).map(task => (
+                              <View key={task.id} style={styles.taskPreviewRow}>
+                                <Circle size={12} color={colors.mutedForeground} />
+                                <Text style={[styles.taskPreviewText, { color: colors.mutedForeground }]} numberOfLines={1}>{task.title}</Text>
+                              </View>
+                            ))}
+                            {projectTasks.length > 3 && (
+                              <Text style={[styles.taskMoreText, { color: colors.mutedForeground }]}>+ {projectTasks.length - 3} more tasks</Text>
+                            )}
+                          </View>
+                        )}
+
+                        <Pressable 
+                          style={({ pressed }) => [styles.addTaskBtn, pressed && { opacity: 0.7 }]}
+                          onPress={() => router.push({ pathname: '/new-task', params: { projectId: project.id, lifeAreaId: project.lifeAreaId } })}
+                        >
+                          <Plus size={16} color={colors.primary} />
+                          <Text style={[styles.addTaskText, { color: colors.primary }]}>Add task</Text>
+                        </Pressable>
+                      </AnimatedPressable>
+                    );
+                  })}
+
+                  {/* Add Project Input */}
+                  <View style={styles.addProjectInputBox}>
+                    <Plus size={16} color={colors.mutedForeground} />
+                    <TextInput 
+                      placeholder="Add new project..."
+                      placeholderTextColor={colors.mutedForeground}
+                      style={[styles.addProjectInput, { color: colors.foreground }]}
+                      value={newProjectTitle[goal.id] || ''}
+                      onChangeText={(txt) => setNewProjectTitle(prev => ({ ...prev, [goal.id]: txt }))}
+                      onSubmitEditing={() => handleAddProject(goal.id)}
+                      returnKeyType="done"
+                    />
+                  </View>
+                </View>
+
+              </View>
+            );
+          })}
+
+          {/* Define a new Macro Goal */}
+          <View style={[styles.newGoalContainer, { borderColor: colors.border }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 16 }}>
+              <Target size={18} color={colors.foreground} />
+              <Text style={[styles.newGoalLabel, { color: colors.foreground }]}>Define a Macro Goal</Text>
+            </View>
+            <TextInput 
+              placeholder="What's your overarching goal?"
               placeholderTextColor={colors.mutedForeground}
-              style={[styles.goalInput, { color: colors.foreground }]}
+              style={[styles.newGoalInput, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]}
               value={newGoalTitle}
               onChangeText={setNewGoalTitle}
               onSubmitEditing={handleAddGoal}
               returnKeyType="done"
-           />
-           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -4 }}>
-             {lifeAreas.map(la => {
-               const color = getAreaColor(la.name, colors);
-               const isSelected = newGoalLifeAreaId === la.id;
-               return (
-                 <Pressable 
-                   key={la.id} 
-                   onPress={() => setNewGoalLifeAreaId(la.id)}
-                   style={[styles.laSelectChip, isSelected && { backgroundColor: color }, !isSelected && { borderColor: colors.border, borderWidth: 1 }]}
-                 >
-                   <Text style={[styles.laSelectText, { color: isSelected ? '#fff' : colors.mutedForeground }]}>{la.name}</Text>
-                 </Pressable>
-               )
-             })}
-           </ScrollView>
-        </View>
+            />
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -4 }}>
+              {lifeAreas.map(la => {
+                const color = getAreaColor(la.name, colors);
+                const isSelected = newGoalLifeAreaId === la.id;
+                return (
+                  <Pressable 
+                    key={la.id} 
+                    onPress={() => setNewGoalLifeAreaId(la.id)}
+                    style={[styles.laSelectChip, isSelected && { backgroundColor: color }, !isSelected && { borderColor: colors.border, borderWidth: 1 }]}
+                  >
+                    <Text style={[styles.laSelectText, { color: isSelected ? '#fff' : colors.mutedForeground }]}>{la.name}</Text>
+                  </Pressable>
+                )
+              })}
+            </ScrollView>
+          </View>
 
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
 
-      {/* Delete Confirmation Modal */}
+      {/* Delete Modal */}
       <Modal visible={!!itemToDelete} transparent animationType="fade">
         <TouchableWithoutFeedback onPress={() => setItemToDelete(null)}>
           <View style={styles.modalOverlay}>
             <TouchableWithoutFeedback>
               <View style={[styles.modalContent, { backgroundColor: colors.card, borderColor: colors.border }]}>
                 <View style={[styles.modalIconBox, { backgroundColor: colors.destructive + '15' }]}>
-                  <Ionicons name="warning" size={24} color={colors.destructive} />
+                  <Trash2 size={24} color={colors.destructive} />
                 </View>
                 <Text style={[styles.modalTitle, { color: colors.foreground }]}>Delete {itemToDelete?.type === 'goal' ? 'Goal' : 'Project'}</Text>
                 <Text style={[styles.modalText, { color: colors.mutedForeground }]}>
@@ -221,86 +252,142 @@ function getAreaColor(name: string, colors: any) {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: {
+    paddingHorizontal: 20,
+    paddingBottom: 16,
+  },
+  headerLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingBottom: 12,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-  },
-  backBtn: { marginRight: 12 },
-  headerTitle: { fontSize: 20, fontFamily: 'Inter_700Bold' },
-  subText: { fontSize: 14, fontFamily: 'Inter_400Regular', marginBottom: 24, lineHeight: 22 },
-  goalSection: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 16,
-    marginBottom: 20,
     gap: 16,
   },
-  goalHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  goalTitle: { fontSize: 18, fontFamily: 'Inter_600SemiBold' },
-  projectsList: { paddingLeft: 8, gap: 16 },
-  projectSection: {
-    paddingLeft: 16,
-    borderLeftWidth: 2,
-    gap: 12,
+  backBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#00000008',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  projectHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  projectTitle: { fontSize: 16, fontFamily: 'Inter_500Medium' },
-  taskInputRow: {
+  headerTitle: { fontSize: 24, fontFamily: Fonts.Heading.bold, letterSpacing: -0.5 },
+  headerSub: { fontSize: 14, fontFamily: Fonts.Body.regular, marginTop: 2 },
+  
+  swimlane: {
+    marginBottom: 40,
+  },
+  swimlaneHeader: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    borderLeftWidth: 4,
+    paddingLeft: 12,
+    marginBottom: 20,
+  },
+  swimlaneLabel: { fontSize: 11, fontFamily: Fonts.Heading.bold, letterSpacing: 1 },
+  swimlaneTitle: { fontSize: 18, fontFamily: Fonts.Heading.semiBold, lineHeight: 24, paddingRight: 16 },
+  
+  projectsContainer: {
+    gap: 16,
+  },
+  projectCard: {
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    ...UI.shadow.card,
+  },
+  projectHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+  },
+  projectTitle: {
+    fontSize: 16,
+    fontFamily: Fonts.Heading.semiBold,
+    lineHeight: 22,
+  },
+  projectDueDate: {
+    fontSize: 12,
+    fontFamily: Fonts.Heading.medium,
+  },
+  
+  taskPreviewContainer: {
+    marginTop: 16,
+    paddingTop: 16,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#00000015',
+    gap: 10,
+  },
+  taskPreviewRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-    paddingLeft: 8,
   },
-  taskInput: {
+  taskPreviewText: {
+    fontSize: 13,
+    fontFamily: Fonts.Body.regular,
+    flex: 1,
+  },
+  taskMoreText: {
+    fontSize: 12,
+    fontFamily: Fonts.Body.medium,
+    marginTop: 4,
+    marginLeft: 20,
+  },
+  
+  addTaskBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 16,
+    paddingVertical: 8,
+    alignSelf: 'flex-start',
+  },
+  addTaskText: {
+    fontSize: 14,
+    fontFamily: Fonts.Heading.medium,
+  },
+  
+  addProjectInputBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 8,
+    marginTop: 4,
+    marginBottom: 12,
+  },
+  addProjectInput: {
     flex: 1,
     fontSize: 15,
-    fontFamily: 'Inter_400Regular',
-    paddingVertical: 8,
+    fontFamily: Fonts.Body.regular,
   },
-  addProjectRow: {
-    paddingLeft: 16,
-    borderLeftWidth: 2,
-    marginTop: 4,
+  
+  newGoalContainer: {
+    marginTop: 24,
+    paddingTop: 32,
+    borderTopWidth: 1,
   },
-  projectInput: {
-    fontSize: 15,
-    fontFamily: 'Inter_400Regular',
-    paddingVertical: 8,
-  },
-  addGoalCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    padding: 16,
-    marginTop: 8,
-  },
-  goalInput: {
+  newGoalLabel: {
     fontSize: 16,
-    fontFamily: 'Inter_500Medium',
+    fontFamily: Fonts.Heading.semiBold,
+  },
+  newGoalInput: {
+    height: 52,
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingHorizontal: 16,
+    fontSize: 15,
+    fontFamily: Fonts.Body.regular,
   },
   laSelectChip: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
     borderRadius: 20,
     marginHorizontal: 4,
   },
   laSelectText: {
-    fontSize: 12,
-    fontFamily: 'Inter_500Medium',
+    fontSize: 13,
+    fontFamily: Fonts.Body.medium,
   },
-  laTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    marginLeft: 6,
-  },
-  laTagText: {
-    fontSize: 10,
-    fontFamily: 'Inter_600SemiBold',
-    textTransform: 'uppercase',
-  },
+  
   modalOverlay: {
     flex: 1,
     backgroundColor: 'rgba(0,0,0,0.5)',
@@ -327,12 +414,12 @@ const styles = StyleSheet.create({
   },
   modalTitle: {
     fontSize: 20,
-    fontFamily: 'Inter_700Bold',
+    fontFamily: Fonts.Heading.bold,
     textAlign: 'center',
   },
   modalText: {
     fontSize: 15,
-    fontFamily: 'Inter_400Regular',
+    fontFamily: Fonts.Body.regular,
     textAlign: 'center',
     lineHeight: 22,
     marginBottom: 16,
@@ -351,6 +438,6 @@ const styles = StyleSheet.create({
   },
   modalBtnText: {
     fontSize: 15,
-    fontFamily: 'Inter_600SemiBold',
+    fontFamily: Fonts.Heading.semiBold,
   }
 });

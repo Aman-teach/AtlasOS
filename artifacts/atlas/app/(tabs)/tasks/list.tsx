@@ -13,7 +13,7 @@ export default function TasksListScreen() {
   const { filter, date, tagId } = useLocalSearchParams<{ filter?: string, date?: string, tagId?: string }>();
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { tasks, lifeAreas, completeTask, updateTask, tags, deleteTask } = useAtlas();
+  const { tasks, lifeAreas, completeTask, updateTask, tags, deleteTask, projects, deleteProject } = useAtlas();
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
 
@@ -27,10 +27,15 @@ export default function TasksListScreen() {
     if (filter === 'tomorrow') return 'Tomorrow';
     if (filter === 'planned') return 'Planned';
     if (filter === 'completed') return 'Completed';
-    if (date) return new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+    if (date && date !== 'undefined') return new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
     if (tagId) return tags.find(t => t.id === tagId)?.name || 'Tag';
     return 'Tasks';
   }, [filter, date, tagId, tags]);
+
+  const completedProjects = useMemo(() => {
+    if (filter !== 'completed') return [];
+    return projects.filter(p => p.status === 'completed');
+  }, [projects, filter]);
 
   const filteredTasks = useMemo(() => {
     let result = tasks;
@@ -42,7 +47,7 @@ export default function TasksListScreen() {
       result = result.filter(t => t.status !== 'done');
       if (filter === 'today') result = result.filter(t => t.scheduledFor?.startsWith(todayStr));
       if (filter === 'tomorrow') result = result.filter(t => t.scheduledFor?.startsWith(tomorrowStr));
-      if (filter === 'planned') result = result.filter(t => t.scheduledFor && t.scheduledFor > tomorrowStr);
+      if (filter === 'planned') result = result.filter(t => !t.scheduledFor || t.scheduledFor > tomorrowStr);
     }
 
     if (date) {
@@ -55,6 +60,29 @@ export default function TasksListScreen() {
 
     return result.sort((a, b) => b.leverageScore - a.leverageScore);
   }, [tasks, filter, date, tagId]);
+
+  const timelineItems = useMemo(() => {
+    let items: any[] = [];
+    
+    // Add tasks
+    filteredTasks.forEach(t => {
+      items.push({ type: 'task', data: t, timestamp: t.completedAt || t.createdAt || '' });
+    });
+
+    // Add projects if filter is completed
+    if (filter === 'completed') {
+      completedProjects.forEach(p => {
+        items.push({ type: 'project', data: p, timestamp: p.completedAt || p.createdAt || '' });
+      });
+    }
+
+    // Sort by timestamp (newest first for completed)
+    if (filter === 'completed') {
+      items.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+    }
+
+    return items;
+  }, [filteredTasks, completedProjects, filter]);
 
   // Calculate Header Stats
   const estimatedMinutes = filteredTasks.reduce((sum, t) => sum + (t.estimateMin || 0), 0);
@@ -71,7 +99,7 @@ export default function TasksListScreen() {
         <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>
           {title}
         </Text>
-        <View style={{ width: 28 }} /> {/* Spacer to center title */}
+        <View style={{ width: 28 }} />
       </View>
 
       <ScrollView 
@@ -86,15 +114,17 @@ export default function TasksListScreen() {
         />
 
         {/* Input box to add task (simulated for now, can open modal later) */}
-        <Pressable 
-          style={[styles.quickAdd, { backgroundColor: colors.card, borderColor: colors.border }]}
-          onPress={() => router.push('/new-task')}
-        >
-          <Ionicons name="add" size={24} color={colors.mutedForeground} />
-          <Text style={[styles.quickAddText, { color: colors.mutedForeground }]}>Add a task...</Text>
-        </Pressable>
+        {filter !== 'completed' && (
+          <Pressable 
+            style={[styles.quickAdd, { backgroundColor: colors.card, borderColor: colors.border }]}
+            onPress={() => router.push('/new-task')}
+          >
+            <Ionicons name="add" size={24} color={colors.mutedForeground} />
+            <Text style={[styles.quickAddText, { color: colors.mutedForeground }]}>Add a task...</Text>
+          </Pressable>
+        )}
 
-        {filteredTasks.length === 0 ? (
+        {timelineItems.length === 0 ? (
           <View style={styles.empty}>
             <Ionicons name="document-text-outline" size={48} color={colors.border} />
             <Text style={[styles.emptyTitle, { color: colors.foreground, fontFamily: 'Inter_600SemiBold' }]}>
@@ -105,27 +135,59 @@ export default function TasksListScreen() {
             </Text>
           </View>
         ) : (
-          filteredTasks.map(task => {
-            const taskTags = tags.filter(t => task.tagIds?.includes(t.id));
-            return (
-              <View key={task.id} style={styles.taskContainer}>
-                <TaskCard
-                  task={task}
-                  tags={taskTags}
-                  onComplete={() => {
-                    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                    if (task.status !== 'done') completeTask(task.id);
-                    else updateTask(task.id, { status: 'todo', completedAt: undefined });
-                  }}
-                  onPress={() => router.push(`/task/${task.id}`)}
-                  onFocus={() => router.push({ pathname: '/focus/[id]', params: { id: task.id, autoStart: '1' } })}
-                  onDelete={() => {
-                    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    deleteTask(task.id);
-                  }}
-                />
-              </View>
-            );
+          timelineItems.map((item, index) => {
+            if (item.type === 'task') {
+              const task = item.data;
+              const taskTags = tags.filter(t => task.tagIds?.includes(t.id));
+              return (
+                <View key={`task-${task.id}`} style={styles.taskContainer}>
+                  {filter === 'completed' ? (
+                    <Text style={{ fontSize: 11, fontFamily: 'Inter_600SemiBold', color: colors.mutedForeground, marginBottom: 6, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>Task</Text>
+                  ) : null}
+                  <TaskCard
+                    task={task}
+                    tags={taskTags}
+                    onComplete={() => {
+                      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                      if (task.status !== 'done') completeTask(task.id);
+                      else updateTask(task.id, { status: 'todo', completedAt: undefined });
+                    }}
+                    onPress={() => router.push(`/task/${task.id}`)}
+                    onFocus={() => router.push({ pathname: '/focus/[id]', params: { id: task.id, autoStart: '1' } })}
+                    onDelete={() => {
+                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                      deleteTask(task.id);
+                    }}
+                  />
+                </View>
+              );
+            } else {
+              const project = item.data;
+              return (
+                <View key={`project-${project.id}`} style={styles.taskContainer}>
+                  <Text style={{ fontSize: 11, fontFamily: 'Inter_600SemiBold', color: colors.primary, marginBottom: 6, marginLeft: 4, textTransform: 'uppercase', letterSpacing: 0.5 }}>Project</Text>
+                  <View style={[{ padding: 16, borderRadius: 12, borderWidth: 1, backgroundColor: colors.card, borderColor: colors.border, opacity: 0.7 }]}>
+                    <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                      <Ionicons name="checkmark-circle" size={24} color={colors.primary} />
+                      <View style={{ flex: 1 }}>
+                        <Text style={{ fontSize: 16, fontFamily: 'Inter_500Medium', color: colors.mutedForeground, textDecorationLine: 'line-through' }}>{project.title}</Text>
+                        {project.completedAt ? (
+                          <Text style={{ fontSize: 12, fontFamily: 'Inter_400Regular', color: colors.mutedForeground, marginTop: 4 }}>
+                            Completed {new Date(project.completedAt).toLocaleDateString()}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <Pressable hitSlop={15} onPress={() => {
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                        deleteProject(project.id);
+                      }}>
+                        <Ionicons name="trash-outline" size={20} color="#e74c3c" />
+                      </Pressable>
+                    </View>
+                  </View>
+                </View>
+              );
+            }
           })
         )}
       </ScrollView>

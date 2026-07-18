@@ -30,7 +30,8 @@ export const fetchBuckets = async (): Promise<AWBucket[]> => {
         // The API returns an object with bucket IDs as keys
         return Object.keys(data).map(key => data[key]);
     } catch (error) {
-        console.error('Error fetching ActivityWatch buckets:', error);
+        // Silently fail if ActivityWatch is not running or unreachable
+        // console.log('ActivityWatch not reachable');
         return [];
     }
 };
@@ -56,7 +57,6 @@ export const getEvents = async (bucketId: string, startTime: Date, endTime: Date
         if (!response.ok) return [];
         return await response.json();
     } catch (error) {
-        console.error('Error fetching ActivityWatch events:', error);
         return [];
     }
 };

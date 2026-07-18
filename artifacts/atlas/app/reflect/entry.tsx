@@ -21,9 +21,37 @@ export default function ReflectEntryScreen() {
   const today = new Date().toISOString().slice(0, 10);
   const formattedDate = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   const completedTasksToday = tasks.filter(t => t.status === 'done' && t.completedAt && t.completedAt.startsWith(today));
+  const pendingTasksToday = tasks.filter(t => t.status !== 'done' && t.scheduledFor && t.scheduledFor.startsWith(today));
+  const todayFocusMinutes = completedTasksToday.reduce((sum, t) => sum + (t.accumulatedFocusMin || 0), 0);
   
   const [title, setTitle] = useState('');
   const [journalText, setJournalText] = useState('');
+  const [mood, setMood] = useState<number | null>(null);
+  const [energy, setEnergy] = useState<number | null>(null);
+
+  const [titlePlaceholder] = useState(() => {
+     const options = [
+        "Name this chapter...",
+        "Today's theme...",
+        "Title this reflection...",
+        "Today in brief...",
+        "Give a headline...",
+        "What's the story?"
+     ];
+     return options[Math.floor(Math.random() * options.length)];
+  });
+
+  const [bodyPlaceholder] = useState(() => {
+     const options = [
+        "Empty your mind here...",
+        "What went well today? What didn't?",
+        "Write whatever is on your mind...",
+        "How are you feeling right now?",
+        "Brain dump your thoughts...",
+        "Let the words flow..."
+     ];
+     return options[Math.floor(Math.random() * options.length)];
+  });
   
   // Guided Journal Flow
   // We store the conversation pairs. An AI question followed by a user answer.
@@ -50,10 +78,20 @@ export default function ReflectEntryScreen() {
   const aggregateContext = () => {
     let context = `Date: ${formattedDate}\nReview Type: ${reviewType}\n`;
     if (title) context += `Title: ${title}\n`;
+    if (energy) context += `Energy Level (1-5): ${energy}\n`;
+    if (mood) context += `Mood (1-5): ${mood}\n`;
+    context += `Focus Time Today: ${todayFocusMinutes} minutes\n`;
 
     if (completedTasksToday.length > 0) {
        context += `\nCompleted Tasks Today:\n`;
        completedTasksToday.forEach(t => {
+          context += `- ${t.title}\n`;
+       });
+    }
+
+    if (pendingTasksToday.length > 0) {
+       context += `\nTasks Planned But Not Completed (Rolled Over):\n`;
+       pendingTasksToday.forEach(t => {
           context += `- ${t.title}\n`;
        });
     }
@@ -240,33 +278,93 @@ export default function ReflectEntryScreen() {
               <TextInput
                 // @ts-ignore
                 style={{ fontSize: 32, fontFamily: 'Inter_700Bold', color: colors.foreground, padding: 0, margin: 0, outlineStyle: 'none' }}
-                placeholder="Title your entry"
+                placeholder={titlePlaceholder}
                 placeholderTextColor={colors.mutedForeground + '60'}
                 value={title}
                 onChangeText={setTitle}
                 editable={!isProcessing}
               />
 
-              <View style={{ height: 1, backgroundColor: colors.border, opacity: 0.5, marginTop: 4, marginBottom: 12 }} />
+              <View style={{ height: 1, backgroundColor: colors.border, opacity: 0.5, marginTop: 4, marginBottom: 16 }} />
 
-              {completedTasksToday.length > 0 && (
-                <View style={{ marginBottom: 16 }}>
-                  <Text style={{ fontSize: 12, fontFamily: 'Inter_600SemiBold', color: colors.mutedForeground, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>Completed Today</Text>
-                  <View style={{ gap: 6 }}>
-                    {completedTasksToday.map(t => (
-                      <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                        <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
-                        <Text style={{ color: colors.mutedForeground, fontSize: 14, fontFamily: 'Inter_400Regular' }}>{t.title}</Text>
+              {/* MOOD & ENERGY */}
+              <View style={{ flexDirection: 'row', gap: 12, marginBottom: 24 }}>
+                 {/* Energy Selector */}
+                 <View style={{ flex: 1, backgroundColor: colors.card, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ fontSize: 11, fontFamily: 'Inter_600SemiBold', color: colors.mutedForeground, textTransform: 'uppercase', marginBottom: 12 }}>Energy Level</Text>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                       {[1,2,3,4,5].map(val => (
+                          <Pressable key={val} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setEnergy(val); }} style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: energy === val ? colors.primary : colors.background, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: energy === val ? colors.primary : colors.border }}>
+                             <Text style={{ fontSize: 11, fontFamily: 'Inter_600SemiBold', color: energy === val ? '#fff' : colors.mutedForeground }}>{val}</Text>
+                          </Pressable>
+                       ))}
+                    </View>
+                 </View>
+                 
+                 {/* Mood Selector */}
+                 <View style={{ flex: 1, backgroundColor: colors.card, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ fontSize: 11, fontFamily: 'Inter_600SemiBold', color: colors.mutedForeground, textTransform: 'uppercase', marginBottom: 12 }}>Overall Mood</Text>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                       {['😢','😕','😐','🙂','🤩'].map((emoji, idx) => (
+                          <Pressable key={idx} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setMood(idx+1); }} style={{ opacity: mood === idx+1 ? 1 : 0.4, transform: [{ scale: mood === idx+1 ? 1.2 : 1 }] }}>
+                             <Text style={{ fontSize: 18 }}>{emoji}</Text>
+                          </Pressable>
+                       ))}
+                    </View>
+                 </View>
+              </View>
+
+              {/* DASHBOARD STATS */}
+              {(completedTasksToday.length > 0 || pendingTasksToday.length > 0 || todayFocusMinutes > 0) && (
+                 <View style={{ marginBottom: 24, gap: 16 }}>
+                    
+                    {/* Focus Stats */}
+                    {todayFocusMinutes > 0 && (
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, padding: 14, backgroundColor: colors.businessColor + '10', borderRadius: 12, borderWidth: 1, borderColor: colors.businessColor + '30' }}>
+                         <Ionicons name="time" size={20} color={colors.businessColor} />
+                         <Text style={{ color: colors.foreground, fontSize: 14, fontFamily: 'Inter_500Medium', flex: 1 }}>
+                            Invested <Text style={{ fontFamily: 'Inter_700Bold', color: colors.businessColor }}>{todayFocusMinutes} minutes</Text> of focus today.
+                         </Text>
                       </View>
-                    ))}
-                  </View>
-                </View>
+                    )}
+                    
+                    {/* Completed Tasks */}
+                    {completedTasksToday.length > 0 && (
+                      <View>
+                        <Text style={{ fontSize: 12, fontFamily: 'Inter_600SemiBold', color: colors.mutedForeground, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>Completed Today</Text>
+                        <View style={{ gap: 6 }}>
+                          {completedTasksToday.map(t => (
+                            <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <Ionicons name="checkmark-circle" size={16} color={colors.primary} />
+                              <Text style={{ color: colors.mutedForeground, fontSize: 14, fontFamily: 'Inter_400Regular', textDecorationLine: 'line-through' }}>{t.title}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    )}
+
+                    {/* Pending Tasks */}
+                    {pendingTasksToday.length > 0 && (
+                      <View style={{ marginTop: 8 }}>
+                        <Text style={{ fontSize: 12, fontFamily: 'Inter_600SemiBold', color: colors.craftColor, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>Rolled Over / Unfinished</Text>
+                        <View style={{ gap: 6 }}>
+                          {pendingTasksToday.map(t => (
+                            <View key={t.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                              <Ionicons name="ellipse-outline" size={16} color={colors.craftColor} />
+                              <Text style={{ color: colors.mutedForeground, fontSize: 14, fontFamily: 'Inter_400Regular' }}>{t.title}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+                    )}
+
+                 </View>
               )}
 
               <AutoExpandingTextInput
                 // @ts-ignore
                 style={{ fontSize: 16, fontFamily: 'Inter_400Regular', color: colors.foreground, lineHeight: 26, padding: 0, margin: 0, outlineStyle: 'none', ...(Platform.OS === 'web' ? { overflow: 'hidden' } : {}) }}
-                placeholder="Start writing your thoughts here..."
+                placeholder={bodyPlaceholder}
                 placeholderTextColor={colors.mutedForeground + '60'}
                 minHeight={120}
                 value={journalText}
@@ -330,67 +428,75 @@ export default function ReflectEntryScreen() {
           )}
         </ScrollView>
         
-        {/* FLOATING ACTION MENU */}
+        {/* DOCKED TOOLBAR */}
         {!draftAnalysis && (
-           <View style={{ position: 'absolute', bottom: Platform.OS === 'ios' ? 16 : 24, right: 16, gap: 12, alignItems: 'flex-end' }}>
-              
-              {/* Voice Button (Uses the standard VoiceRecorder logic but styled as a FAB) */}
-              <View style={{ width: 48, height: 48, borderRadius: 24, overflow: 'hidden', elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8 }}>
-                <VoiceRecorder 
-                   compact={true}
-                   onTranscriptionComplete={(text) => {
-                      // If there is a chat history, append to the last user block
-                      if (chatHistory.length > 0) {
-                         const lastMsg = chatHistory[chatHistory.length - 1];
-                         if (lastMsg.role === 'user') {
-                            updateChatAnswer(lastMsg.id, lastMsg.content ? lastMsg.content + ' ' + text : text);
-                         }
-                      } else {
-                         setJournalText(prev => prev ? prev + ' ' + text : text);
-                      }
-                   }}
-                />
+           <View style={{ 
+               flexDirection: 'row', 
+               alignItems: 'center', 
+               justifyContent: 'space-between', 
+               paddingHorizontal: 16, 
+               paddingTop: 12, 
+               paddingBottom: Math.max(insets.bottom, 12),
+               borderTopWidth: 1, 
+               borderTopColor: colors.border,
+               backgroundColor: colors.background 
+           }}>
+              <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+                  <View style={{ width: 44, height: 44, borderRadius: 22, overflow: 'hidden' }}>
+                      <VoiceRecorder 
+                         compact={true}
+                         onTranscriptionComplete={(text) => {
+                            if (chatHistory.length > 0) {
+                               const lastMsg = chatHistory[chatHistory.length - 1];
+                               if (lastMsg.role === 'user') {
+                                  updateChatAnswer(lastMsg.id, lastMsg.content ? lastMsg.content + ' ' + text : text);
+                               }
+                            } else {
+                               setJournalText(prev => prev ? prev + ' ' + text : text);
+                            }
+                         }}
+                      />
+                  </View>
+                  <Pressable
+                    onPress={handleDigDeeper}
+                    disabled={isProcessing || isGeneratingQuestions || (chatHistory.length > 0 && !chatHistory[chatHistory.length-1].content.trim())}
+                    style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border }}
+                  >
+                    <Ionicons name="sparkles" size={20} color={colors.primary} />
+                  </Pressable>
               </View>
 
-              <View style={{ flexDirection: 'row', gap: 12 }}>
-                 <Pressable
-                   onPress={handleDigDeeper}
-                   disabled={isProcessing || isGeneratingQuestions || (chatHistory.length > 0 && !chatHistory[chatHistory.length-1].content.trim())}
-                   style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8, borderWidth: 1, borderColor: colors.border }}
-                 >
-                   <Ionicons name="sparkles" size={20} color={colors.primary} />
-                 </Pressable>
-
-                 <Pressable
-                   onPress={handleProcessAndClose}
-                   disabled={isProcessing || !journalText.trim()}
-                   style={{ height: 48, paddingHorizontal: 20, borderRadius: 24, backgroundColor: colors.businessColor, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8 }}
-                 >
-                   {isProcessing ? <ActivityIndicator color="#fff" size="small" /> : (
-                      <>
-                        <Ionicons name="moon" size={18} color="#fff" />
-                        <Text style={{ color: '#fff', fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>Process</Text>
-                      </>
-                   )}
-                 </Pressable>
-              </View>
+              <Pressable
+                onPress={handleProcessAndClose}
+                disabled={isProcessing || !journalText.trim()}
+                style={{ height: 44, paddingHorizontal: 20, borderRadius: 22, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+              >
+                {isProcessing ? <ActivityIndicator color="#fff" size="small" /> : (
+                   <>
+                     <Ionicons name="moon" size={18} color="#fff" />
+                     <Text style={{ color: '#fff', fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>Process</Text>
+                   </>
+                )}
+              </Pressable>
            </View>
         )}
         
-        {/* Final Commit FAB */}
+        {/* FINAL COMMIT BAR */}
         {draftAnalysis && (
-           <Pressable
-             onPress={() => commitReview(draftLessons, draftGoals)}
-             disabled={isProcessing}
-             style={{ position: 'absolute', bottom: Platform.OS === 'ios' ? 16 : 24, right: 16, height: 52, paddingHorizontal: 24, borderRadius: 26, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, elevation: 4, shadowColor: '#000', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.15, shadowRadius: 8 }}
-           >
-             {isProcessing ? <ActivityIndicator color="#fff" size="small" /> : (
-                <>
-                  <Ionicons name="checkmark" size={20} color="#fff" />
-                  <Text style={{ color: '#fff', fontFamily: 'Inter_600SemiBold', fontSize: 15 }}>Save to Atlas</Text>
-                </>
-             )}
-           </Pressable>
+           <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background }}>
+               <Pressable
+                 onPress={() => commitReview(draftLessons, draftGoals)}
+                 disabled={isProcessing}
+                 style={{ height: 52, paddingHorizontal: 24, borderRadius: 26, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
+               >
+                 {isProcessing ? <ActivityIndicator color="#fff" size="small" /> : (
+                    <>
+                      <Ionicons name="checkmark" size={20} color="#fff" />
+                      <Text style={{ color: '#fff', fontFamily: 'Inter_600SemiBold', fontSize: 15 }}>Save to Atlas</Text>
+                    </>
+                 )}
+               </Pressable>
+           </View>
         )}
 
       </KeyboardAvoidingView>
@@ -405,6 +511,7 @@ const AutoExpandingTextInput = (props: any) => {
       {...props}
       multiline={true}
       scrollEnabled={false}
+      textAlignVertical="top"
       style={[props.style, { height: Math.max(props.minHeight || 40, height) }]}
       onContentSizeChange={(e) => {
         setHeight(e.nativeEvent.contentSize.height);

@@ -183,21 +183,35 @@ export const getTasks = async (): Promise<Task[]> => {
                 return true;
             });
             let subtasksJson = undefined;
-            let notes = d.notes;
-            if (notes && notes.includes('<!--ATLAS_SUBTASKS:')) {
+            let extrasJson: any = {};
+            let notes = d.notes || '';
+
+            if (notes.includes('<!--ATLAS_EXTRAS:')) {
+                const parts = notes.split('<!--ATLAS_EXTRAS:');
+                notes = parts[0].trim();
+                const extrasStr = parts[1].split('-->')[0].trim();
+                try { extrasJson = JSON.parse(extrasStr); } catch(e) {}
+                notes = notes + (parts[1].split('-->')[1] || '');
+            }
+
+            if (notes.includes('<!--ATLAS_SUBTASKS:')) {
                 const parts = notes.split('<!--ATLAS_SUBTASKS:');
                 notes = parts[0].trim();
-                subtasksJson = parts[1].replace('-->', '').trim();
+                subtasksJson = parts[1].split('-->')[0].trim();
+                notes = notes + (parts[1].split('-->')[1] || '');
             }
 
             return {
                 ...d,
+                ...extrasJson,
                 id: d.$id,
                 tagIds: cleanTags,
                 notes: notes,
                 subtasksJson: subtasksJson,
                 lifeAreaId,
-                projectId
+                projectId,
+                createdAt: d.$createdAt,
+                updatedAt: d.$updatedAt
             };
         }) as unknown as Task[];
     } catch(e) {
@@ -212,8 +226,20 @@ export const addTask = async (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>
     if (task.projectId) tags.push(`projectId:${task.projectId}`);
 
     let finalNotes = task.notes || '';
+    
+    let extras: any = {};
+    if (task.estimateMin !== undefined) extras.estimateMin = task.estimateMin;
+    if (task.defaultFocusMin !== undefined) extras.defaultFocusMin = task.defaultFocusMin;
+    if (task.sessionCount !== undefined) extras.sessionCount = task.sessionCount;
+    if (task.sessionDurationMin !== undefined) extras.sessionDurationMin = task.sessionDurationMin;
+    if (task.accumulatedFocusMin !== undefined) extras.accumulatedFocusMin = task.accumulatedFocusMin;
+    if (task.dependsOn !== undefined) extras.dependsOn = task.dependsOn;
+
     if (task.subtasksJson) {
         finalNotes = finalNotes + (finalNotes ? '\n\n' : '') + `<!--ATLAS_SUBTASKS:${task.subtasksJson}-->`;
+    }
+    if (Object.keys(extras).length > 0) {
+        finalNotes = finalNotes + (finalNotes ? '\n\n' : '') + `<!--ATLAS_EXTRAS:${JSON.stringify(extras)}-->`;
     }
 
     // Strictly send ONLY fields that are known to exist in the Appwrite schema
@@ -250,15 +276,40 @@ export const updateTask = async (id: string, updates: Partial<Task>): Promise<vo
         }
     }
 
-    if ('notes' in updates || 'subtasksJson' in updates) {
-        // We need to merge notes and subtasksJson
-        const currentTask = (await getTasks()).find(t => t.id === id);
-        let currentNotes = updates.notes !== undefined ? updates.notes : (currentTask?.notes || '');
-        let currentSubtasks = updates.subtasksJson !== undefined ? updates.subtasksJson : (currentTask?.subtasksJson || '');
+    const currentTask = (await getTasks()).find(t => t.id === id);
+    if (!currentTask) return;
+
+    if ('tagIds' in updates || 'lifeAreaId' in updates || 'projectId' in updates) {
+        const finalTags = updates.tagIds !== undefined ? [...updates.tagIds] : [...(currentTask.tagIds || [])];
+        const finalLifeAreaId = updates.lifeAreaId !== undefined ? updates.lifeAreaId : currentTask.lifeAreaId;
+        const finalProjectId = updates.projectId !== undefined ? updates.projectId : currentTask.projectId;
+
+        if (finalLifeAreaId) finalTags.push(`lifeAreaId:${finalLifeAreaId}`);
+        if (finalProjectId) finalTags.push(`projectId:${finalProjectId}`);
         
+        payload.tagIds = finalTags;
+    }
+
+    const extraKeys = ['estimateMin', 'defaultFocusMin', 'sessionCount', 'sessionDurationMin', 'accumulatedFocusMin', 'dependsOn'];
+    const hasNotesOrExtras = 'notes' in updates || 'subtasksJson' in updates || extraKeys.some(k => k in updates);
+
+    if (hasNotesOrExtras) {
+        // We need to merge notes and subtasksJson
+        let currentNotes = updates.notes !== undefined ? updates.notes : (currentTask.notes || '');
+        let currentSubtasks = updates.subtasksJson !== undefined ? updates.subtasksJson : (currentTask.subtasksJson || '');
+        
+        let extras: any = {};
+        for (const k of extraKeys) {
+            if (k in updates) extras[k] = (updates as any)[k];
+            else if ((currentTask as any)[k] !== undefined) extras[k] = (currentTask as any)[k];
+        }
+
         let finalNotes = currentNotes;
         if (currentSubtasks) {
             finalNotes = finalNotes + (finalNotes ? '\n\n' : '') + `<!--ATLAS_SUBTASKS:${currentSubtasks}-->`;
+        }
+        if (Object.keys(extras).length > 0) {
+            finalNotes = finalNotes + (finalNotes ? '\n\n' : '') + `<!--ATLAS_EXTRAS:${JSON.stringify(extras)}-->`;
         }
         payload.notes = finalNotes || null;
     }
@@ -715,14 +766,39 @@ export const deleteReview = async (id: string): Promise<void> => {
 export const getDailyPlan = async () => null;
 export const saveDailyPlan = async () => {};
 
-export const getDailyDirective = async (): Promise<DailyDirective | null> => {
+export const getDailyDirective = async (dateStr?: string): Promise<DailyDirective | null> => {
   try {
-    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:dailyDirective`);
-    return raw ? JSON.parse(raw) : null;
+    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:dailyDirectives_v2`);
+    const history: Record<string, DailyDirective> = raw ? JSON.parse(raw) : {};
+    
+    // Fallback migration from V1
+    if (Object.keys(history).length === 0) {
+      const v1 = await AsyncStorage.getItem(`@atlas:${_uid}:dailyDirective`);
+      if (v1) {
+        const parsedV1 = JSON.parse(v1);
+        history[parsedV1.date] = parsedV1;
+      }
+    }
+    
+    if (dateStr) {
+      return history[dateStr] || null;
+    }
+    
+    // Return today's by default
+    const now = new Date();
+    if (now.getHours() < 4) now.setDate(now.getDate() - 1);
+    const todayStr = now.toISOString().split('T')[0];
+    return history[todayStr] || null;
   } catch { return null; }
 };
+
 export const saveDailyDirective = async (d: DailyDirective) => {
-  await AsyncStorage.setItem(`@atlas:${_uid}:dailyDirective`, JSON.stringify(d));
+  try {
+    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:dailyDirectives_v2`);
+    const history: Record<string, DailyDirective> = raw ? JSON.parse(raw) : {};
+    history[d.date] = d;
+    await AsyncStorage.setItem(`@atlas:${_uid}:dailyDirectives_v2`, JSON.stringify(history));
+  } catch (e) { console.error('Failed to save daily directive history', e); }
 };
 
 export const isSeeded = async () => {
@@ -864,6 +940,8 @@ export const deleteHabitLog = async (id: string): Promise<void> => {
 
 // ─── Custom API Settings ───────────────────────────────────────
 export interface CustomApiKeys {
+  naraKey?: string;
+  naraModel?: string;
   relayServerUrl?: string;
   relayApiKey?: string;
   githubKey?: string;
@@ -1097,3 +1175,18 @@ export const setDailyFocusGoal = async (minutes: number): Promise<void> => {
   await setLocal<number>('dailyFocusGoal', minutes);
 };
 
+export const getDayStartTime = async (): Promise<string> => {
+  return await getLocal<string>('dayStartTime', '04:00 AM');
+};
+
+export const setDayStartTime = async (time: string): Promise<void> => {
+  await setLocal<string>('dayStartTime', time);
+};
+
+export const getDayEndTime = async (): Promise<string> => {
+  return await getLocal<string>('dayEndTime', '10:00 PM');
+};
+
+export const setDayEndTime = async (time: string): Promise<void> => {
+  await setLocal<string>('dayEndTime', time);
+};

@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
   View, Text, FlatList, TextInput, Pressable, StyleSheet,
   Platform, ActivityIndicator, ScrollView, Animated, Keyboard, Image
@@ -46,33 +46,16 @@ function OnlineDot() {
 
 function PulsingOrb() {
   const colors = useColors();
-  const scale = useRef(new Animated.Value(1)).current;
-  const opacity = useRef(new Animated.Value(0.7)).current;
-
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.parallel([
-          Animated.timing(scale, { toValue: 1.15, duration: 2500, useNativeDriver: true }),
-          Animated.timing(opacity, { toValue: 1, duration: 2500, useNativeDriver: true })
-        ]),
-        Animated.parallel([
-          Animated.timing(scale, { toValue: 1, duration: 2500, useNativeDriver: true }),
-          Animated.timing(opacity, { toValue: 0.7, duration: 2500, useNativeDriver: true })
-        ])
-      ])
-    ).start();
-  }, [scale, opacity]);
 
   return (
     <View style={{ alignItems: 'center', justifyContent: 'center', marginVertical: 32 }}>
-      <Animated.View style={[styles.orbContainer, { transform: [{ scale }], opacity, shadowColor: '#638A57' }]}>
+      <View style={[styles.orbContainer, { shadowColor: '#638A57' }]}>
         <Image
           source={require('@/assets/images/icon.png')}
           style={[styles.orb, { borderRadius: 20 }]}
           resizeMode="cover"
         />
-      </Animated.View>
+      </View>
     </View>
   );
 }
@@ -138,6 +121,10 @@ export default function AtlasScreen() {
 
   const tabSafeBottom = (Platform.OS === 'web' || !keyboardVisible) ? (bottomPad + TAB_BAR_HEIGHT) : (Platform.OS === 'ios' ? 0 : 0);
 
+  const renderChatItem = useCallback(({ item }: { item: any }) => (
+    <ChatBubble message={item} userName={user?.name} />
+  ), [user?.name]);
+
   const handleSend = async (textToSend?: string) => {
     const content = (textToSend || input).trim();
     if (!content || sending) return;
@@ -168,6 +155,15 @@ export default function AtlasScreen() {
     }
     return () => clearInterval(timer);
   }, [isRecording]);
+
+  useEffect(() => {
+    return () => {
+      if (recording) {
+        recording.stopAndUnloadAsync().catch(console.error);
+        Audio.setAudioModeAsync({ allowsRecordingIOS: false }).catch(console.error);
+      }
+    };
+  }, [recording]);
 
   const startVoiceRecording = async () => {
     try {
@@ -301,7 +297,7 @@ export default function AtlasScreen() {
           ref={listRef}
           data={reversed}
           keyExtractor={m => m.id}
-          renderItem={({ item }) => <ChatBubble message={item} userName={user?.name} />}
+          renderItem={renderChatItem}
           inverted
           contentContainerStyle={{
             paddingHorizontal: 16,
@@ -310,6 +306,10 @@ export default function AtlasScreen() {
           }}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          initialNumToRender={15}
+          maxToRenderPerBatch={10}
+          windowSize={10}
+          removeClippedSubviews={Platform.OS === 'android'}
         />
       )}
 
@@ -358,7 +358,7 @@ export default function AtlasScreen() {
             </View>
           ) : transcribing ? (
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12, height: 36 }}>
-              <ActivityIndicator color={colors.primary} size="small" />
+              <ThinkingIndicator />
               <Text style={{ color: colors.primary, fontFamily: Fonts.Body.medium }}>Transcribing...</Text>
             </View>
           ) : (
@@ -400,19 +400,19 @@ export default function AtlasScreen() {
     </>
   );
 
-  if (isWeb || isAndroid) {
-    return (
-      <View style={[styles.root, { backgroundColor: colors.background }]}>
-        {renderContent()}
-      </View>
-    );
-  }
-
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={TAB_BAR_HEIGHT + bottomPad}>
-        {renderContent()}
-      </KeyboardAvoidingView>
+      {Platform.OS === 'web' ? (
+        renderContent()
+      ) : (
+        <KeyboardAvoidingView 
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'} 
+          style={{ flex: 1 }} 
+          keyboardVerticalOffset={TAB_BAR_HEIGHT}
+        >
+          {renderContent()}
+        </KeyboardAvoidingView>
+      )}
     </View>
   );
 }

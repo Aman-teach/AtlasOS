@@ -11,7 +11,7 @@ interface Props {
   userName?: string;
 }
 
-export function ChatBubble({ message, userName }: Props) {
+export const ChatBubble = React.memo(function ChatBubble({ message, userName }: Props) {
   const colors = useColors();
   const isAtlas = message.role === 'atlas';
 
@@ -75,7 +75,7 @@ export function ChatBubble({ message, userName }: Props) {
       )}
     </View>
   );
-}
+});
 
 function AnimatedTypewriter({ text, timestamp, style }: { text: string, timestamp: string, style: any }) {
   // Only animate if the message is less than 5 seconds old when rendered

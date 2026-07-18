@@ -200,9 +200,15 @@ export interface AtlasBrief {
 
 export interface DailyDirective {
   date: string; // YYYY-MM-DD
-  directive: string;
-  patterns: string[];
+  goodMorning?: string;
+  weekAhead?: string[];
+  topThingsToDo?: string[];
+  bigRocksAndRisks?: string[];
+  relationshipsAndEnergy?: string[];
+  memorableMoments?: string[];
   read: boolean;
+  directive?: string;
+  patterns?: string[];
 }
 
 export interface UnderstandResult {

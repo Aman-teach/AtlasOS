@@ -4,6 +4,8 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useColors } from '@/hooks/useColors';
+import { useAtlas } from '@/context/AtlasContext';
+import { Sparkles, Clock, CheckSquare, PenTool } from 'lucide-react-native';
 import { API_URL } from '@/constants/Api';
 import * as Haptics from 'expo-haptics';
 
@@ -12,6 +14,7 @@ export default function SearchScreen() {
   const [query, setQuery] = useState(q || '');
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { memories, tasks, captures, goals, projects } = useAtlas();
   
   const [results, setResults] = useState<any[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -24,26 +27,61 @@ export default function SearchScreen() {
     setAiAnswer(null);
 
     try {
-      // 1. Semantic Search
-      const res = await fetch(`${API_URL}/api/embeddings/search`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: searchQuery, limit: 8 })
-      });
+      // 1. Local Keyword Search (Immediate results & Fallback)
+      const lowerQuery = searchQuery.toLowerCase();
+      let localMatches: any[] = [];
       
-      let searchContext = '';
-      if (res.ok) {
-        const data = await res.json();
-        setResults(data.matches || []);
+      memories.forEach(m => {
+        if (m.content?.toLowerCase().includes(lowerQuery)) localMatches.push({ type: 'memory', text: m.content });
+      });
+      tasks.forEach(t => {
+        if (t.title?.toLowerCase().includes(lowerQuery) || t.notes?.toLowerCase().includes(lowerQuery)) localMatches.push({ type: 'task', text: t.title });
+      });
+      captures.forEach(c => {
+        if (c.content?.toLowerCase().includes(lowerQuery) || c.summary?.toLowerCase().includes(lowerQuery)) localMatches.push({ type: 'capture', text: c.summary || c.content });
+      });
+      goals.forEach(g => {
+        if (g.title?.toLowerCase().includes(lowerQuery)) localMatches.push({ type: 'goal', text: g.title });
+      });
+      projects.forEach(p => {
+        if (p.title?.toLowerCase().includes(lowerQuery)) localMatches.push({ type: 'project', text: p.title });
+      });
+
+      setResults(localMatches);
+
+      // 2. Semantic Search (Enhancement)
+      let semanticMatches: any[] = [];
+      try {
+        const res = await fetch(`${API_URL}/api/embeddings/search`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: searchQuery, limit: 8 })
+        });
         
-        searchContext = (data.matches || []).map((m: any, i: number) => {
-           return `[${i+1}] ${m.type || 'Note'}: ${m.text}`;
-        }).join('\n');
+        if (res.ok) {
+          const data = await res.json();
+          semanticMatches = data.matches || [];
+        }
+      } catch (err) {
+        console.log("Semantic search failed or unavailable, relying on local search.");
       }
+      
+      // Merge local and semantic
+      const allMatches = [...localMatches];
+      for (const sm of semanticMatches) {
+        if (!allMatches.some(lm => lm.text === sm.text)) {
+          allMatches.push(sm);
+        }
+      }
+      setResults(allMatches);
+
+      let searchContext = allMatches.slice(0, 8).map((m: any, i: number) => {
+         return `[${i+1}] ${m.type || 'Note'}: ${m.text}`;
+      }).join('\n');
 
       // 2. Synthesize AI Answer
       if (searchContext.length > 0) {
-        const prompt = `You are Atlas, the user's Second Brain AI. The user asked: "${searchQuery}". \n\nHere is the exact semantic context pulled from their own brain (memories, tasks, captures):\n${searchContext}\n\nSynthesize an answer using ONLY the provided context. If the context doesn't answer it, just say you couldn't find anything relevant in their brain. Keep it to one short paragraph.`;
+        const prompt = `You are Atlas, the user's Second Brain AI. The user asked: "${searchQuery}". \n\nHere is the exact semantic context pulled from their own brain (memories, tasks, captures):\n${searchContext}\n\nSynthesize an answer using ONLY the provided context. If the context doesn't answer it, just say you couldn't find anything relevant in their brain. Keep your response strictly between 100 and 115 words long. Do not write long articles.`;
 
         const aiRes = await fetch(`${API_URL}/api/ai/chat/completions`, {
           method: 'POST',
@@ -76,22 +114,55 @@ export default function SearchScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPad + 12, borderBottomColor: colors.border }]}>
-        <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={10}>
-          <Ionicons name="chevron-back" size={24} color={colors.foreground} />
-        </Pressable>
+      <View style={[styles.header, { paddingTop: topPad + 12, borderBottomColor: colors.border, flexDirection: 'column', alignItems: 'stretch' }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+          <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={10}>
+            <Ionicons name="chevron-back" size={24} color={colors.foreground} />
+          </Pressable>
+          <Text style={{ flex: 1, textAlign: 'center', color: colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 16, marginRight: 24 }}>
+            The Nexus
+          </Text>
+        </View>
+
         <TextInput 
           style={[styles.searchInput, { color: colors.foreground, backgroundColor: colors.card, borderColor: colors.border }]}
           value={query}
           onChangeText={setQuery}
-          placeholder="Thought search..."
+          placeholder="Search the Nexus or type a command..."
           placeholderTextColor={colors.mutedForeground}
           returnKeyType="search"
+          autoFocus
           onSubmitEditing={() => {
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             performSearch(query);
           }}
         />
+
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingVertical: 12, gap: 8 }}>
+          <Pressable 
+            onPress={() => router.push('/new-task')}
+            style={[styles.quickAction, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <CheckSquare size={16} color={colors.foreground} />
+            <Text style={{ color: colors.foreground, fontFamily: 'Inter_500Medium', fontSize: 13 }}>New Task</Text>
+          </Pressable>
+          
+          <Pressable 
+            onPress={() => router.push('/(tabs)/capture')}
+            style={[styles.quickAction, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <PenTool size={16} color={colors.foreground} />
+            <Text style={{ color: colors.foreground, fontFamily: 'Inter_500Medium', fontSize: 13 }}>Capture</Text>
+          </Pressable>
+
+          <Pressable 
+            onPress={() => router.push('/mini-timer')}
+            style={[styles.quickAction, { backgroundColor: colors.card, borderColor: colors.border }]}
+          >
+            <Clock size={16} color={colors.foreground} />
+            <Text style={{ color: colors.foreground, fontFamily: 'Inter_500Medium', fontSize: 13 }}>Start Timer</Text>
+          </Pressable>
+        </ScrollView>
       </View>
 
       <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 100, gap: 24 }} showsVerticalScrollIndicator={false}>
@@ -157,13 +228,21 @@ const styles = StyleSheet.create({
   },
   backBtn: { padding: 4, marginLeft: -4 },
   searchInput: {
-    flex: 1,
-    height: 40,
-    borderRadius: 8,
+    height: 48,
+    borderRadius: 12,
     borderWidth: 1,
+    paddingHorizontal: 16,
+    fontSize: 16,
+    fontFamily: 'Inter_500Medium',
+  },
+  quickAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
     paddingHorizontal: 12,
-    fontSize: 15,
-    fontFamily: 'Inter_400Regular',
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    gap: 6,
   },
   aiCard: {
     padding: 16,

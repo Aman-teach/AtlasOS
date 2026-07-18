@@ -12,7 +12,7 @@ interface HabitRowProps {
   onPress: () => void;
 }
 
-export function HabitRow({ habit, logStatus, currentStreak, onToggle, onPress }: HabitRowProps) {
+export const HabitRow = React.memo(function HabitRow({ habit, logStatus, currentStreak, onToggle, onPress }: HabitRowProps) {
   const colors = useColors();
 
   const colorStr = habit.Color && habit.Color.length > 2 ? habit.Color : colors.primary;
@@ -72,7 +72,7 @@ export function HabitRow({ habit, logStatus, currentStreak, onToggle, onPress }:
       </Pressable>
     </Pressable>
   );
-}
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -84,8 +84,8 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   title: {
-    fontSize: 16,
-    fontFamily: 'Inter_600SemiBold',
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
   },
   subtitle: {
     fontSize: 12,

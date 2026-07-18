@@ -2,7 +2,7 @@ const colors = {
   light: {
     text: '#111111',
     tint: '#4A6741', // Deep green accent
-    background: '#FFFFFF', // 80% white
+    background: '#FAF8F5', // Soft warm beige
     foreground: '#111111',
     card: '#FFFFFF',
     cardForeground: '#111111',
