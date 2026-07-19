@@ -28,7 +28,7 @@ function TabsLayout() {
           headerShown: false,
           animation: 'shift',
           sceneStyle: { 
-            marginLeft: isCollapsed ? 0 : 240,
+            marginLeft: isCollapsed ? 0 : 272, // 16 margin + 240 width + 16 padding
             marginRight: isRightCollapsed ? 0 : rightWidth,
             transition: isResizing ? 'none' : 'margin 0.3s cubic-bezier(0.25, 1, 0.5, 1)' 
           } as any

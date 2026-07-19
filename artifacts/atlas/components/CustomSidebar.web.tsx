@@ -37,9 +37,28 @@ function AnimatedSidebarItem({
 
   return (
     <Pressable onPress={handle} style={[styles.itemWrapper, { backgroundColor: bgColor }]}>
+      {isActive && (
+        <Animated.View 
+          style={{
+            position: 'absolute',
+            left: 0,
+            top: 10,
+            bottom: 10,
+            width: 3,
+            borderTopRightRadius: 4,
+            borderBottomRightRadius: 4,
+            backgroundColor: colors.primary,
+            shadowColor: colors.primary,
+            shadowOpacity: 0.8,
+            shadowRadius: 10,
+            shadowOffset: { width: 0, height: 0 },
+            ...(Platform.OS === 'web' ? { boxShadow: `0 0 12px ${colors.primary}` } : {}) as any
+          }}
+        />
+      )}
       <Animated.View style={[styles.itemInner, animStyle]}>
         <tab.Icon size={20} color={iconColor} strokeWidth={isActive ? 2.5 : 2} />
-        <Text style={[styles.label, { color: iconColor }]}>{tab.label}</Text>
+        <Text style={[styles.label, { color: iconColor, fontWeight: isActive ? '600' : '500' }]}>{tab.label}</Text>
       </Animated.View>
     </Pressable>
   );
@@ -58,10 +77,15 @@ export function CustomSidebar({
       style={[
         styles.container, 
         { 
-          backgroundColor: colors.background, 
-          borderRightColor: colors.border,
-          transform: [{ translateX: isCollapsed ? -240 : 0 }],
-          ...(Platform.OS === 'web' ? { transition: 'transform 0.3s cubic-bezier(0.25, 1, 0.5, 1)' } : {}) as any,
+          backgroundColor: Platform.OS === 'web' ? colors.background + 'B3' : colors.background, // B3 is 70% opacity
+          borderColor: colors.border + '60',
+          transform: [{ translateX: isCollapsed ? -300 : 0 }],
+          ...(Platform.OS === 'web' ? { 
+            transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+            backdropFilter: 'blur(24px)',
+            WebkitBackdropFilter: 'blur(24px)',
+            boxShadow: '0 8px 32px rgba(0,0,0,0.08)',
+          } : {}) as any,
         }
       ]}
     >
@@ -113,14 +137,16 @@ export function CustomSidebar({
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    top: 0,
-    left: 0,
-    bottom: 0,
+    top: 16,
+    left: 16,
+    bottom: 16,
     width: 240,
-    borderRightWidth: 1,
-    paddingTop: 40,
+    borderWidth: 1,
+    borderRadius: 24,
+    paddingTop: 32,
     paddingHorizontal: 16,
     zIndex: 50,
+    overflow: 'hidden',
   },
   header: {
     marginBottom: 32,

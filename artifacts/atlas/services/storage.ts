@@ -955,6 +955,9 @@ export interface CustomApiKeys {
   cloudflareAccountId?: string;
   cloudflareToken?: string;
   cloudflareModel?: string;
+  useLocalLLM?: boolean;
+  localModelName?: string;
+  localServerUrl?: string;
 }
 
 export const getCustomApiKeys = async (): Promise<CustomApiKeys> => {

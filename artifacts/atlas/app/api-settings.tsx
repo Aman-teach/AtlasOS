@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, TextInput, StyleSheet, ScrollView, Pressable, KeyboardAvoidingView, Platform, ActivityIndicator, Animated } from 'react-native';
+import { View, Text, TextInput, StyleSheet, ScrollView, Pressable, KeyboardAvoidingView, Platform, ActivityIndicator, Animated, Switch } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft, Save, Check, ChevronDown, ChevronRight, Server, Cpu, Box, Shield } from 'lucide-react-native';
@@ -159,6 +159,22 @@ export default function ApiSettingsScreen() {
         </View>
 
         <View style={styles.sectionGroup}>
+          <Accordion id="ollama" title="Local LLM (Ollama)" sub="Free & completely private" icon={Server} color={colors.healthColor}>
+            <View style={[styles.inputGroup, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
+              <View>
+                <Text style={[styles.label, { color: colors.foreground, marginBottom: 4 }]}>Enable Local AI</Text>
+                <Text style={{ color: colors.mutedForeground, fontSize: 12 }}>Route all AI requests to localhost</Text>
+              </View>
+              <Switch
+                value={keys.useLocalLLM || false}
+                onValueChange={(val) => setKeys(prev => ({ ...prev, useLocalLLM: val }))}
+                trackColor={{ false: colors.border, true: colors.primary }}
+              />
+            </View>
+            {renderInput('Server URL', 'localServerUrl', 'http://localhost:11434')}
+            {renderInput('Model Name', 'localModelName', 'qwen2.5')}
+          </Accordion>
+
           <Accordion id="nara" title="Nara Router" sub="Primary Routing API" icon={Cpu} color={colors.primary}>
             {renderInput('Nara API Key', 'naraKey', 'sk-nry-...')}
             {renderModelSelector('naraModel', 'tencent-hy3')}

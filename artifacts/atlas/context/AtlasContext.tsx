@@ -166,6 +166,27 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
     
     const strategies = [
         {
+          name: "Local LLM (Ollama)",
+          execute: async () => {
+            if (!customApiKeys.useLocalLLM) {
+              throw new Error("Local LLM not enabled (skipping)");
+            }
+            const baseUrl = customApiKeys.localServerUrl || "http://localhost:11434";
+            const modelName = customApiKeys.localModelName || "qwen2.5";
+            const res = await fetch(`${baseUrl}/v1/chat/completions`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                model: modelName,
+                messages,
+                tools: aiTools
+              })
+            });
+            if (!res.ok) throw new Error(`Ollama Local failed: ${await res.text()}`);
+            return (await res.json()).choices[0].message;
+          }
+        },
+        {
           name: "RelayFreeLLM Server",
           execute: async () => {
             if (!customApiKeys.relayServerUrl) {
