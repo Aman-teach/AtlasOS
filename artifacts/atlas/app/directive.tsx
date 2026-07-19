@@ -32,7 +32,7 @@ export default function DirectiveScreen() {
       if (dateStr === todayStr && dailyDirective) {
         setDisplayedDirective(dailyDirective);
       } else {
-        const d = await getDirectiveByDate(dateStr);
+        const d = await getDirectiveByDate!(dateStr);
         setDisplayedDirective(d);
       }
       setLoading(false);

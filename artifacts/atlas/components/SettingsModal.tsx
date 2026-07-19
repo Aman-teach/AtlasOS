@@ -53,10 +53,10 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
   const [isAwConnected, setIsAwConnected] = useState(false);
 
   useEffect(() => {
-    if (user?.prefs?.googleRefreshToken) {
+    if ((user?.prefs as any)?.googleRefreshToken) {
       setIsConnected(true);
       import('@react-native-async-storage/async-storage').then(({ default: AsyncStorage }) => {
-        AsyncStorage.setItem('@atlas:google_refresh_token', user.prefs.googleRefreshToken);
+        AsyncStorage.setItem('@atlas:google_refresh_token', (user!.prefs as any).googleRefreshToken);
       });
     } else {
       import('@react-native-async-storage/async-storage').then(({ default: AsyncStorage }) => {

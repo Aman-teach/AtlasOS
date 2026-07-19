@@ -37,7 +37,7 @@ export default function SearchScreen() {
       tasks.forEach(t => {
         if (t.title?.toLowerCase().includes(lowerQuery) || t.notes?.toLowerCase().includes(lowerQuery)) localMatches.push({ type: 'task', text: t.title });
       });
-      captures.forEach(c => {
+      captures.forEach((c: any) => {
         if (c.content?.toLowerCase().includes(lowerQuery) || c.summary?.toLowerCase().includes(lowerQuery)) localMatches.push({ type: 'capture', text: c.summary || c.content });
       });
       goals.forEach(g => {

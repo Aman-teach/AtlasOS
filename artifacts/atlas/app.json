@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Atlas",
-    "slug": "atlas",
+    "slug": "amankumar",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -40,8 +40,12 @@
     },
     "extra": {
       "eas": {
-        "projectId": "6d714b7a-7e67-44ac-9450-fa75a960c62c"
+        "projectId": "a4ed7aeb-8652-48a8-ad0f-58986ff173eb"
+      },
+      "router": {
+        "origin": "https://replit.com/"
       }
-    }
+    },
+    "owner": "createbyamans-team"
   }
 }

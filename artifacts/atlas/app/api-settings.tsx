@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { View, Text, TextInput, StyleSheet, ScrollView, Pressable, KeyboardAvoidingView, Platform, ActivityIndicator, Animated } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ChevronLeft, Save, Check, ChevronDown, ChevronRight, Server, Github, Cpu, Box, Shield } from 'lucide-react-native';
+import { ChevronLeft, Save, Check, ChevronDown, ChevronRight, Server, Cpu, Box, Shield } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import { getCustomApiKeys, saveCustomApiKeys, CustomApiKeys } from '@/services/storage';
 import { Fonts, UI } from '@/constants/theme';

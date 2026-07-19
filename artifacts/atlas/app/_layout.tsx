@@ -42,7 +42,7 @@ function NotificationHandler() {
       if (actionId === 'start_focus' && data?.taskId) {
         router.push(`/focus/${data.taskId}`);
       } else if (actionId === 'mark_done' && data?.taskId) {
-        completeTask(data.taskId);
+        completeTask(data.taskId as string);
       } else if (actionId === 'reflect_now') {
         router.push('/(tabs)/reflect');
       } else if (actionId === Notifications.DEFAULT_ACTION_IDENTIFIER) {

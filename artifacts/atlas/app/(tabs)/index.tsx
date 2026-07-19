@@ -283,7 +283,7 @@ export default function HomeScreen() {
 
         <SettingsModal visible={settingsVisible} onClose={() => setSettingsVisible(false)} />
 
-        <UsableHours dayStartTime={dayStartTime} dayEndTime={dayEndTime} colors={colors} />
+        <UsableHours dayStartTime={dayStartTime!} dayEndTime={dayEndTime!} colors={colors} />
 
         {/* Atlas Brief */}
         <Animated.View entering={FadeInUp.delay(50).springify()} style={{ borderRadius: UI.radius + 4, backgroundColor: colors.card, elevation: 4, shadowColor: colors.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 24, borderWidth: 1, borderColor: colors.primary + '30' }}>
@@ -302,7 +302,6 @@ export default function HomeScreen() {
             {dailyDirective && !dailyDirective.read && (
               <AnimatedPressable 
                 onPress={() => router.push('/directive')}
-                entering={FadeInUp.delay(100).springify()} 
                 style={[styles.directiveBox, { backgroundColor: colors.craftColor + '15', borderColor: colors.craftColor + '30', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
               >
                 <View>

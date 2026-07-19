@@ -119,6 +119,11 @@ interface AtlasContextType {
   stopGlobalTimer: (actualMin: number) => Promise<void>;
   refresh: () => Promise<void>;
   factoryReset: () => Promise<void>;
+  dayStartTime?: string;
+  dayEndTime?: string;
+  updateDayStartTime?: (time: string) => Promise<void>;
+  updateDayEndTime?: (time: string) => Promise<void>;
+  getDirectiveByDate?: (dateStr: string) => Promise<DailyDirective | null>;
 }
 
 const AtlasContext = createContext<AtlasContextType | null>(null);
@@ -450,7 +455,7 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
          return acc;
       }, {} as Record<string, LifeArea[]>);
 
-      const duplicatesToRemove = [];
+      const duplicatesToRemove: string[] = [];
       for (const group of Object.values(areaGroups)) {
          if (group.length > 1) {
             group.sort((a, b) => b.xp! - a.xp!);
