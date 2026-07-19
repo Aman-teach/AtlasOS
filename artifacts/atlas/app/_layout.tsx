@@ -102,7 +102,7 @@ export default function RootLayout() {
                     <Stack.Screen name="new-task" options={{ animation: 'fade_from_bottom' }} />
                     <Stack.Screen name="session" options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
                   </Stack>
-                  <NotificationHandler />
+                  {Platform.OS !== 'web' && <NotificationHandler />}
                 </AtlasProvider>
               </AuthProvider>
             </KeyboardProvider>
