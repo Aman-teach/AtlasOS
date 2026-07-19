@@ -1,5 +1,5 @@
-import React, { useState, useEffect } from 'react';
-import { View, Text, Pressable, StyleSheet, ScrollView, Platform } from 'react-native';
+import React, { useRef } from 'react';
+import { View, Text, Pressable, StyleSheet, ScrollView, Platform, PanResponder } from 'react-native';
 import { ChevronRight, Activity, Clock, CheckCircle2, Calendar } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
@@ -8,10 +8,18 @@ import { TimelineView } from './TimelineView';
 
 export function RightSidebar({
   isCollapsed,
-  onToggle
+  onToggle,
+  width = 320,
+  onWidthChange,
+  onResizeStart,
+  onResizeEnd
 }: {
   isCollapsed?: boolean;
   onToggle?: () => void;
+  width?: number;
+  onWidthChange?: (newWidth: number) => void;
+  onResizeStart?: () => void;
+  onResizeEnd?: () => void;
 }) {
   const colors = useColors();
   const { tasks, globalTimer } = useAtlas();
@@ -34,6 +42,43 @@ export function RightSidebar({
     return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
+  const initialWidth = useRef(width);
+
+  const panResponder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => true,
+      onPanResponderGrant: () => {
+        initialWidth.current = width;
+        if (Platform.OS === 'web') {
+          document.body.style.userSelect = 'none';
+        }
+        if (onResizeStart) onResizeStart();
+      },
+      onPanResponderMove: (evt, gestureState) => {
+        // Dragging left (negative dx) increases width since sidebar is on the right
+        const newWidth = initialWidth.current - gestureState.dx;
+        // Clamp width between 320 and 800
+        const clampedWidth = Math.min(Math.max(newWidth, 320), 800);
+        
+        // Update React state directly, layout CSS transitions are disabled
+        if (onWidthChange) {
+          onWidthChange(clampedWidth);
+        }
+      },
+      onPanResponderRelease: (evt, gestureState) => {
+        if (Platform.OS === 'web') {
+          document.body.style.userSelect = 'auto';
+        }
+        if (onResizeEnd) onResizeEnd();
+      },
+      onPanResponderTerminate: () => {
+        if (Platform.OS === 'web') {
+          document.body.style.userSelect = 'auto';
+        }
+        if (onResizeEnd) onResizeEnd();
+      }
+    })
+  ).current;
 
   return (
     <View 
@@ -42,11 +87,28 @@ export function RightSidebar({
         { 
           backgroundColor: colors.background, 
           borderLeftColor: colors.border,
-          transform: [{ translateX: isCollapsed ? 320 : 0 }],
+          width: width,
+          transform: [{ translateX: isCollapsed ? width : 0 }],
           ...(Platform.OS === 'web' ? { transition: 'transform 0.3s cubic-bezier(0.25, 1, 0.5, 1)' } : {}) as any,
         }
       ]}
     >
+      {/* Draggable resize handle */}
+      {!isCollapsed && Platform.OS === 'web' && (
+        <View 
+          {...panResponder.panHandlers}
+          style={{
+            position: 'absolute',
+            left: -4,
+            top: 0,
+            bottom: 0,
+            width: 8,
+            cursor: 'ew-resize',
+            zIndex: 100,
+          }}
+        />
+      )}
+      
       <View style={styles.header}>
         <View style={styles.headerTop}>
           <Pressable onPress={onToggle} style={styles.collapseBtn}>
@@ -128,7 +190,7 @@ export function RightSidebar({
 
         {/* CALENDAR TIMELINE (NEXT UP TIME BLOCKS) */}
         <View style={styles.calendarContainer}>
-          <TimelineView />
+          <TimelineView sidebarWidth={width} />
         </View>
 
       </ScrollView>
@@ -142,7 +204,6 @@ const styles = StyleSheet.create({
     top: 0,
     right: 0,
     bottom: 0,
-    width: 320,
     borderLeftWidth: 1,
     paddingTop: 40,
     zIndex: 50,

@@ -10,6 +10,8 @@ import { useColors } from '@/hooks/useColors';
 function TabsLayout() {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [isRightCollapsed, setIsRightCollapsed] = useState(false);
+  const [rightWidth, setRightWidth] = useState(320);
+  const [isResizing, setIsResizing] = useState(false);
   const colors = useColors();
 
   return (
@@ -27,8 +29,8 @@ function TabsLayout() {
           animation: 'shift',
           sceneStyle: { 
             marginLeft: isCollapsed ? 0 : 240,
-            marginRight: isRightCollapsed ? 0 : 320,
-            transition: 'margin 0.3s cubic-bezier(0.25, 1, 0.5, 1)' 
+            marginRight: isRightCollapsed ? 0 : rightWidth,
+            transition: isResizing ? 'none' : 'margin 0.3s cubic-bezier(0.25, 1, 0.5, 1)' 
           } as any
         }}
       >
@@ -64,6 +66,10 @@ function TabsLayout() {
       <RightSidebar 
         isCollapsed={isRightCollapsed} 
         onToggle={() => setIsRightCollapsed(!isRightCollapsed)} 
+        width={rightWidth}
+        onWidthChange={setRightWidth}
+        onResizeStart={() => setIsResizing(true)}
+        onResizeEnd={() => setIsResizing(false)}
       />
 
       {/* Floating button when right collapsed */}

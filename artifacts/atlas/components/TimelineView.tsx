@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, Pressable, ScrollView, Animated, PanResponder, Platform } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
 import { Calendar } from 'lucide-react-native';
-import { format, isToday, parseISO } from 'date-fns';
+import { format, isToday, parseISO, setHours, setMinutes } from 'date-fns';
 
-export function TimelineView() {
+export function TimelineView({ sidebarWidth = 320 }: { sidebarWidth?: number }) {
   const colors = useColors();
-  const { tasks, focusSessions, calendarEvents } = useAtlas();
+  const { tasks, focusSessions, calendarEvents, updateTask } = useAtlas();
   
   const [now, setNow] = useState(new Date());
   const [timelineView, setTimelineView] = useState<'intent' | 'reality'>('intent');
@@ -187,8 +187,9 @@ export function TimelineView() {
                 timeLabel = `${format(dateObj, 'h:mm a')} ${block.session.endedAt ? `(${Math.round(block.duration)}m)` : '(Live)'}`;
               }
               
-              // The container is 205px wide (320 sidebar - 40 padding - 10 grid margin - 55 left offset - 10 right offset = 205)
-              const containerWidth = 205;
+              // The container width dynamically adjusts to sidebarWidth
+              // (sidebarWidth - 40 padding - 10 grid margin - 55 left offset - 10 right offset = sidebarWidth - 115)
+              const containerWidth = sidebarWidth - 115;
               
               const bgColor = isCalendar ? '#3b82f630' : (isGhost ? colors.primary + '30' : colors.primary);
               const bColor = isCalendar ? '#3b82f680' : (isGhost ? colors.primary + '50' : 'transparent');
@@ -199,36 +200,24 @@ export function TimelineView() {
               const isTiny = block.duration <= 25;
 
               return (
-                <View 
-                  key={block.id} 
-                  style={[
-                    styles.taskBlock, 
-                    { 
-                      top: block.startMins, 
-                      height: Math.max(block.duration, 18), // Enforce minimum 18px height for readability
-                      left: (block.column / block.totalColumns) * containerWidth,
-                      width: (1 / block.totalColumns) * containerWidth,
-                      backgroundColor: bgColor,
-                      borderColor: bColor,
-                      borderWidth: (isGhost || isCalendar) ? 1 : 0,
-                      borderStyle: 'solid',
-                      borderLeftWidth: (isGhost || isCalendar) ? 3 : 0,
-                      borderLeftColor: bLeftColor,
-                      zIndex: isCalendar ? 3 : (isGhost ? 5 : 10),
-                      paddingVertical: isTiny ? 0 : 4,
-                      justifyContent: isTiny ? 'center' : 'flex-start'
-                    }
-                  ]}
-                >
-                  <Text style={[styles.taskBlockTitle, { color: textColor, fontSize: isTiny ? 10 : 12 }]} numberOfLines={1}>
-                    {title} {isTiny ? `(${Math.round(block.duration)}m)` : ''}
-                  </Text>
-                  {!isTiny && (
-                    <Text style={[styles.taskBlockTime, { color: timeColor, opacity: (isGhost || isCalendar) ? 1 : 0.8 }]} numberOfLines={1}>
-                      {timeLabel}
-                    </Text>
-                  )}
-                </View>
+                <DraggableTaskBlock 
+                  key={block.id}
+                  block={block}
+                  title={title}
+                  timeLabel={timeLabel}
+                  containerWidth={containerWidth}
+                  bgColor={bgColor}
+                  bColor={bColor}
+                  bLeftColor={bLeftColor}
+                  textColor={textColor}
+                  timeColor={timeColor}
+                  isTiny={isTiny}
+                  isGhost={isGhost}
+                  isCalendar={isCalendar}
+                  styles={styles}
+                  updateTask={updateTask}
+                  colors={colors}
+                />
               );
             })}
 
@@ -246,6 +235,163 @@ export function TimelineView() {
         </View>
       </ScrollView>
     </View>
+  );
+}
+
+function DraggableTaskBlock({ 
+  block, title, timeLabel, containerWidth, bgColor, bColor, bLeftColor, 
+  textColor, timeColor, isTiny, isGhost, isCalendar, styles, updateTask, colors 
+}: any) {
+  // We only allow dragging for ghost blocks (planned tasks) on web
+  const isDraggable = isGhost && Platform.OS === 'web';
+  
+  const panY = React.useRef(new Animated.Value(0)).current;
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragMins, setDragMins] = useState<number | null>(null);
+  
+  // When the external block time updates, reset our animated offset
+  useEffect(() => {
+    panY.setValue(0);
+  }, [block.startMins]);
+
+  const panResponder = React.useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => isDraggable,
+      onMoveShouldSetPanResponder: () => isDraggable,
+      onPanResponderGrant: () => {
+        setIsDragging(true);
+        setDragMins(block.startMins);
+        if (Platform.OS === 'web') {
+          document.body.style.userSelect = 'none';
+        }
+      },
+      onPanResponderMove: (_, gestureState) => {
+        panY.setValue(gestureState.dy);
+        
+        // Calculate preview snap slot
+        const rawNewStartMins = block.startMins + gestureState.dy;
+        const snappedMins = Math.round(rawNewStartMins / 15) * 15;
+        const boundedMins = Math.max(0, Math.min(24 * 60 - block.duration, snappedMins));
+        
+        setDragMins(prev => (prev !== boundedMins ? boundedMins : prev));
+      },
+      onPanResponderRelease: (_, gestureState) => {
+        setIsDragging(false);
+        setDragMins(null);
+        if (Platform.OS === 'web') {
+          document.body.style.userSelect = 'auto';
+        }
+        const dy = gestureState.dy;
+        const newStartMins = block.startMins + dy;
+        
+        // Snap to nearest 15 mins
+        const snappedMins = Math.round(newStartMins / 15) * 15;
+        // Bound within the 24 hour period
+        const boundedMins = Math.max(0, Math.min(24 * 60 - block.duration, snappedMins));
+        
+        // Visually animate to the snapped position relative to original startMins
+        const snapDy = boundedMins - block.startMins;
+        Animated.spring(panY, {
+          toValue: snapDy,
+          useNativeDriver: false,
+          friction: 7,
+          tension: 40,
+        }).start();
+        
+        // If it actually moved, update database
+        if (boundedMins !== block.startMins && block.task) {
+          const newHour = Math.floor(boundedMins / 60);
+          const newMinute = boundedMins % 60;
+          const dateObj = parseISO(block.task.reminderTime || block.task.scheduledFor);
+          const updatedDate = setMinutes(setHours(dateObj, newHour), newMinute);
+          
+          updateTask(block.task.id, { reminderTime: updatedDate.toISOString() });
+        }
+      },
+      onPanResponderTerminate: () => {
+        setIsDragging(false);
+        if (Platform.OS === 'web') {
+          document.body.style.userSelect = 'auto';
+        }
+      }
+    })
+  ).current;
+
+  const animatedStyle = {
+    transform: [{ translateY: panY }],
+    zIndex: isDragging ? 100 : (isCalendar ? 3 : (isGhost ? 5 : 10)),
+    opacity: isDragging ? 0.95 : 1,
+    shadowColor: isDragging ? colors.primary : 'transparent',
+    shadowOpacity: isDragging ? 0.6 : 0,
+    shadowRadius: isDragging ? 15 : 0,
+    shadowOffset: isDragging ? { width: 0, height: 8 } : { width: 0, height: 0 },
+  };
+
+  // Dynamically update time label during drag
+  let displayTimeLabel = timeLabel;
+  if (isDragging && dragMins !== null && block.task) {
+    const newHour = Math.floor(dragMins / 60);
+    const newMinute = dragMins % 60;
+    const dateObj = parseISO(block.task.reminderTime || block.task.scheduledFor);
+    const tempDateObj = setMinutes(setHours(dateObj, newHour), newMinute);
+    displayTimeLabel = `${format(tempDateObj, 'h:mm a')} (Plan)`;
+  }
+
+  return (
+    <>
+      {/* Visual snap preview block during drag */}
+      {isDragging && dragMins !== null && (
+        <View style={[
+          styles.taskBlock,
+          {
+            top: dragMins,
+            height: Math.max(block.duration, 18),
+            left: (block.column / block.totalColumns) * containerWidth,
+            width: (1 / block.totalColumns) * containerWidth,
+            backgroundColor: bgColor,
+            opacity: 0.25,
+            borderColor: colors.primary,
+            borderWidth: 1.5,
+            borderStyle: 'dashed',
+            zIndex: 2,
+            paddingVertical: isTiny ? 0 : 4,
+            justifyContent: isTiny ? 'center' : 'flex-start',
+          }
+        ]} />
+      )}
+      
+      <Animated.View 
+      {...(isDraggable ? panResponder.panHandlers : {})}
+      style={[
+        styles.taskBlock, 
+        { 
+          top: block.startMins, 
+          height: Math.max(block.duration, 18), 
+          left: (block.column / block.totalColumns) * containerWidth,
+          width: (1 / block.totalColumns) * containerWidth,
+          backgroundColor: bgColor,
+          borderColor: bColor,
+          borderWidth: (isGhost || isCalendar) ? 1 : 0,
+          borderStyle: 'solid',
+          borderLeftWidth: (isGhost || isCalendar) ? 3 : 0,
+          borderLeftColor: bLeftColor,
+          paddingVertical: isTiny ? 0 : 4,
+          justifyContent: isTiny ? 'center' : 'flex-start',
+          ...(Platform.OS === 'web' && isDraggable ? { cursor: isDragging ? 'grabbing' : 'grab' } : {}),
+        },
+        animatedStyle
+      ]}
+    >
+      <Text style={[styles.taskBlockTitle, { color: textColor, fontSize: isTiny ? 10 : 12 }]} numberOfLines={1}>
+        {title} {isTiny ? `(${Math.round(block.duration)}m)` : ''}
+      </Text>
+      {!isTiny && (
+        <Text style={[styles.taskBlockTime, { color: timeColor, opacity: (isGhost || isCalendar) ? 1 : 0.8 }]} numberOfLines={1}>
+          {displayTimeLabel}
+        </Text>
+      )}
+    </Animated.View>
+    </>
   );
 }
 
