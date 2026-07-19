@@ -371,30 +371,84 @@ export default function NewTaskScreen() {
                  }}
                />
             )}
-            {showTimePicker && Platform.OS === 'web' && (
-               <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                 <input
-                   type="time"
-                   defaultValue={reminderTime ? `${String(reminderTime.getHours()).padStart(2,'0')}:${String(reminderTime.getMinutes()).padStart(2,'0')}` : ''}
-                   onChange={(e: any) => {
-                     const [h, m] = e.target.value.split(':').map(Number);
-                     const d = new Date();
-                     d.setHours(h, m, 0, 0);
-                     setReminderTime(d);
-                     setShowTimePicker(false);
-                   }}
-                   style={{
-                     padding: 10,
-                     borderRadius: 10,
-                     border: `1px solid ${colors.border}`,
-                     backgroundColor: colors.background,
-                     color: colors.foreground,
-                     fontFamily: 'Inter_500Medium',
-                     fontSize: 16,
-                   }}
-                 />
-               </View>
-            )}
+            {showTimePicker && Platform.OS === 'web' && (() => {
+               const currentH = reminderTime ? reminderTime.getHours() : new Date().getHours();
+               const currentM = reminderTime ? reminderTime.getMinutes() : 0;
+               const [webHour, setWebHour] = React.useState(currentH % 12 || 12);
+               const [webMin, setWebMin] = React.useState(Math.round(currentM / 5) * 5);
+               const [webAmPm, setWebAmPm] = React.useState<'AM' | 'PM'>(currentH >= 12 ? 'PM' : 'AM');
+               const hours = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+               const minutes = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
+               return (
+                 <View style={{ marginTop: 16, gap: 16 }}>
+                   {/* Hours */}
+                   <View>
+                     <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_500Medium', fontSize: 12, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 1 }}>Hour</Text>
+                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                       {hours.map(h => (
+                         <Pressable key={h} onPress={() => setWebHour(h)}
+                           style={{
+                             width: 44, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
+                             backgroundColor: webHour === h ? colors.primary : colors.background,
+                             borderWidth: 1, borderColor: webHour === h ? colors.primary : colors.border,
+                           }}>
+                           <Text style={{ color: webHour === h ? '#fff' : colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>{h}</Text>
+                         </Pressable>
+                       ))}
+                     </View>
+                   </View>
+                   {/* Minutes */}
+                   <View>
+                     <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_500Medium', fontSize: 12, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 1 }}>Minute</Text>
+                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                       {minutes.map(m => (
+                         <Pressable key={m} onPress={() => setWebMin(m)}
+                           style={{
+                             width: 44, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
+                             backgroundColor: webMin === m ? colors.primary : colors.background,
+                             borderWidth: 1, borderColor: webMin === m ? colors.primary : colors.border,
+                           }}>
+                           <Text style={{ color: webMin === m ? '#fff' : colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>{String(m).padStart(2, '0')}</Text>
+                         </Pressable>
+                       ))}
+                     </View>
+                   </View>
+                   {/* AM/PM + Set */}
+                   <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                     <Pressable onPress={() => setWebAmPm('AM')}
+                       style={{
+                         flex: 1, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
+                         backgroundColor: webAmPm === 'AM' ? colors.primary : colors.background,
+                         borderWidth: 1, borderColor: webAmPm === 'AM' ? colors.primary : colors.border,
+                       }}>
+                       <Text style={{ color: webAmPm === 'AM' ? '#fff' : colors.foreground, fontFamily: 'Inter_600SemiBold' }}>AM</Text>
+                     </Pressable>
+                     <Pressable onPress={() => setWebAmPm('PM')}
+                       style={{
+                         flex: 1, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
+                         backgroundColor: webAmPm === 'PM' ? colors.primary : colors.background,
+                         borderWidth: 1, borderColor: webAmPm === 'PM' ? colors.primary : colors.border,
+                       }}>
+                       <Text style={{ color: webAmPm === 'PM' ? '#fff' : colors.foreground, fontFamily: 'Inter_600SemiBold' }}>PM</Text>
+                     </Pressable>
+                     <Pressable onPress={() => {
+                       let h24 = webHour % 12;
+                       if (webAmPm === 'PM') h24 += 12;
+                       const d = new Date();
+                       d.setHours(h24, webMin, 0, 0);
+                       setReminderTime(d);
+                       setShowTimePicker(false);
+                     }}
+                       style={{
+                         flex: 1.5, height: 40, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
+                         backgroundColor: colors.primary,
+                       }}>
+                       <Text style={{ color: '#fff', fontFamily: 'Inter_700Bold', fontSize: 14 }}>Set {webHour}:{String(webMin).padStart(2, '0')} {webAmPm}</Text>
+                     </Pressable>
+                   </View>
+                 </View>
+               );
+            })()}
          </View>
       )}
 
