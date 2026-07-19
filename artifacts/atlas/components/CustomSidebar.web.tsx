@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Home, CheckCircle2, Mic, MessageSquare, Library, ChevronLeft, LucideIcon } from 'lucide-react-native';
+import { Home, CheckCircle2, Mic, MessageSquare, Library, ChevronLeft, Sunrise, LucideIcon } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import Animated, { useSharedValue, useAnimatedStyle, withSpring, withTiming } from 'react-native-reanimated';
 
@@ -16,6 +16,7 @@ const TAB_CONFIG: TabConfig[] = [
   { name: 'tasks', Icon: CheckCircle2, label: 'Tasks' },
   { name: 'capture', Icon: Mic, label: 'Capture' },
   { name: 'atlas', Icon: MessageSquare, label: 'Atlas' },
+  { name: 'reflect', Icon: Sunrise, label: 'Reflect' },
   { name: 'brain', Icon: Library, label: 'Brain' },
 ];
 
