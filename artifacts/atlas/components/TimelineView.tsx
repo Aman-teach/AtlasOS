@@ -179,7 +179,7 @@ export function TimelineView() {
                 timeLabel = `${format(dateObj, 'h:mm a')} (${Math.round(block.duration)}m)`;
               } else if (isGhost) {
                 title = block.task.title;
-                dateObj = parseISO(block.task.scheduledFor);
+                dateObj = parseISO(block.task.reminderTime || block.task.scheduledFor);
                 timeLabel = `${format(dateObj, 'h:mm a')} (Plan)`;
               } else {
                 title = tasks.find(t => t.id === block.session.taskId)?.title || 'Focus Session';
@@ -195,6 +195,8 @@ export function TimelineView() {
               const bLeftColor = isCalendar ? '#3b82f6' : (isGhost ? colors.primary : 'transparent');
               const textColor = isCalendar ? (colors.foreground) : (isGhost ? colors.foreground : colors.primaryForeground);
               const timeColor = isCalendar ? (colors.mutedForeground) : (isGhost ? colors.mutedForeground : colors.primaryForeground);
+              
+              const isTiny = block.duration <= 25;
 
               return (
                 <View 
@@ -203,7 +205,7 @@ export function TimelineView() {
                     styles.taskBlock, 
                     { 
                       top: block.startMins, 
-                      height: block.duration,
+                      height: Math.max(block.duration, 18), // Enforce minimum 18px height for readability
                       left: (block.column / block.totalColumns) * containerWidth,
                       width: (1 / block.totalColumns) * containerWidth,
                       backgroundColor: bgColor,
@@ -213,15 +215,19 @@ export function TimelineView() {
                       borderLeftWidth: (isGhost || isCalendar) ? 3 : 0,
                       borderLeftColor: bLeftColor,
                       zIndex: isCalendar ? 3 : (isGhost ? 5 : 10),
+                      paddingVertical: isTiny ? 0 : 4,
+                      justifyContent: isTiny ? 'center' : 'flex-start'
                     }
                   ]}
                 >
-                  <Text style={[styles.taskBlockTitle, { color: textColor }]} numberOfLines={1}>
-                    {title}
+                  <Text style={[styles.taskBlockTitle, { color: textColor, fontSize: isTiny ? 10 : 12 }]} numberOfLines={1}>
+                    {title} {isTiny ? `(${Math.round(block.duration)}m)` : ''}
                   </Text>
-                  <Text style={[styles.taskBlockTime, { color: timeColor, opacity: (isGhost || isCalendar) ? 1 : 0.8 }]} numberOfLines={1}>
-                    {timeLabel}
-                  </Text>
+                  {!isTiny && (
+                    <Text style={[styles.taskBlockTime, { color: timeColor, opacity: (isGhost || isCalendar) ? 1 : 0.8 }]} numberOfLines={1}>
+                      {timeLabel}
+                    </Text>
+                  )}
                 </View>
               );
             })}
