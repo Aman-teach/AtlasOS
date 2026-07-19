@@ -360,7 +360,7 @@ export default function NewTaskScreen() {
                   </Text>
                </Pressable>
             </View>
-            {showTimePicker && (
+            {showTimePicker && Platform.OS !== 'web' && (
                <DateTimePicker
                  value={reminderTime || new Date()}
                  mode="time"
@@ -370,6 +370,30 @@ export default function NewTaskScreen() {
                    if (selectedDate) setReminderTime(selectedDate);
                  }}
                />
+            )}
+            {showTimePicker && Platform.OS === 'web' && (
+               <View style={{ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                 <input
+                   type="time"
+                   defaultValue={reminderTime ? `${String(reminderTime.getHours()).padStart(2,'0')}:${String(reminderTime.getMinutes()).padStart(2,'0')}` : ''}
+                   onChange={(e: any) => {
+                     const [h, m] = e.target.value.split(':').map(Number);
+                     const d = new Date();
+                     d.setHours(h, m, 0, 0);
+                     setReminderTime(d);
+                     setShowTimePicker(false);
+                   }}
+                   style={{
+                     padding: 10,
+                     borderRadius: 10,
+                     border: `1px solid ${colors.border}`,
+                     backgroundColor: colors.background,
+                     color: colors.foreground,
+                     fontFamily: 'Inter_500Medium',
+                     fontSize: 16,
+                   }}
+                 />
+               </View>
             )}
          </View>
       )}
