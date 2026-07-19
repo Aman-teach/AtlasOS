@@ -48,7 +48,8 @@ export function TimelineView() {
 
   const baseBlocks: CalendarBlock[] = timelineView === 'intent' 
     ? scheduledTasks.map(t => {
-        const date = parseISO(t.scheduledFor!);
+        const timeToParse = t.reminderTime || t.scheduledFor!;
+        const date = parseISO(timeToParse);
         const startMins = (date.getHours() * 60) + date.getMinutes();
         return { id: `intent-${t.id}`, type: 'ghost' as const, task: t, startMins, duration: t.estimateMin || 30, column: 0, totalColumns: 1 };
       })
