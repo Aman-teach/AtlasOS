@@ -39,6 +39,9 @@ export default function NewTaskScreen() {
   
   const [reminderTime, setReminderTime] = useState<Date | undefined>(undefined);
   const [showTimePicker, setShowTimePicker] = useState(false);
+  const [webHour, setWebHour] = useState(9);
+  const [webMin, setWebMin] = useState(0);
+  const [webAmPm, setWebAmPm] = useState<'AM' | 'PM'>('AM');
   
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
   const [newSubtaskTitle, setNewSubtaskTitle] = useState('');
@@ -371,21 +374,13 @@ export default function NewTaskScreen() {
                  }}
                />
             )}
-            {showTimePicker && Platform.OS === 'web' && (() => {
-               const currentH = reminderTime ? reminderTime.getHours() : new Date().getHours();
-               const currentM = reminderTime ? reminderTime.getMinutes() : 0;
-               const [webHour, setWebHour] = React.useState(currentH % 12 || 12);
-               const [webMin, setWebMin] = React.useState(Math.round(currentM / 5) * 5);
-               const [webAmPm, setWebAmPm] = React.useState<'AM' | 'PM'>(currentH >= 12 ? 'PM' : 'AM');
-               const hours = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
-               const minutes = [0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55];
-               return (
+            {showTimePicker && Platform.OS === 'web' && (
                  <View style={{ marginTop: 16, gap: 16 }}>
                    {/* Hours */}
                    <View>
                      <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_500Medium', fontSize: 12, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 1 }}>Hour</Text>
                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                       {hours.map(h => (
+                       {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(h => (
                          <Pressable key={h} onPress={() => setWebHour(h)}
                            style={{
                              width: 44, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
@@ -401,7 +396,7 @@ export default function NewTaskScreen() {
                    <View>
                      <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_500Medium', fontSize: 12, marginBottom: 8, textTransform: 'uppercase', letterSpacing: 1 }}>Minute</Text>
                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-                       {minutes.map(m => (
+                       {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55].map(m => (
                          <Pressable key={m} onPress={() => setWebMin(m)}
                            style={{
                              width: 44, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center',
@@ -447,8 +442,7 @@ export default function NewTaskScreen() {
                      </Pressable>
                    </View>
                  </View>
-               );
-            })()}
+            )}
          </View>
       )}
 
