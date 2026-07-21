@@ -30,6 +30,13 @@ const cfg = {
   ollamaUrl: env('OLLAMA_URL', 'http://localhost:11434').replace(/\/$/, ''),
   ollamaModel: env('OLLAMA_MODEL', 'qwen2.5:3b'),
   deepgramApiKey: env('DEEPGRAM_API_KEY'),
+  obsidian: {
+    vaultName: env('OBSIDIAN_VAULT_NAME', "Aman's Mind"),
+    vaultPath: env('OBSIDIAN_VAULT_PATH'),
+    readFolders: env('OBSIDIAN_READ_FOLDERS', '').split(',').filter(Boolean).map(s => s.trim()),
+    writeFolders: env('OBSIDIAN_WRITE_FOLDERS', '').split(',').filter(Boolean).map(s => s.trim()),
+    protectedFolders: env('OBSIDIAN_PROTECTED_FOLDERS', '').split(',').filter(Boolean).map(s => s.trim())
+  }
 };
 initApi(cfg);
 
@@ -82,6 +89,19 @@ async function main() {
   if (cmd === 'habit' && args[0] === 'log') return logHabit(args[1], args[2] || 'completed');
   if (cmd === 'habit' && args[0] === 'miss') return logHabit(args[1], 'missed');
   if (['ask', 'ai'].includes(cmd)) return ask(args.join(' '));
+  if (['daily', 'review'].includes(cmd)) {
+    const { runDailyReview } = await import('./workflows/daily-review.js');
+    // We pass an anonymous env function since env is defined further down in index.js
+    return runDailyReview((key, fb) => process.env[key] || fb);
+  }
+  if (['obs', 'vault'].includes(cmd)) {
+    const { runObsidianCli } = await import('./workflows/obsidian-cli.js');
+    return runObsidianCli(args);
+  }
+  if (['remember', 'rem'].includes(cmd)) {
+    const { runRemember } = await import('./workflows/remember.js');
+    return runRemember(args.join(' '), (key, fb) => process.env[key] || fb);
+  }
   if (['do', 'smart'].includes(cmd)) return smartCommand(args.join(' '));
   return smartCommand([cmd, ...args].join(" "));
 }

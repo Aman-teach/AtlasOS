@@ -1,240 +1,131 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { exec, execSync } from 'node:child_process';
+import { getConfig } from './api.js';
 
-// The absolute root that the AI is NEVER allowed to leave.
-const VAULT_ROOT = "C:\\Users\\Aman Kumar\\OneDrive\\Documents\\Obsidian Vault\\Aman's Mind";
+function getObsidianConfig() {
+  const cfg = getConfig();
+  if (!cfg || !cfg.obsidian) {
+    throw new Error("Obsidian configuration not found. Please ensure Atlas is configured correctly.");
+  }
+  return cfg.obsidian;
+}
 
-/**
- * Validates that a requested path is strictly inside the VAULT_ROOT.
- * Throws an error if there is any attempt at path traversal (../) or accessing outside files.
- */
-function resolveAndValidatePath(targetPath) {
-  // If targetPath is absolute, we check if it starts with VAULT_ROOT. 
-  // But usually, we treat targetPath as relative to VAULT_ROOT.
-  const absolutePath = path.resolve(VAULT_ROOT, targetPath);
+function resolveAndValidatePath(targetPath, operationType) {
+  const { vaultPath, readFolders, writeFolders, protectedFolders } = getObsidianConfig();
   
-  if (!absolutePath.startsWith(VAULT_ROOT)) {
+  if (!vaultPath) {
+    throw new Error("OBSIDIAN_VAULT_PATH is not configured.");
+  }
+  
+  // Clean path to standard slashes for matching
+  const cleanTargetPath = targetPath.replace(/\\/g, '/').replace(/^\/+/, '');
+  const absolutePath = path.resolve(vaultPath, cleanTargetPath);
+  
+  if (!absolutePath.startsWith(vaultPath)) {
     throw new Error(`SECURITY VIOLATION: Attempted to access path outside of Obsidian Vault: ${absolutePath}`);
+  }
+  
+  // Check protected folders
+  for (const pFolder of protectedFolders) {
+    if (cleanTargetPath.startsWith(pFolder)) {
+      throw new Error(`SECURITY VIOLATION: Path is in a protected folder (${pFolder}). Access denied.`);
+    }
+  }
+
+  // Check read/write permissions
+  const allowedFolders = operationType === 'write' ? writeFolders : readFolders;
+  let isAllowed = false;
+  
+  // If the target is the root and we are reading, we only allow certain tools to do it safely.
+  // Generally, we expect files to be in the allowed folders.
+  for (const allowed of allowedFolders) {
+    if (cleanTargetPath.startsWith(allowed)) {
+      isAllowed = true;
+      break;
+    }
+  }
+  
+  if (!isAllowed && allowedFolders.length > 0) {
+     throw new Error(`SECURITY VIOLATION: Target path (${cleanTargetPath}) is not in the approved ${operationType} folders: ${allowedFolders.join(', ')}`);
   }
   
   return absolutePath;
 }
 
 export function initObsidian() {
-  if (!fs.existsSync(VAULT_ROOT)) {
-    // If the vault doesn't exist at all, something is very wrong, but we won't crash on init.
-    // The tools will just fail gracefully when called.
-    return;
+  try {
+    const { vaultPath } = getObsidianConfig();
+    if (vaultPath && !fs.existsSync(vaultPath)) {
+      console.warn(`Obsidian vault path not found: ${vaultPath}`);
+    }
+  } catch (e) {
+    // Config not loaded yet
   }
-  
-  const memoryDir = path.join(VAULT_ROOT, 'Atlas_Memory');
-  if (!fs.existsSync(memoryDir)) fs.mkdirSync(memoryDir, { recursive: true });
-  
-  const factsDir = path.join(memoryDir, 'Facts');
-  if (!fs.existsSync(factsDir)) fs.mkdirSync(factsDir, { recursive: true });
 }
 
 export const obsidianTools = [
   {
-    name: 'list_obsidian_directory',
-    description: 'Lists all files and folders inside a specific directory within your Obsidian vault. Use this to discover where things are stored. To view the root of the vault, pass an empty string "".',
+    name: 'open_obsidian_note',
+    description: 'Opens a note directly in the Obsidian application user interface so the user can see it.',
     parameters: {
       type: 'object',
       properties: {
-        dirPath: { type: 'string', description: 'The relative directory path to list (e.g. "", "Atlas_Memory", "Atlas_Memory/Facts").' }
+        filePath: { type: 'string', description: 'The relative path to the Markdown file (e.g. "07 Daily/2026-07-21.md").' }
       },
-      required: ['dirPath']
+      required: ['filePath']
     },
-    execute: async ({ dirPath }) => {
+    execute: async ({ filePath }) => {
       try {
-        const target = resolveAndValidatePath(dirPath);
-        if (!fs.existsSync(target)) return `Directory does not exist: ${dirPath}`;
+        const { vaultName } = getObsidianConfig();
+        if (!filePath.endsWith('.md')) filePath += '.md';
         
-        const stats = fs.statSync(target);
-        if (!stats.isDirectory()) return `${dirPath} is a file, not a directory.`;
+        // Remove .md for the URI
+        const noteName = encodeURIComponent(filePath.replace(/\.md$/, ''));
+        const vault = encodeURIComponent(vaultName);
         
-        const items = fs.readdirSync(target, { withFileTypes: true });
-        const result = items.map(item => {
-          return `${item.isDirectory() ? '📂 ' : '📄 '}${item.name}`;
-        });
+        const uri = `obsidian://open?vault=${vault}&file=${noteName}`;
         
-        return result.length > 0 ? result.join('\n') : 'Directory is empty.';
-      } catch (err) {
-        return err.message;
-      }
-    }
-  },
-  
-  {
-    name: 'search_obsidian_titles',
-    description: 'Searches for Markdown files in the entire Obsidian vault whose filenames contain the query. To list ALL files recursively, pass an empty string "".',
-    parameters: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', description: 'The keyword to search for in filenames. Leave empty to list all files.' }
-      },
-      required: ['query']
-    },
-    execute: async ({ query }) => {
-      try {
-        if (!fs.existsSync(VAULT_ROOT)) return 'Vault not found.';
-        
-        const results = [];
-        const search = (dir) => {
-          const items = fs.readdirSync(dir, { withFileTypes: true });
-          for (const item of items) {
-            // Skip hidden folders like .obsidian
-            if (item.isDirectory() && !item.name.startsWith('.')) {
-              search(path.join(dir, item.name));
-            } else if (item.isFile() && item.name.toLowerCase().includes(query.toLowerCase()) && item.name.endsWith('.md')) {
-              results.push(path.relative(VAULT_ROOT, path.join(dir, item.name)).replace(/\\/g, '/'));
-            }
-          }
-        };
-        
-        search(VAULT_ROOT);
-        return results.length > 0 ? `Found files:\n${results.join('\n')}` : `No files found matching: ${query}`;
-      } catch (err) {
-        return err.message;
-      }
-    }
-  },
-  
-  {
-    name: 'count_obsidian_notes',
-    description: 'Counts the total number of Markdown files (.md) in your entire Obsidian vault recursively.',
-    parameters: {
-      type: 'object',
-      properties: {}
-    },
-    execute: async () => {
-      try {
-        if (!fs.existsSync(VAULT_ROOT)) return 'Vault not found.';
-        
-        let count = 0;
-        const countFiles = (dir) => {
-          const items = fs.readdirSync(dir, { withFileTypes: true });
-          for (const item of items) {
-            if (item.isDirectory() && !item.name.startsWith('.')) {
-              countFiles(path.join(dir, item.name));
-            } else if (item.isFile() && item.name.endsWith('.md')) {
-              count++;
-            }
-          }
-        };
-        
-        countFiles(VAULT_ROOT);
-        return `You have a total of ${count} notes in your Obsidian vault.`;
-      } catch (err) {
-        return err.message;
-      }
-    }
-  },
-
-  {
-    name: 'search_obsidian_content',
-    description: 'Deep searches the actual text contents of all Markdown files in the Obsidian vault for a specific keyword or phrase. Returns matching filenames and text snippets.',
-    parameters: {
-      type: 'object',
-      properties: {
-        query: { type: 'string', description: 'The exact keyword or phrase to search for inside the files.' }
-      },
-      required: ['query']
-    },
-    execute: async ({ query }) => {
-      try {
-        if (!fs.existsSync(VAULT_ROOT)) return 'Vault not found.';
-        if (!query || query.trim() === '') return 'ERROR: Query cannot be empty. Do NOT retry with an empty query. If you want to count files, use count_obsidian_notes. If you want to list files, use search_obsidian_titles with an empty string.';
-        
-        // Extract meaningful keywords from the query
-        const stopWords = new Set(['what', 'is', 'my', 'the', 'a', 'an', 'in', 'on', 'at', 'to', 'for', 'of', 'and', 'are', 'do', 'does', 'did', 'have', 'has']);
-        const keywords = query.toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length > 2 && !stopWords.has(w));
-        
-        if (keywords.length === 0) return `ERROR: Query too generic, couldn't extract keywords from: ${query}. Try searching for a specific noun or verb.`;
-
-        const matches = [];
-        
-        const scanDir = (dir) => {
-          const items = fs.readdirSync(dir, { withFileTypes: true });
-          for (const item of items) {
-            if (item.isDirectory() && !item.name.startsWith('.')) {
-              scanDir(path.join(dir, item.name));
-            } else if (item.isFile() && item.name.endsWith('.md')) {
-              const fullPath = path.join(dir, item.name);
-              try {
-                const content = fs.readFileSync(fullPath, 'utf8').toLowerCase();
-                
-                let score = 0;
-                let firstIdx = -1;
-                
-                // Score the file based on how many unique keywords it contains
-                for (const kw of keywords) {
-                  const idx = content.indexOf(kw);
-                  if (idx !== -1) {
-                    score++;
-                    if (firstIdx === -1) firstIdx = idx; // Save the location of the first match for the snippet
-                  }
-                }
-                
-                // Exact phrase match gives a massive score boost
-                const exactIdx = content.indexOf(query.toLowerCase());
-                if (exactIdx !== -1) {
-                  score += 10;
-                  firstIdx = exactIdx;
-                }
-                
-                if (score > 0) {
-                  const relPath = path.relative(VAULT_ROOT, fullPath).replace(/\\/g, '/');
-                  matches.push({ relPath, fullPath, score, firstIdx });
-                }
-              } catch (e) {
-                // Ignore read errors for individual files
-              }
-            }
-          }
-        };
-        
-        scanDir(VAULT_ROOT);
-        
-        if (matches.length === 0) {
-          return `No files found containing any of these keywords: ${keywords.join(', ')}`;
+        // Execute OS open command based on platform
+        const platform = process.platform;
+        let command = '';
+        if (platform === 'win32') {
+          command = `start "" "${uri}"`;
+        } else if (platform === 'darwin') {
+          command = `open "${uri}"`;
+        } else {
+          command = `xdg-open "${uri}"`;
         }
         
-        // Sort by highest score, take top 10 matches to save context window
-        matches.sort((a, b) => b.score - a.score);
-        const topMatches = matches.slice(0, 10);
-        
-        const results = topMatches.map(m => {
-           const rawContent = fs.readFileSync(m.fullPath, 'utf8'); // Read original case for display
-           const start = Math.max(0, m.firstIdx - 400);
-           const end = Math.min(rawContent.length, m.firstIdx + 400);
-           let snippet = rawContent.substring(start, end).replace(/\n/g, ' ').trim();
-           if (start > 0) snippet = '...' + snippet;
-           if (end < rawContent.length) snippet = snippet + '...';
-           return `[${m.relPath}]: "${snippet}"`;
+        return new Promise((resolve) => {
+          exec(command, (error) => {
+            if (error) {
+              resolve(`Failed to open note in Obsidian: ${error.message}`);
+            } else {
+              resolve(`Successfully requested Obsidian to open: ${filePath}`);
+            }
+          });
         });
-        
-        return `Found ${results.length} relevant files for keywords (${keywords.join(', ')}):\n\n${results.join('\n\n')}`;
       } catch (err) {
         return err.message;
       }
     }
   },
-  
+
   {
     name: 'read_obsidian_note',
     description: 'Reads the exact text content of a specific Markdown file in the Obsidian vault.',
     parameters: {
       type: 'object',
       properties: {
-        filePath: { type: 'string', description: 'The relative path to the Markdown file (e.g. "Atlas_Memory/Facts/Preferences.md").' }
+        filePath: { type: 'string', description: 'The relative path to the Markdown file (e.g. "00 Identity/Preferences.md").' }
       },
       required: ['filePath']
     },
     execute: async ({ filePath }) => {
       try {
         if (!filePath.endsWith('.md')) filePath += '.md';
-        const target = resolveAndValidatePath(filePath);
+        const target = resolveAndValidatePath(filePath, 'read');
         if (!fs.existsSync(target)) return `File does not exist: ${filePath}`;
         
         return fs.readFileSync(target, 'utf8');
@@ -246,34 +137,102 @@ export const obsidianTools = [
   
   {
     name: 'write_obsidian_note',
-    description: 'Creates or modifies a Markdown file in the Obsidian vault. Use this to save facts, extracted intelligence, or long-term memory.',
+    description: 'Creates or modifies a Markdown file in the Obsidian vault. Use this to save facts, extracted intelligence, or long-term memory. Requires confirmation.',
+    requiresConfirmation: true,
+    risk: 'confirmation',
     parameters: {
       type: 'object',
       properties: {
-        filePath: { type: 'string', description: 'The relative path to the Markdown file (e.g. "Atlas_Memory/Facts/Preferences.md").' },
+        filePath: { type: 'string', description: 'The relative path to the Markdown file.' },
         content: { type: 'string', description: 'The markdown content to write.' },
-        mode: { type: 'string', enum: ['overwrite', 'append'], description: 'Whether to overwrite the file or append to it.' }
+        mode: { type: 'string', enum: ['append', 'create', 'overwrite'], description: 'Whether to create a new file, append to an existing one, or completely overwrite it.' }
       },
       required: ['filePath', 'content', 'mode']
     },
     execute: async ({ filePath, content, mode }) => {
       try {
         if (!filePath.endsWith('.md')) filePath += '.md';
-        const target = resolveAndValidatePath(filePath);
+        const target = resolveAndValidatePath(filePath, 'write');
         
-        // Ensure parent directory exists
         const dir = path.dirname(target);
         if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
         
-        if (mode === 'append' && fs.existsSync(target)) {
+        if (mode === 'overwrite') {
+          fs.writeFileSync(target, content);
+          return `Successfully overwrote ${filePath}`;
+        } else if (mode === 'append' || fs.existsSync(target)) {
           fs.appendFileSync(target, '\n\n' + content);
           return `Successfully appended to ${filePath}`;
         } else {
           fs.writeFileSync(target, content);
-          return `Successfully wrote to ${filePath}`;
+          return `Successfully created ${filePath}`;
         }
       } catch (err) {
         return err.message;
+      }
+    }
+  },
+
+  {
+    name: 'search_obsidian_titles',
+    description: 'Searches for Markdown files in the entire Obsidian vault whose filenames contain the query.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'The keyword to search for in filenames.' }
+      },
+      required: ['query']
+    },
+    execute: async ({ query }) => {
+      try {
+        const { vaultPath, protectedFolders } = getObsidianConfig();
+        if (!fs.existsSync(vaultPath)) return 'Vault not found.';
+        
+        const results = [];
+        const search = (dir) => {
+          const items = fs.readdirSync(dir, { withFileTypes: true });
+          for (const item of items) {
+            if (item.isDirectory() && !item.name.startsWith('.')) {
+              const relDir = path.relative(vaultPath, path.join(dir, item.name)).replace(/\\/g, '/');
+              // Skip protected folders
+              if (!protectedFolders.some(pf => relDir.startsWith(pf))) {
+                search(path.join(dir, item.name));
+              }
+            } else if (item.isFile() && item.name.toLowerCase().includes(query.toLowerCase()) && item.name.endsWith('.md')) {
+              results.push(path.relative(vaultPath, path.join(dir, item.name)).replace(/\\/g, '/'));
+            }
+          }
+        };
+        
+        search(vaultPath);
+        return results.length > 0 ? `Found files:\n${results.join('\n')}` : `No files found matching: ${query}`;
+      } catch (err) {
+        return err.message;
+      }
+    }
+  },
+
+  {
+    name: 'execute_obsidian_cli',
+    description: 'Executes an official Obsidian CLI command. Use this for ANY Obsidian action like create, search, daily:append, tasks, bookmarks, folders, etc.',
+    parameters: {
+      type: 'object',
+      properties: {
+        command: { type: 'string', description: 'The exact Obsidian CLI command and arguments (e.g., `create path="Folder/Note.md" content="text"`, `search query="ideas"`, `daily:append content="Hello"`).' }
+      },
+      required: ['command']
+    },
+    execute: async ({ command }) => {
+      try {
+        const { vaultName } = getObsidianConfig();
+        // Force the vault to the configured one (e.g. "Aman's Mind") to guarantee safety
+        const safeCommand = `obsidian ${command} vault="${vaultName}"`;
+        
+        // Execute the CLI command and capture output so the AI can read it
+        const output = execSync(safeCommand, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
+        return output.trim() || 'Command executed successfully. No output returned.';
+      } catch (err) {
+        return `Error executing obsidian CLI: ${err.message}\nOutput: ${err.stdout ? err.stdout.toString() : ''}`;
       }
     }
   }

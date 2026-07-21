@@ -49,11 +49,11 @@ function printBanner() {
     `        \x1b[92m██\x1b[0m        `,
     `        \x1b[32m██\x1b[0m        `,
     `      \x1b[92m██████\x1b[0m      `,
-    `\x1b[32m██\x1b[92m██████████████\x1b[32m██\x1b[0m`,
+    `  \x1b[92m██████████████\x1b[0m  `,
     `\x1b[32m██\x1b[92m██\x1b[90m██████████\x1b[92m██\x1b[32m██\x1b[0m`,
     `\x1b[32m██\x1b[92m██\x1b[90m██\x1b[92m██\x1b[90m██\x1b[92m██\x1b[90m██\x1b[92m██\x1b[32m██\x1b[0m`,
     `\x1b[32m██\x1b[92m██\x1b[90m██████████\x1b[92m██\x1b[32m██\x1b[0m`,
-    `\x1b[32m██\x1b[92m██████████████\x1b[32m██\x1b[0m`,
+    `  \x1b[92m██████████████\x1b[0m  `,
     `    \x1b[32m██\x1b[0m  \x1b[32m██\x1b[0m  \x1b[32m██\x1b[0m    `
   ];
   
@@ -194,34 +194,50 @@ function handleSlashCommand(input) {
     console.log(`  ${C.white}/history${C.reset}${C.dim}   Show command history${C.reset}`);
     console.log(`  ${C.white}/help${C.reset}${C.dim}      Show this help${C.reset}`);
     console.log('');
-    console.log(`  ${C.bold}${C.brightGreen}Atlas Commands${C.reset} ${C.dim}(type without "atlas" prefix)${C.reset}`);
     
-    console.log(`  ${C.bold}${C.magenta}--- Intelligence & Memory ---${C.reset}`);
-    console.log(`  ${C.white}ask "query"${C.reset}${C.dim}    Ask your local Obsidian-aware AI agent${C.reset}`);
-    console.log(`  ${C.white}journal${C.reset}${C.dim}        Open Journal (Voice/Text Captures & AI Processing)${C.reset}`);
+    console.log(`  ${C.bold}${C.brightGreen}Atlas Mentions${C.reset} ${C.dim}(Type anywhere in your prompt)${C.reset}`);
+    console.log(`  ${C.magenta}@obsidian${C.reset}${C.dim}    Query your permanent Second Brain notes${C.reset}`);
+    console.log(`  ${C.magenta}@capture${C.reset}${C.dim}     Save a quick raw thought to your inbox${C.reset}`);
+    console.log(`  ${C.magenta}@reflect${C.reset}${C.dim}     Query your daily/weekly journals${C.reset}`);
+    console.log('');
+
+    console.log(`  ${C.bold}${C.brightGreen}Atlas Commands${C.reset} ${C.dim}(Type without "atlas" prefix)${C.reset}`);
     
-    console.log(`  ${C.bold}${C.magenta}--- Tasks & Planning ---${C.reset}`);
+    console.log(`  ${C.bold}${C.cyan}--- Tasks & Planning ---${C.reset}`);
+    console.log(`  ${C.white}today${C.reset}${C.dim}          See your daily dashboard (tasks, habits, focus)${C.reset}`);
     console.log(`  ${C.white}tasks${C.reset}${C.dim}          List and interactively manage your todo tasks${C.reset}`);
+    console.log(`  ${C.white}schedule${C.reset}${C.dim}       Plan your day with time-blocking${C.reset}`);
     console.log(`  ${C.white}projects${C.reset}${C.dim}       List projects and drill down into tasks${C.reset}`);
     console.log(`  ${C.white}goals${C.reset}${C.dim}          List life goals and drill down into projects${C.reset}`);
     console.log(`  ${C.white}map${C.reset}${C.dim}            Launch the visual Graph Explorer (Map)${C.reset}`);
     console.log(`  ${C.white}connect${C.reset}${C.dim}        Interactive wizard to link Tasks ↔ Projects ↔ Goals${C.reset}`);
     
-    console.log(`  ${C.bold}${C.magenta}--- Focus & Habits ---${C.reset}`);
-    console.log(`  ${C.white}start 2${C.reset}${C.dim}        Start Pomodoro for task #2${C.reset}`);
+    console.log(`  ${C.bold}${C.cyan}--- Focus & Habits ---${C.reset}`);
+    console.log(`  ${C.white}start 2${C.reset}${C.dim}        Start Pomodoro for task #2 (or 'now' for task #1)${C.reset}`);
     console.log(`  ${C.white}done 2${C.reset}${C.dim}         Mark task #2 as complete${C.reset}`);
-    console.log(`  ${C.white}status${C.reset}${C.dim}         Check active Pomodoro${C.reset}`);
-    console.log(`  ${C.white}watch${C.reset}${C.dim}          Live Pomodoro countdown${C.reset}`);
-    console.log(`  ${C.white}finish${C.reset}${C.dim}         Save current focus session${C.reset}`);
+    console.log(`  ${C.white}status${C.reset}${C.dim}         Check active Pomodoro (alias: 'p')${C.reset}`);
+    console.log(`  ${C.white}watch${C.reset}${C.dim}          Live Pomodoro countdown UI${C.reset}`);
+    console.log(`  ${C.white}finish${C.reset}${C.dim}         Save current focus session early${C.reset}`);
     console.log(`  ${C.white}break 5${C.reset}${C.dim}        5-minute break timer${C.reset}`);
     console.log(`  ${C.white}habits${C.reset}${C.dim}         Show habit checklist${C.reset}`);
-    console.log(`  ${C.white}habit log 2${C.reset}${C.dim}    Log habit #2 for today${C.reset}`);
+    console.log(`  ${C.white}habit log 2${C.reset}${C.dim}    Log habit #2 as completed for today${C.reset}`);
+    console.log(`  ${C.white}habit miss 2${C.reset}${C.dim}   Log habit #2 as missed for today${C.reset}`);
+
+    console.log(`  ${C.bold}${C.cyan}--- Journal & Intelligence ---${C.reset}`);
+    console.log(`  ${C.white}journal${C.reset}${C.dim}        Open Journal (Voice/Text Captures)${C.reset}`);
+    console.log(`  ${C.white}capture <text>${C.reset}${C.dim} Quick save a thought to your inbox (alias: 'c')${C.reset}`);
+    console.log(`  ${C.white}eod${C.reset}${C.dim}            Run the End of Day reflection${C.reset}`);
+    console.log(`  ${C.white}daily review${C.reset}${C.dim}   Start the guided daily review workflow${C.reset}`);
+    console.log(`  ${C.white}stats${C.reset}${C.dim}          View your productivity analytics${C.reset}`);
+    console.log(`  ${C.white}ask "query"${C.reset}${C.dim}    Ask your local Obsidian-aware AI agent${C.reset}`);
+    console.log(`  ${C.white}remember <fact>${C.reset}${C.dim} Tell Atlas to remember a fact permanently${C.reset}`);
+    console.log(`  ${C.white}do <text>${C.reset}${C.dim}        Execute a command using natural language${C.reset}`);
     
     console.log('');
     console.log(`  ${C.bold}${C.brightGreen}Natural Language (Examples)${C.reset}`);
     console.log(`  ${C.white}start the second task${C.reset}`);
     console.log(`  ${C.white}how many tasks did I finish today?${C.reset}`);
-    console.log(`  ${C.white}remember that my dog is named Max${C.reset}`);
+    console.log(`  ${C.white}remember that my dog is named Max ${C.magenta}@capture${C.reset}`);
     console.log('');
     return true;
   }
@@ -376,7 +392,9 @@ async function startShell() {
       const commands = [
         'tasks', 'start', 'done', 'complete', 'status', 'watch',
         'finish', 'cancel', 'break', 'repeat', 'now', 'capture',
-        'habits', 'habit log', 'ask', 'do', 'today',
+        'habits', 'habit log', 'habit miss', 'ask', 'do', 'today', 
+        'projects', 'goals', 'map', 'connect', 'schedule', 
+        'journal', 'eod', 'daily review', 'stats', 'remember',
         '/help', '/quit', '/clear', '/history', '/exit',
       ];
       const hits = commands.filter(c => c.startsWith(line.toLowerCase()));

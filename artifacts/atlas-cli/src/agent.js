@@ -2,7 +2,10 @@ import process from 'node:process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import enquirer from 'enquirer'; // Already in package.json
 import { obsidianTools, initObsidian } from './obsidian.js';
+
+const { prompt: promptUser } = enquirer;
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 initObsidian();
@@ -13,10 +16,11 @@ const C = {
   dim: '\x1b[2m',
   red: '\x1b[31m',
   brightGreen: '\x1b[92m',
+  yellow: '\x1b[33m'
 };
 
 // The core agent loop
-export async function runAgent(prompt, ollamaUrl, model, availableTools = []) {
+export async function runAgent(prompt, ollamaUrl, model, availableTools = [], systemOverride = null, noMemory = false) {
   const tools = availableTools.map(t => ({
     type: 'function',
     function: {
@@ -40,10 +44,7 @@ export async function runAgent(prompt, ollamaUrl, model, availableTools = []) {
     mentionOverride = `\n\n[SYSTEM OVERRIDE: The user explicitly mentioned @reflect or @journal. Prioritize checking daily/weekly reflection notes or querying Appwrite for the user's completed tasks today.]`;
   }
 
-  const messages = [
-    {
-      role: 'system',
-      content: `You are Atlas, an advanced OS-level AI agent and productivity assistant.
+  const defaultSystem = `You are Atlas, an advanced OS-level AI agent and productivity assistant.
 The current date and time is: ${new Date().toISOString()}.
 You have access to the following tools: ${toolNames}.
 
@@ -56,7 +57,7 @@ CRITICAL BEHAVIORAL RULES:
 1. NEVER assume you know the user's current context. Use your tools to look it up!
 2. If the user shares a random idea or long thought, treat it as a Capture.
 3. If the user asks about their day or task completion, query the Reflections or tasks in Appwrite.
-4. If the user asks for deep knowledge, facts, or permanent notes, use Obsidian tools. IMPORTANT: If looking for a SPECIFIC fact and title search fails, fallback to search_obsidian_content. Do NOT use search_obsidian_content for general counting, listing, or empty queries.
+4. If the user asks for deep knowledge, facts, or permanent notes, use Obsidian tools. You have full access to the official Obsidian CLI via execute_obsidian_cli. You can use it to read, search, and manage tasks. IMPORTANT: To create a new folder, you MUST use execute_obsidian_cli to create a file inside it (e.g. command 'create path="Content Ideas/placeholder.md"'). The Obsidian CLI will create the folder automatically.
 5. If you learn a permanent new fact about the user, USE write_obsidian_note to save it into "Atlas_Memory/Facts/".
 
 COMMUNICATION STYLE:
@@ -71,23 +72,34 @@ Signs to ELIMINATE:
 • Rule of three overuse and synonym cycling
 • Chatbot artifacts ("I hope this helps!", "Great question!", "Sure!")
 • Knowledge-cutoff disclaimers
-Replace all of the above with: specific details, concrete examples, simple constructions, varied sentence structure, and a genuine human voice.`
+Replace all of the above with: specific details, concrete examples, simple constructions, varied sentence structure, and a genuine human voice.`;
+
+  let finalSystem = systemOverride || defaultSystem;
+  if (systemOverride && tools.length > 0) {
+    finalSystem = `You have access to the following tools: ${toolNames}.\n\n` + finalSystem;
+  }
+
+  const messages = [
+    {
+      role: 'system',
+      content: finalSystem
     }
   ];
 
   let memory = [];
-  try {
-    if (fs.existsSync(MEMORY_FILE)) {
-      memory = JSON.parse(fs.readFileSync(MEMORY_FILE, 'utf8'));
+  if (!noMemory) {
+    try {
+      if (fs.existsSync(MEMORY_FILE)) {
+        memory = JSON.parse(fs.readFileSync(MEMORY_FILE, 'utf8'));
+      }
+    } catch (e) {
+      // ignore
     }
-  } catch (e) {
-    // ignore
   }
-
-  messages.push(...memory);
   
   // Inject the mention override directly into the user's prompt
   const finalPrompt = mentionOverride ? `${prompt}${mentionOverride}` : prompt;
+  messages.push(...memory);
   messages.push({ role: 'user', content: finalPrompt });
 
   console.log(`\n  ${C.dim}● Atlas is thinking...${C.reset}`);
@@ -133,7 +145,34 @@ Replace all of the above with: specific details, concrete examples, simple const
             toolCount++;
             let argStr = JSON.stringify(fn.arguments);
             if (argStr.length > 50) argStr = argStr.substring(0, 47) + '...';
-            process.stdout.write(`\r\x1b[2K  ${C.dim}● Running tool: ${fn.name}(${argStr})${C.reset}`);
+            
+            // Risk level check
+            if (toolDef.requiresConfirmation || toolDef.risk === 'confirmation' || toolDef.risk === 'destructive') {
+               process.stdout.write(`\r\x1b[2K`); // Clear thinking line
+               console.log(`\n${C.yellow}⚠️  Atlas wants to execute a sensitive action:${C.reset}`);
+               console.log(`${C.dim}Tool: ${fn.name}${C.reset}`);
+               console.log(`${C.dim}Arguments: ${JSON.stringify(fn.arguments, null, 2)}${C.reset}\n`);
+               
+               const response = await promptUser({
+                 type: 'confirm',
+                 name: 'confirm',
+                 message: 'Allow execution?',
+                 initial: false
+               });
+               
+               if (!response.confirm) {
+                 messages.push({
+                   role: 'tool',
+                   content: `Execution denied by user.`
+                 });
+                 console.log(`\n  ${C.dim}● Atlas is thinking...${C.reset}`);
+                 continue; // Skip execution
+               }
+               console.log(`\n  ${C.dim}● Atlas is thinking...${C.reset}`);
+            } else {
+               process.stdout.write(`\r\x1b[2K  ${C.dim}● Running tool: ${fn.name}(${argStr})${C.reset}`);
+            }
+
             try {
               const result = await toolDef.execute(fn.arguments);
               messages.push({
@@ -173,7 +212,7 @@ Replace all of the above with: specific details, concrete examples, simple const
   }
   
   // Save conversational memory
-  if (finalResponse) {
+  if (finalResponse && !noMemory) {
     memory.push({ role: 'user', content: prompt });
     memory.push({ role: 'assistant', content: finalResponse });
     
