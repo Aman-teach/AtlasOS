@@ -66,6 +66,21 @@ async function main() {
   if (['connect', 'link'].includes(cmd)) return connectWizard();
   if (['journal', 'capture', 'brain'].includes(cmd)) return journalMenu(cfg);
   if (cmd === 'eod' || (cmd === 'journal' && args.includes('--eod'))) return interactiveEod(cfg);
+  if (cmd === 'widget') {
+    const { spawn } = await import('node:child_process');
+    const widgetDir = path.join(ROOT, '..', 'atlas-widget');
+    const electronPath = process.platform === 'win32'
+      ? path.join(widgetDir, 'node_modules', 'electron', 'dist', 'electron.exe')
+      : path.join(widgetDir, 'node_modules', '.bin', 'electron');
+      
+    const child = spawn(electronPath, ['.'], { 
+      cwd: widgetDir, 
+      detached: true, 
+      stdio: 'ignore'
+    });
+    child.unref();
+    return console.log(`${C.brightGreen}Widget launched!${C.reset}`);
+  }
   if (['shell', 'sh', 'repl'].includes(cmd)) {
     const { execFile } = await import('node:child_process');
     const shellPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'shell.js');
@@ -159,6 +174,7 @@ function heuristicIntent(phrase) {
   if (/^repeat$/.test(text)) return { confident: true, intent: { action: 'repeat' } };
   if (/^break\b/.test(text)) return { confident: true, intent: { action: 'break', minutes: num || 5 } };
   if (/^(capture|note|remember|inbox|journal)\b/.test(text)) return { confident: true, intent: { action: 'journal' } };
+  if (/^widget$/.test(text)) return { confident: true, intent: { action: 'widget' } };
   if (/^habit\b/.test(text) && /\b(log|done|complete)\b/.test(text)) return { confident: true, intent: { action: 'log_habit', target: String(num || '') } };
   if (/^(done|complete|mark)\b/.test(text) && num) return { confident: true, intent: { action: 'complete_task', target: String(num) } };
   if (/^(start|focus|work on|begin)\b/.test(text) && num) return { confident: true, intent: { action: 'start_task', target: String(num) } };
@@ -197,6 +213,19 @@ async function executeIntent(intent, phrase) {
     case 'cancel': return cancelPomodoro();
     case 'break': return startBreak(intent.minutes || 5);
     case 'repeat': return repeatPomodoro({});
+    case 'widget': 
+      const { spawn } = await import('node:child_process');
+      const widgetDir = path.join(ROOT, '..', 'atlas-widget');
+      const electronPath = process.platform === 'win32'
+        ? path.join(widgetDir, 'node_modules', 'electron', 'dist', 'electron.exe')
+        : path.join(widgetDir, 'node_modules', '.bin', 'electron');
+      const child = spawn(electronPath, ['.'], { 
+        cwd: widgetDir, 
+        detached: true, 
+        stdio: 'ignore'
+      });
+      child.unref();
+      return console.log(`\x1b[92mWidget launched in the background!\x1b[0m`);
     case 'answer': return answerAtlas(intent.target || phrase);
     case 'ask': return ask(intent.target || phrase);
     default: return ask(phrase);
@@ -483,6 +512,16 @@ async function startTask(taskId, flags) {
   };
   writePomodoroState(state);
 
+  // Spawn background daemon
+  const { spawn } = await import('node:child_process');
+  const daemonPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'daemon.js');
+  const daemon = spawn('node', [daemonPath, ROOT], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true
+  });
+  daemon.unref();
+
   renderPomodoroSnapshot(state);
   console.log(`${C.green}Started.${C.reset} It keeps running in Atlas state. Use: atlas status | atlas watch | atlas finish | atlas cancel`);
 }
@@ -528,9 +567,20 @@ async function startBreak(input) {
     endsAt: new Date(startedAt.getTime() + seconds * 1000).toISOString(),
   };
   writePomodoroState(state);
+  
+  // Spawn background daemon for the break
+  const { spawn } = await import('node:child_process');
+  const daemonPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'daemon.js');
+  const daemon = spawn('node', [daemonPath, ROOT], {
+    detached: true,
+    stdio: 'ignore',
+    windowsHide: true
+  });
+  daemon.unref();
+
   await countdownState(state);
   clearPomodoroState();
-  console.log(`\[32mBreak complete.\[0m`);
+  console.log(`\x1b[32mBreak complete.\x1b[0m`);
 }
 
 async function repeatPomodoro(flags = {}) {

@@ -213,6 +213,7 @@ function handleSlashCommand(input) {
     console.log(`  ${C.white}connect${C.reset}${C.dim}        Interactive wizard to link Tasks ↔ Projects ↔ Goals${C.reset}`);
     
     console.log(`  ${C.bold}${C.cyan}--- Focus & Habits ---${C.reset}`);
+    console.log(`  ${C.white}widget${C.reset}${C.dim}         Launch the floating desktop timer widget${C.reset}`);
     console.log(`  ${C.white}start 2${C.reset}${C.dim}        Start Pomodoro for task #2 (or 'now' for task #1)${C.reset}`);
     console.log(`  ${C.white}done 2${C.reset}${C.dim}         Mark task #2 as complete${C.reset}`);
     console.log(`  ${C.white}status${C.reset}${C.dim}         Check active Pomodoro (alias: 'p')${C.reset}`);
@@ -394,7 +395,7 @@ async function startShell() {
         'finish', 'cancel', 'break', 'repeat', 'now', 'capture',
         'habits', 'habit log', 'habit miss', 'ask', 'do', 'today', 
         'projects', 'goals', 'map', 'connect', 'schedule', 
-        'journal', 'eod', 'daily review', 'stats', 'remember',
+        'journal', 'eod', 'daily review', 'stats', 'remember', 'widget',
         '/help', '/quit', '/clear', '/history', '/exit',
       ];
       const hits = commands.filter(c => c.startsWith(line.toLowerCase()));

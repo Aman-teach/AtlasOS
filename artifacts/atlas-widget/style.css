@@ -1,0 +1,135 @@
+body {
+  margin: 0;
+  padding: 0;
+  font-family: 'Inter', sans-serif;
+  overflow: hidden;
+  background-color: rgba(18, 18, 18, 0.95);
+  color: #fff;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+
+.widget-container {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  box-sizing: border-box;
+}
+
+.drag-handle {
+  height: 24px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.drag-handle::after {
+  content: '';
+  width: 40px;
+  height: 4px;
+  background: rgba(255,255,255,0.2);
+  border-radius: 2px;
+  position: absolute;
+}
+
+.close-app-btn {
+  position: absolute;
+  right: 6px;
+  top: 4px;
+  width: 16px;
+  height: 16px;
+  font-size: 10px;
+  padding: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: rgba(255,255,255,0.4);
+  -webkit-app-region: no-drag;
+}
+.close-app-btn:hover {
+  background: rgba(255,60,60,0.8);
+  color: white;
+}
+
+.content {
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  flex: 1;
+}
+
+.icon {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 15px;
+  box-shadow: 0 0 10px currentColor;
+}
+
+.icon.idle { color: #555; background: #555; box-shadow: none; }
+.icon.focus { color: #00ff88; background: #00ff88; }
+.icon.break { color: #00d0ff; background: #00d0ff; }
+
+.info {
+  flex: 1;
+}
+
+h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #e0e0e0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 120px;
+}
+
+.timer {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #fff;
+  margin-top: 2px;
+}
+
+.controls {
+  display: flex;
+  gap: 8px;
+  -webkit-app-region: no-drag;
+}
+
+button {
+  background: rgba(255, 255, 255, 0.1);
+  border: none;
+  color: #fff;
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+button:hover {
+  background: rgba(255, 255, 255, 0.2);
+  transform: translateY(-2px);
+}
+
+#btn-finish:hover {
+  background: rgba(0, 255, 136, 0.2);
+  color: #00ff88;
+}
+
+#btn-cancel:hover {
+  background: rgba(255, 60, 60, 0.2);
+  color: #ff3c3c;
+}
