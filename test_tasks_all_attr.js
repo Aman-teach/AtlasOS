@@ -10,7 +10,7 @@ async function check() {
     if (res.ok) {
         const data = await res.json();
         console.log("Tasks Attributes:");
-        console.log(JSON.stringify(data.attributes.map(a => `${a.key} (${a.type}, required: ${a.required})`), null, 2));
+        console.log(JSON.stringify(data.attributes.map(a => `${a.key} (${a.type}, required: , array: ${a.required})`), null, 2));
     }
     
     const resP = await fetch(`${BASE_URL}/databases/${DB}/collections/projects`, {

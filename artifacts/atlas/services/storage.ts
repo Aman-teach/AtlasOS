@@ -736,31 +736,63 @@ export const deleteFocusSession = async (id: string): Promise<void> => {
 };
 export const getReviews = async (): Promise<Review[]> => {
   try {
-    const raw = await AsyncStorage.getItem(`@atlas:${_uid}:reviews`);
-    if (!raw) {
-      // Fallback: migrate old journals to reviews if needed, though they were stubbed.
-      return [];
-    }
-    return JSON.parse(raw);
+    const res = await databases.listDocuments(DATABASE_ID, 'reviews', [Query.limit(500), Query.orderDesc('$createdAt')]);
+    return res.documents.map(d => ({
+        id: d.$id,
+        type: d.type,
+        date: d.date,
+        periodStart: d.periodStart,
+        periodEnd: d.periodEnd,
+        title: d.title,
+        atlasRecap: d.atlasRecap,
+        journalContent: d.journalContent,
+        aiAnalysis: d.aiAnalysis,
+        status: d.status,
+        mood: d.mood,
+        draftLessons: [],
+        draftGoals: [],
+        createdAt: d.$createdAt
+    })) as Review[];
   } catch { return []; }
 };
 
 export const addReview = async (r: Omit<Review, 'id' | 'createdAt'>): Promise<Review> => {
-  const review: Review = { ...r, id: genId(), createdAt: new Date().toISOString() };
-  const reviews = await getReviews();
-  await AsyncStorage.setItem(`@atlas:${_uid}:reviews`, JSON.stringify([...reviews, review]));
-  return review;
+  const doc = await databases.createDocument(DATABASE_ID, 'reviews', genId(), {
+      type: r.type,
+      date: r.date,
+      periodStart: r.periodStart,
+      periodEnd: r.periodEnd,
+      title: r.title || '',
+      atlasRecap: r.atlasRecap || '',
+      journalContent: r.journalContent || '',
+      aiAnalysis: r.aiAnalysis || '',
+      status: r.status || 'approved',
+      mood: r.mood || 3
+  }, getUserPerms());
+  
+  return { ...r, id: doc.$id, draftLessons: [], draftGoals: [], createdAt: doc.$createdAt } as Review;
 };
 
 export const updateReview = async (id: string, updates: Partial<Review>): Promise<void> => {
-  const reviews = await getReviews();
-  const next = reviews.map(r => r.id === id ? { ...r, ...updates } : r);
-  await AsyncStorage.setItem(`@atlas:${_uid}:reviews`, JSON.stringify(next));
+  const payload: any = {};
+  if (updates.type !== undefined) payload.type = updates.type;
+  if (updates.date !== undefined) payload.date = updates.date;
+  if (updates.periodStart !== undefined) payload.periodStart = updates.periodStart;
+  if (updates.periodEnd !== undefined) payload.periodEnd = updates.periodEnd;
+  if (updates.title !== undefined) payload.title = updates.title;
+  if (updates.atlasRecap !== undefined) payload.atlasRecap = updates.atlasRecap;
+  if (updates.journalContent !== undefined) payload.journalContent = updates.journalContent;
+  if (updates.aiAnalysis !== undefined) payload.aiAnalysis = updates.aiAnalysis;
+  if (updates.status !== undefined) payload.status = updates.status;
+  if (updates.mood !== undefined) payload.mood = updates.mood;
+  
+  if (Object.keys(payload).length > 0) {
+      await databases.updateDocument(DATABASE_ID, 'reviews', id, payload);
+  }
 };
 
 export const deleteReview = async (id: string): Promise<void> => {
-  const reviews = await getReviews();
-  await AsyncStorage.setItem(`@atlas:${_uid}:reviews`, JSON.stringify(reviews.filter(r => r.id !== id)));
+  await databases.deleteDocument(DATABASE_ID, 'reviews', id);
 };
 
 export const getDailyPlan = async () => null;

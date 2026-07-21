@@ -1,0 +1,22 @@
+{
+  "name": "atlas-cli",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "atlas": "./src/index.js",
+    "atlas-shell": "./src/shell.js"
+  },
+  "scripts": {
+    "start": "node ./src/index.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@clack/prompts": "^1.7.0",
+    "@inquirer/prompts": "^8.5.2",
+    "enquirer": "^2.4.1",
+    "node-notifier": "^10.0.1"
+  }
+}
