@@ -203,8 +203,10 @@ function handleSlashCommand(input) {
 
     console.log(`  ${C.bold}${C.brightGreen}Atlas Commands${C.reset} ${C.dim}(Type without "atlas" prefix)${C.reset}`);
     
-    console.log(`  ${C.bold}${C.cyan}--- Tasks & Planning ---${C.reset}`);
-    console.log(`  ${C.white}today${C.reset}${C.dim}          See your daily dashboard (tasks, habits, focus)${C.reset}`);
+    console.log(`  ${C.bold}${C.cyan}--- Overview & Planning ---${C.reset}`);
+    console.log(`  ${C.white}monitor${C.reset}${C.dim}        Live updating dashboard with clock and upcoming events${C.reset}`);
+    console.log(`  ${C.white}calendar${C.reset}${C.dim}       View timeline of tasks and Google Calendar events (alias: 'cal')${C.reset}`);
+    console.log(`  ${C.white}today${C.reset}${C.dim}          Your daily briefing: habits, tasks, and overdue items${C.reset}`);
     console.log(`  ${C.white}tasks${C.reset}${C.dim}          List and interactively manage your todo tasks${C.reset}`);
     console.log(`  ${C.white}schedule${C.reset}${C.dim}       Plan your day with time-blocking${C.reset}`);
     console.log(`  ${C.white}projects${C.reset}${C.dim}       List projects and drill down into tasks${C.reset}`);
@@ -394,8 +396,8 @@ async function startShell() {
         'tasks', 'start', 'done', 'complete', 'status', 'watch',
         'finish', 'cancel', 'break', 'repeat', 'now', 'capture',
         'habits', 'habit log', 'habit miss', 'ask', 'do', 'today', 
-        'projects', 'goals', 'map', 'connect', 'schedule', 
-        'journal', 'eod', 'daily review', 'stats', 'remember', 'widget',
+        'projects', 'goals', 'map', 'connect', 'schedule', 'calendar', 'calender', 'cal',
+        'journal', 'eod', 'daily review', 'stats', 'remember', 'widget', 'monitor', 'live',
         '/help', '/quit', '/clear', '/history', '/exit',
       ];
       const hits = commands.filter(c => c.startsWith(line.toLowerCase()));

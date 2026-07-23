@@ -130,7 +130,7 @@ export function TimelineView({ sidebarWidth = 320 }: { sidebarWidth?: number }) 
     <View style={styles.calendarContainer}>
       <View style={styles.sectionHeader}>
         <Calendar size={16} color={colors.primary} />
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Today's Timeline</Text>
+        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Chronology</Text>
       </View>
       
       <View style={[styles.segmentContainer, { borderColor: colors.border }]}>

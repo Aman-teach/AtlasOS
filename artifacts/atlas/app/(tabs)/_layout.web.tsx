@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Tabs, Redirect } from 'expo-router';
-import { ActivityIndicator, View, Pressable, Platform } from 'react-native';
+import { ActivityIndicator, View, Pressable, Platform, useWindowDimensions } from 'react-native';
 import { CustomSidebar } from '@/components/CustomSidebar.web';
 import { RightSidebar } from '@/components/RightSidebar.web';
 import { useAuth } from '@/context/AuthContext';
@@ -8,14 +8,25 @@ import { Menu, MoreHorizontal } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 
 function TabsLayout() {
-  const [isCollapsed, setIsCollapsed] = useState(false);
-  const [isRightCollapsed, setIsRightCollapsed] = useState(false);
-  const [rightWidth, setRightWidth] = useState(320);
+  const { width: windowWidth } = useWindowDimensions();
+  const [isCollapsed, setIsCollapsed] = useState(windowWidth < 800);
+  const [isRightCollapsed, setIsRightCollapsed] = useState(windowWidth < 1200);
+  const [rightWidth, setRightWidth] = useState(380);
   const [isResizing, setIsResizing] = useState(false);
   const colors = useColors();
 
+  // Auto-collapse on resize
+  useEffect(() => {
+    if (windowWidth < 1200) setIsRightCollapsed(true);
+    if (windowWidth < 800) setIsCollapsed(true);
+  }, [windowWidth]);
+
+  // Use 0 margin on smaller screens so the sidebars float over the content like drawers
+  const leftMargin = (isCollapsed || windowWidth < 800) ? 0 : 272;
+  const rightMargin = (isRightCollapsed || windowWidth < 1200) ? 0 : rightWidth + 32;
+
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, backgroundColor: colors.background, overflow: 'hidden' }}>
       <Tabs
         tabBar={(props) => (
           <CustomSidebar 
@@ -28,8 +39,8 @@ function TabsLayout() {
           headerShown: false,
           animation: 'shift',
           sceneStyle: { 
-            marginLeft: isCollapsed ? 0 : 272, // 16 margin + 240 width + 16 padding
-            marginRight: isRightCollapsed ? 0 : rightWidth,
+            marginLeft: leftMargin,
+            marginRight: rightMargin,
             transition: isResizing ? 'none' : 'margin 0.3s cubic-bezier(0.25, 1, 0.5, 1)' 
           } as any
         }}

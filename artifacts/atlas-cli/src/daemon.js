@@ -11,6 +11,9 @@ const rootDir = process.argv[2];
 if (!rootDir) process.exit(1);
 
 const pomodoroFile = path.join(rootDir, '.atlas-pomodoro.json');
+const calendarFile = path.join(rootDir, '.atlas-calendar-cache.json');
+
+const notifiedEvents = new Set();
 
 function check() {
   if (!fs.existsSync(pomodoroFile)) {
@@ -29,6 +32,30 @@ function check() {
 
   const endsAt = new Date(state.endsAt).getTime();
   const now = Date.now();
+
+  // Check Calendar Cache
+  if (fs.existsSync(calendarFile)) {
+    try {
+      const gcalEvents = JSON.parse(fs.readFileSync(calendarFile, 'utf8'));
+      for (const e of gcalEvents) {
+        const startTimeStr = e.start?.dateTime;
+        if (!startTimeStr) continue;
+        const startTime = new Date(startTimeStr).getTime();
+        const diffMins = (startTime - now) / 60000;
+        
+        // Notify if it's within 10 minutes and hasn't been notified yet
+        if (diffMins > 0 && diffMins <= 10 && !notifiedEvents.has(e.id)) {
+          notifiedEvents.add(e.id);
+          notifier.notify({
+            title: '📅 Upcoming Calendar Event',
+            message: `Starts in ${Math.round(diffMins)} mins: ${e.summary}`,
+            sound: true,
+            wait: false
+          });
+        }
+      }
+    } catch(err) {}
+  }
 
   if (now >= endsAt) {
     // Timer is done! Send a notification

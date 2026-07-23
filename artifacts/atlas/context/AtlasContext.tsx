@@ -3,7 +3,7 @@ import { Platform } from 'react-native';
 import type {
   Task, Project, Goal, Capture, Memory, FocusSession,
   JournalEntry, DailyPlan, ChatMessage, LifeArea, ExtractedTask, ExtractedMemory, Tag, DailyDirective,
-  Review, DraftLesson, DraftGoal, Habit, HabitLog, ReviewType
+  Review, DraftLesson, DraftTask, Habit, HabitLog, ReviewType
 } from '@/types/atlas';
 import * as storage from '@/services/storage';
 import { useAuth } from './AuthContext';
@@ -109,7 +109,7 @@ interface AtlasContextType {
   fetchDailyBrief: () => Promise<string>;
   generateAtlasRecap: (dateStr: string, reviewType?: ReviewType) => Promise<string>;
   generateGuidedQuestion: (journal: string) => Promise<string[]>;
-  draftReflectionInsights: (journal: string, dateStr: string, reviewType?: ReviewType) => Promise<{ analysis: string, lessons: DraftLesson[], goals: DraftGoal[] }>;
+  draftReflectionInsights: (journal: string, dateStr: string, reviewType?: ReviewType) => Promise<{ analysis: string, lessons: DraftLesson[], tasks: DraftTask[] }>;
   globalTimer: GlobalTimer;
   setGlobalTimer: React.Dispatch<React.SetStateAction<GlobalTimer>>;
   startGlobalTimer: (taskId: string, plannedMin: number) => Promise<void>;
@@ -1669,9 +1669,9 @@ ${ATLAS_WRITING_SOUL}`;
     return `You completed ${periodTasks.length} task(s) and did ${periodFocus.length} focus session(s) this ${reviewType}. Good forward momentum.`;
   };
 
-  const draftReflectionInsights = async (journal: string, dateStr: string, reviewType: ReviewType = 'daily'): Promise<{ analysis: string, lessons: DraftLesson[], goals: DraftGoal[] }> => {
+  const draftReflectionInsights = async (journal: string, dateStr: string, reviewType: ReviewType = 'daily'): Promise<{ analysis: string, lessons: DraftLesson[], tasks: DraftTask[] }> => {
     try {
-      const prompt = `Based on this ${reviewType} journal entry: "${journal}", provide a brief emotional/psychological analysis (patterns, whether they are winning/struggling, etc in 1-2 sentences). Also extract 1 actionable lesson and 1 potential next goal. Return EXACTLY JSON format: { "analysis": "...", "lessons": [{ "id": "l1", "content": "..." }], "goals": [{ "id": "g1", "title": "...", "lifeAreaId": "..." }] }\n\n${ATLAS_WRITING_SOUL}`;
+      const prompt = `Based on this ${reviewType} journal entry: "${journal}", provide a brief emotional/psychological analysis (patterns, whether they are winning/struggling, etc in 1-2 sentences). Also extract 1 actionable lesson and 2-3 specific, actionable tasks the user can do over the next 48 hours to improve. Return EXACTLY JSON format: { "analysis": "...", "lessons": [{ "id": "l1", "content": "..." }], "tasks": [{ "id": "t1", "title": "...", "priority": "high", "lifeAreaId": "..." }] }\n\n${ATLAS_WRITING_SOUL}`;
       const aiResponse = await generateAiResponse([{ role: 'user', content: prompt }], undefined, true);
       if (aiResponse && aiResponse.content) {
         try {
@@ -1685,7 +1685,7 @@ ${ATLAS_WRITING_SOUL}`;
     } catch {}
     
     // Fallback
-    return { analysis: "You're doing great, keep going.", lessons: [], goals: [] };
+    return { analysis: "You're doing great, keep going.", lessons: [], tasks: [] };
   };
 
   // ─── Habits & Logs ──────────────────────────────────────────

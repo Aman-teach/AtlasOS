@@ -28,34 +28,15 @@ function AnimatedSidebarItem({
   const animStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   const handle = () => {
-    scale.value = withSpring(0.95, { damping: 15 }, () => { scale.value = withSpring(1); });
+    scale.value = withTiming(0.97, { duration: 100 }, () => { scale.value = withTiming(1, { duration: 150 }); });
     onPress();
   };
 
-  const iconColor = isActive ? colors.primary : colors.mutedForeground;
-  const bgColor = isActive ? colors.primary + '15' : 'transparent';
+  const iconColor = isActive ? colors.primaryForeground : colors.mutedForeground;
+  const bgColor = isActive ? colors.primary : 'transparent';
 
   return (
     <Pressable onPress={handle} style={[styles.itemWrapper, { backgroundColor: bgColor }]}>
-      {isActive && (
-        <Animated.View 
-          style={{
-            position: 'absolute',
-            left: 0,
-            top: 10,
-            bottom: 10,
-            width: 3,
-            borderTopRightRadius: 4,
-            borderBottomRightRadius: 4,
-            backgroundColor: colors.primary,
-            shadowColor: colors.primary,
-            shadowOpacity: 0.8,
-            shadowRadius: 10,
-            shadowOffset: { width: 0, height: 0 },
-            ...(Platform.OS === 'web' ? { boxShadow: `0 0 12px ${colors.primary}` } : {}) as any
-          }}
-        />
-      )}
       <Animated.View style={[styles.itemInner, animStyle]}>
         <tab.Icon size={20} color={iconColor} strokeWidth={isActive ? 2.5 : 2} />
         <Text style={[styles.label, { color: iconColor, fontWeight: isActive ? '600' : '500' }]}>{tab.label}</Text>
@@ -78,13 +59,12 @@ export function CustomSidebar({
         styles.container, 
         { 
           backgroundColor: Platform.OS === 'web' ? colors.background + 'B3' : colors.background, // B3 is 70% opacity
-          borderColor: colors.border + '60',
+          borderColor: colors.foreground + '15', // Darker adaptive border
           transform: [{ translateX: isCollapsed ? -300 : 0 }],
           ...(Platform.OS === 'web' ? { 
             transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
             backdropFilter: 'blur(24px)',
             WebkitBackdropFilter: 'blur(24px)',
-            boxShadow: '0 8px 32px rgba(0,0,0,0.08)',
           } : {}) as any,
         }
       ]}
@@ -96,10 +76,13 @@ export function CustomSidebar({
               <Text style={{ fontFamily: 'Inter_400Regular', color: colors.foreground }}>Atlas</Text>
               <Text style={{ fontFamily: 'Inter_600SemiBold', color: colors.primary }}>OS</Text>
             </Text>
-            <Text style={[styles.subheadline, { color: colors.mutedForeground }]}>Personal Intelligence</Text>
+            <Text style={[styles.subheadline, { color: colors.mutedForeground }]}>Cognitive Engine</Text>
           </View>
-          <Pressable onPress={onToggle} style={styles.collapseBtn}>
-            <ChevronLeft size={20} color={colors.mutedForeground} />
+          <Pressable onPress={onToggle} style={({ pressed }) => [
+            styles.collapseBtn, 
+            { backgroundColor: pressed ? colors.border : colors.secondary }
+          ]}>
+            <ChevronLeft size={18} color={colors.foreground} />
           </Pressable>
         </View>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
@@ -174,8 +157,11 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   collapseBtn: {
-    padding: 4,
+    padding: 8,
+    borderRadius: 8,
     marginTop: 2,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   navContainer: {
     gap: 8,

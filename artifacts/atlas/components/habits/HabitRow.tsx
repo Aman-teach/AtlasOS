@@ -28,7 +28,7 @@ export const HabitRow = React.memo(function HabitRow({ habit, logStatus, current
     
   const cardBorderColor = isLogged 
     ? (isMissed ? (colors.destructive || '#FF3B30') + '40' : colorStr + '40') 
-    : colors.border;
+    : colors.foreground + '10';
 
   return (
     <Pressable 

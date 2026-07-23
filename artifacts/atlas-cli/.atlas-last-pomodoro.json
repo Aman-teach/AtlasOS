@@ -1,14 +1,14 @@
 {
   "type": "focus",
-  "taskId": "6a5c1f9a003b7fe214eb",
-  "taskTitle": "Edit Vidhi's last reel for this week",
-  "area": "Business",
+  "taskId": "6a615a67e28c225482bd",
+  "taskTitle": "Do a quick audit about agency and finding my strength and weakness",
+  "area": "-",
   "priority": "high",
-  "plannedMin": 50,
-  "startedAt": "2026-07-21T04:04:01.941Z",
-  "endsAt": "2026-07-21T04:54:01.941Z",
+  "plannedMin": 45,
+  "startedAt": "2026-07-23T00:04:00.269Z",
+  "endsAt": "2026-07-23T00:49:00.269Z",
   "completeOnFinish": false,
-  "sessionStr": " [Session 2/3]",
-  "actualMin": 1,
-  "finishedAt": "2026-07-21T04:04:19.386Z"
+  "sessionStr": " [Session 1/1]",
+  "actualMin": 23,
+  "finishedAt": "2026-07-23T00:26:52.940Z"
 }

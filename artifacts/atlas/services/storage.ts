@@ -750,7 +750,7 @@ export const getReviews = async (): Promise<Review[]> => {
         status: d.status,
         mood: d.mood,
         draftLessons: [],
-        draftGoals: [],
+        draftTasks: [],
         createdAt: d.$createdAt
     })) as Review[];
   } catch { return []; }
@@ -770,7 +770,7 @@ export const addReview = async (r: Omit<Review, 'id' | 'createdAt'>): Promise<Re
       mood: r.mood || 3
   }, getUserPerms());
   
-  return { ...r, id: doc.$id, draftLessons: [], draftGoals: [], createdAt: doc.$createdAt } as Review;
+  return { ...r, id: doc.$id, draftLessons: [], draftTasks: [], createdAt: doc.$createdAt } as Review;
 };
 
 export const updateReview = async (id: string, updates: Partial<Review>): Promise<void> => {

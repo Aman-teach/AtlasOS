@@ -121,7 +121,6 @@ export const TaskCard = React.memo(function TaskCard({ task, tags = [], onComple
         backgroundColor: '#FFFFFF', // Clean white background for cards
         borderColor: colors.border,
         opacity: isDone ? 0.5 : 1,
-        ...UI.shadow.card,
       }]}
     >
       <AnimatedPressable onPress={handleComplete} style={styles.checkBtn} hitSlop={8} scaleTo={0.8} haptic>
@@ -155,17 +154,33 @@ export const TaskCard = React.memo(function TaskCard({ task, tags = [], onComple
           </Text>
           <View style={styles.meta}>
             {tags.map(tag => (
-              <View key={tag.id} style={[styles.badge, { backgroundColor: tag.color + '20' }]}>
+              <Pressable key={tag.id} style={({ pressed }) => [
+                styles.badge, 
+                { 
+                  backgroundColor: pressed ? tag.color + '40' : tag.color + '25', 
+                  borderColor: tag.color + '60', 
+                  borderWidth: 1,
+                  transform: [{ scale: pressed ? 0.95 : 1 }]
+                }
+              ]}>
                 <Text style={[styles.badgeText, { color: tag.color }]}>
                   {tag.name}
                 </Text>
-              </View>
+              </Pressable>
             ))}
-            <View style={[styles.badge, { backgroundColor: PRIORITY_COLOR[task.priority] + '15' }]}>
+            <Pressable style={({ pressed }) => [
+              styles.badge, 
+              { 
+                backgroundColor: pressed ? PRIORITY_COLOR[task.priority] + '40' : PRIORITY_COLOR[task.priority] + '25', 
+                borderColor: PRIORITY_COLOR[task.priority] + '60', 
+                borderWidth: 1,
+                transform: [{ scale: pressed ? 0.95 : 1 }]
+              }
+            ]}>
               <Text style={[styles.badgeText, { color: PRIORITY_COLOR[task.priority] }]}>
                 {PRIORITY_LABEL[task.priority]}
               </Text>
-            </View>
+            </Pressable>
             {task.estimateMin ? (
               <View style={styles.estimate}>
                 <Clock size={11} color={colors.mutedForeground} strokeWidth={2} />
@@ -247,9 +262,9 @@ const styles = StyleSheet.create({
   title: { lineHeight: 20 },
   meta: { flexDirection: 'row', flexWrap: 'wrap', gap: UI.spacing.xs, alignItems: 'center' },
   badge: {
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 4,
-    borderRadius: 6,
+    borderRadius: 20,
   },
   badgeText: { fontSize: Fonts.Size.meta - 2, fontFamily: Fonts.Body.semiBold, letterSpacing: 0.2 },
   estimate: { flexDirection: 'row', alignItems: 'center', gap: 4 },

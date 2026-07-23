@@ -286,16 +286,16 @@ export default function HomeScreen() {
         <UsableHours dayStartTime={dayStartTime!} dayEndTime={dayEndTime!} colors={colors} />
 
         {/* Atlas Brief */}
-        <Animated.View entering={FadeInUp.delay(50).springify()} style={{ borderRadius: UI.radius + 4, backgroundColor: colors.card, elevation: 4, shadowColor: colors.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 24, borderWidth: 1, borderColor: colors.primary + '30' }}>
+        <Animated.View entering={FadeInUp.delay(50).springify()} style={{ borderRadius: UI.radius + 4, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.primary + '30' }}>
           <View style={{ borderRadius: UI.radius + 3, overflow: 'hidden' }}>
             <LinearGradient colors={[colors.primary + '15', colors.background]} style={StyleSheet.absoluteFill} />
-            <BlurView intensity={Platform.OS === 'ios' ? 40 : 100} tint={colors.background === '#000000' ? 'dark' : 'light'} style={[styles.briefCard, { backgroundColor: 'transparent', borderColor: 'transparent', shadowOpacity: 0, elevation: 0 }]}>
+            <BlurView intensity={Platform.OS === 'ios' ? 40 : 100} tint={colors.background === '#000000' ? 'dark' : 'light'} style={[styles.briefCard, { backgroundColor: 'transparent', borderColor: colors.border, borderWidth: 1, shadowOpacity: 0, elevation: 0 }]}>
             <View style={styles.briefHeader}>
               <View style={[styles.atlasAvatar, { backgroundColor: colors.primary }]}>
                 <Text style={[styles.atlasAvatarText, { color: colors.primaryForeground }]}>A</Text>
               </View>
-              <Text style={[styles.briefLabel, { color: colors.primary, fontFamily: Fonts.Heading.semiBold, letterSpacing: 0.5 }]}>
-                ATLAS COMMAND CENTER
+              <Text style={{ fontFamily: Fonts.Body.bold, fontSize: 11, letterSpacing: 1, color: colors.mutedForeground, textTransform: 'uppercase' }}>
+                Atlas Intelligence Brief
               </Text>
             </View>
             
@@ -305,7 +305,7 @@ export default function HomeScreen() {
                 style={[styles.directiveBox, { backgroundColor: colors.craftColor + '15', borderColor: colors.craftColor + '30', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
               >
                 <View>
-                  <Text style={[styles.directiveLabel, { color: colors.craftColor }]}>DAILY DIGEST</Text>
+                  <Text style={[styles.directiveLabel, { color: colors.craftColor }]}>COGNITIVE SUMMARY</Text>
                   <Text style={[styles.directiveText, { color: colors.foreground, marginTop: 4 }]}>Your personalized daily digest is prepared.</Text>
                 </View>
                 <ChevronRight size={20} color={colors.craftColor} />
@@ -377,11 +377,17 @@ export default function HomeScreen() {
                 {lifeAreas.map(area => {
                   const areaColor = getAreaColor(area.name, colors);
                   return (
-                    <AnimatedPressable
+                    <Pressable
                       key={area.id}
                       onPress={() => router.push(`/life-area/${area.id}`)}
-                      style={[styles.areaChip, { backgroundColor: areaColor + '16', borderColor: areaColor + '35' }]}
-                      scaleTo={0.95}
+                      style={({ pressed }) => [
+                        styles.areaChip, 
+                        { 
+                          backgroundColor: pressed ? areaColor + '40' : areaColor + '25', 
+                          borderColor: areaColor + '60',
+                          transform: [{ scale: pressed ? 0.95 : 1 }]
+                        }
+                      ]}
                     >
                       <View style={[styles.areaStateDot, {
                         backgroundColor: area.state === 'momentum' ? colors.craftColor
@@ -391,7 +397,7 @@ export default function HomeScreen() {
                       <Text style={[styles.areaChipText, { color: areaColor, fontFamily: 'Inter_600SemiBold' }]}>
                         {area.name}
                       </Text>
-                    </AnimatedPressable>
+                    </Pressable>
                   );
                 })}
               </View>
@@ -581,10 +587,9 @@ export default function HomeScreen() {
                       <AnimatedPressable 
                         key={goal.id} 
                         onPress={() => router.push(`/life-area/${goal.lifeAreaId}`)}
-                        style={[styles.goalCard, { backgroundColor: colors.card, borderColor: laColor + '30', width: 240 }]}
+                        style={[styles.goalCard, { backgroundColor: '#FFFFFF', borderColor: colors.border, width: 240 }]}
                         scaleTo={0.97}
                       >
-                        <View style={[StyleSheet.absoluteFill, { backgroundColor: laColor, opacity: 0.06, borderRadius: UI.radius }]} pointerEvents="none" />
                         <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
                           <Text style={[styles.goalTitle, { color: colors.foreground, flex: 1 }]} numberOfLines={2}>{goal.title}</Text>
                         </View>
@@ -598,7 +603,7 @@ export default function HomeScreen() {
                         )}
                         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
                            {lifeArea && (
-                            <View style={[styles.laTag, { backgroundColor: laColor + '15', marginLeft: 0 }]}>
+                            <View style={[styles.laTag, { backgroundColor: laColor + '25', borderColor: laColor + '60', borderWidth: 1, marginLeft: 0 }]}>
                               <Text style={[styles.laTagText, { color: laColor }]}>{lifeArea.name}</Text>
                             </View>
                           )}
@@ -643,7 +648,7 @@ export default function HomeScreen() {
                     <View>
                       <Text style={[styles.projectTitle, { color: colors.foreground }]} numberOfLines={2}>{project.title}</Text>
                       {lifeArea && (
-                        <View style={[styles.laTag, { backgroundColor: laColor + '20', alignSelf: 'flex-start', marginTop: 6 }]}>
+                        <View style={[styles.laTag, { backgroundColor: laColor + '25', borderColor: laColor + '60', borderWidth: 1, alignSelf: 'flex-start', marginTop: 6 }]}>
                           <Text style={[styles.laTagText, { color: laColor }]}>{lifeArea.name}</Text>
                         </View>
                       )}
@@ -697,14 +702,10 @@ const styles = StyleSheet.create({
   doneBadgeText: { fontSize: 12, fontFamily: Fonts.Body.semiBold },
   briefCard: {
     borderRadius: UI.radius,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
+    borderColor: '#E2E8F0', // fallback, overridden by inline style
     padding: UI.padding.card,
     gap: UI.spacing.sm,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.06,
-    shadowRadius: 18,
-    elevation: 2,
     backgroundColor: '#FFFFFF',
   },
   briefHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -719,7 +720,7 @@ const styles = StyleSheet.create({
   sectionTitle: { fontSize: Fonts.Size.section },
   seeAll: { fontSize: Fonts.Size.body },
   areaRow: { flexDirection: 'row', gap: UI.spacing.sm, paddingRight: UI.padding.screen },
-  areaChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 8, borderWidth: 1 },
+  areaChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 20, borderWidth: 1 },
   areaStateDot: { width: 6, height: 6, borderRadius: 3 },
   areaChipText: { fontSize: Fonts.Size.meta },
   emptyState: { borderRadius: UI.radius, borderWidth: UI.border.width, padding: 24, alignItems: 'center', gap: 12, backgroundColor: '#FFFFFF' },
@@ -732,19 +733,19 @@ const styles = StyleSheet.create({
   directiveBox: { padding: 12, borderRadius: UI.radius - 4, borderWidth: UI.border.width, marginVertical: 8, gap: 4 },
   directiveLabel: { fontSize: 11, fontFamily: Fonts.Body.bold, letterSpacing: 0.5 },
   directiveText: { fontSize: Fonts.Size.body, fontFamily: Fonts.Body.medium, lineHeight: 20 },
-  goalCard: { padding: 12, borderRadius: UI.radius, borderWidth: UI.border.width, gap: 8, backgroundColor: '#FFFFFF', ...UI.shadow.card },
+  goalCard: { padding: 12, borderRadius: UI.radius, borderWidth: UI.border.width, gap: 8, backgroundColor: '#FFFFFF' },
   goalTitle: { fontSize: 14, fontFamily: Fonts.Body.semiBold, lineHeight: 18 },
   progressContainer: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  progressBar: { height: 6, borderRadius: 3, overflow: 'hidden', flex: 1 },
-  progressFill: { height: '100%', borderRadius: 3 },
+  progressBar: { height: 8, borderRadius: 4, overflow: 'hidden', flex: 1 },
+  progressFill: { height: '100%', borderRadius: 4 },
   progressText: { fontSize: 11, fontFamily: Fonts.Body.medium },
-  projectCard: { padding: 12, borderRadius: UI.radius, borderWidth: UI.border.width, width: 140, minHeight: 80, justifyContent: 'space-between', backgroundColor: '#FFFFFF', ...UI.shadow.card },
+  projectCard: { padding: 12, borderRadius: UI.radius, borderWidth: UI.border.width, width: 140, minHeight: 80, justifyContent: 'space-between', backgroundColor: '#FFFFFF' },
   projectTitle: { fontSize: 14, fontFamily: Fonts.Body.semiBold },
   projectDate: { fontSize: 11, marginTop: 4, fontFamily: Fonts.Body.regular },
   laTag: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 20,
     marginLeft: 6,
   },
   taskIcon: {
@@ -759,11 +760,6 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     borderWidth: 1,
     marginTop: 8,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 3,
   },
   laTagText: {
     fontSize: 10,

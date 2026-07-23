@@ -143,10 +143,12 @@ export interface DraftLesson {
   content: string;
 }
 
-export interface DraftGoal {
+export interface DraftTask {
   id: string;
   title: string;
+  priority?: TaskPriority;
   lifeAreaId?: string;
+  estimateMin?: number;
 }
 
 export interface Review {
@@ -160,7 +162,7 @@ export interface Review {
   journalContent: string;
   aiAnalysis?: string;
   draftLessons: DraftLesson[];
-  draftGoals: DraftGoal[];
+  draftTasks: DraftTask[];
   status: 'draft' | 'approved';
   mood?: number; // 1-5
   createdAt: string;

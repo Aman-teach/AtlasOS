@@ -9,7 +9,7 @@ import { TimelineView } from './TimelineView';
 export function RightSidebar({
   isCollapsed,
   onToggle,
-  width = 320,
+  width = 380,
   onWidthChange,
   onResizeStart,
   onResizeEnd
@@ -57,8 +57,8 @@ export function RightSidebar({
       onPanResponderMove: (evt, gestureState) => {
         // Dragging left (negative dx) increases width since sidebar is on the right
         const newWidth = initialWidth.current - gestureState.dx;
-        // Clamp width between 320 and 800
-        const clampedWidth = Math.min(Math.max(newWidth, 320), 800);
+        // Clamp width between 340 and 800
+        const clampedWidth = Math.min(Math.max(newWidth, 340), 800);
         
         // Update React state directly, layout CSS transitions are disabled
         if (onWidthChange) {
@@ -85,11 +85,15 @@ export function RightSidebar({
       style={[
         styles.container, 
         { 
-          backgroundColor: colors.background, 
-          borderLeftColor: colors.border,
+          backgroundColor: Platform.OS === 'web' ? colors.background + 'B3' : colors.background,
+          borderColor: colors.foreground + '15', // Darker adaptive border
           width: width,
-          transform: [{ translateX: isCollapsed ? width : 0 }],
-          ...(Platform.OS === 'web' ? { transition: 'transform 0.3s cubic-bezier(0.25, 1, 0.5, 1)' } : {}) as any,
+          transform: [{ translateX: isCollapsed ? width + 50 : 0 }],
+          ...(Platform.OS === 'web' ? { 
+            transition: 'transform 0.4s cubic-bezier(0.16, 1, 0.3, 1)',
+            backdropFilter: 'blur(24px)',
+            WebkitBackdropFilter: 'blur(24px)',
+          } : {}) as any,
         }
       ]}
     >
@@ -111,10 +115,13 @@ export function RightSidebar({
       
       <View style={styles.header}>
         <View style={styles.headerTop}>
-          <Pressable onPress={onToggle} style={styles.collapseBtn}>
-            <ChevronRight size={20} color={colors.mutedForeground} />
+          <Pressable onPress={onToggle} style={({ pressed }) => [
+            styles.collapseBtn, 
+            { backgroundColor: pressed ? colors.border : colors.secondary }
+          ]}>
+            <ChevronRight size={18} color={colors.foreground} />
           </Pressable>
-          <Text style={[styles.title, { color: colors.foreground }]}>Command Center</Text>
+          <Text style={[styles.title, { color: colors.foreground }]}>Active Telemetry</Text>
         </View>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
       </View>
@@ -125,17 +132,17 @@ export function RightSidebar({
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}>
           <View style={styles.sectionHeader}>
             <Activity size={16} color={colors.primary} />
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Daily Progress</Text>
+            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Execution Metrics</Text>
           </View>
           
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
             <View>
               <Text style={{ fontSize: 28, fontFamily: 'Inter_700Bold', color: colors.foreground }}>{completedToday}</Text>
-              <Text style={{ fontSize: 12, fontFamily: 'Inter_500Medium', color: colors.primary }}>Completed</Text>
+              <Text style={{ fontSize: 12, fontFamily: 'Inter_500Medium', color: colors.primary }}>Executed</Text>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
               <Text style={{ fontSize: 28, fontFamily: 'Inter_700Bold', color: colors.foreground }}>{totalToday}</Text>
-              <Text style={{ fontSize: 12, fontFamily: 'Inter_500Medium', color: colors.mutedForeground }}>Total Tasks</Text>
+              <Text style={{ fontSize: 12, fontFamily: 'Inter_500Medium', color: colors.mutedForeground }}>Objectives</Text>
             </View>
           </View>
           
@@ -157,7 +164,7 @@ export function RightSidebar({
 
         {/* ACTIVITY FEED */}
         <View style={styles.feedContainer}>
-          <Text style={[styles.feedTitle, { color: colors.mutedForeground }]}>Today's Activity</Text>
+          <Text style={[styles.feedTitle, { color: colors.mutedForeground }]}>Action Stream</Text>
           
           {activityFeed.length === 0 ? (
             <Text style={[styles.emptyFeed, { color: colors.mutedForeground }]}>No activity yet today. Get to work!</Text>
@@ -201,12 +208,14 @@ export function RightSidebar({
 const styles = StyleSheet.create({
   container: {
     position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    borderLeftWidth: 1,
-    paddingTop: 40,
+    top: 16,
+    right: 16,
+    bottom: 16,
+    borderWidth: 1,
+    borderRadius: 24,
+    paddingTop: 32,
     zIndex: 50,
+    overflow: 'hidden',
   },
   header: {
     marginBottom: 20,
@@ -219,8 +228,11 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   collapseBtn: {
-    padding: 4,
-    marginLeft: -4,
+    padding: 8,
+    borderRadius: 8,
+    marginRight: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   title: {
     fontSize: 16,

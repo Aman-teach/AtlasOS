@@ -13,6 +13,10 @@ export const C = {
   brightMagenta: '\x1b[95m',
   brightBlue: '\x1b[94m',
   gray: '\x1b[90m',
+  black: '\x1b[30m',
+  white: '\x1b[37m',
+  bgCyan: '\x1b[46m',
+  bgWhite: '\x1b[47m',
 };
 
 export function shortId(id) {

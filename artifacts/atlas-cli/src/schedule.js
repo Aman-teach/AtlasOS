@@ -1,6 +1,12 @@
 import * as p from '@clack/prompts';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { C } from './utils.js';
 import { listDocs, patchDoc } from './api.js';
+import { getCalendarEvents } from './calendar.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 function getTodayStr() {
   const d = new Date();
@@ -49,10 +55,26 @@ function parse12HourInput(timeStr) {
 }
 
 export async function showSchedule() {
-  const [allTasks, allSessions] = await Promise.all([
-    listDocs('tasks', ['limit(500)']).catch(() => []),
-    listDocs('focus_sessions', ['limit(100)']).catch(() => [])
-  ]);
+  let allTasks = [], allSessions = [], gcalEvents = [];
+  try {
+    [allTasks, allSessions, gcalEvents] = await Promise.all([
+      listDocs('tasks', ['limit(500)']).catch(() => []),
+      listDocs('focus_sessions', ['limit(100)']).catch(() => []),
+      getCalendarEvents().catch((e) => {
+        // Soft fail if calendar is disconnected
+        return [];
+      })
+    ]);
+    
+    // Save calendar cache for background daemon
+    if (gcalEvents.length > 0) {
+      fs.writeFileSync(
+        path.join(ROOT, '..', '.atlas-calendar-cache.json'), 
+        JSON.stringify(gcalEvents, null, 2)
+      );
+    }
+  } catch (e) {}
+  
   const todayStr = getTodayStr();
   
   const todayTasks = [];
@@ -102,11 +124,32 @@ export async function showSchedule() {
        };
   });
 
+  const formattedGcalEvents = gcalEvents.map(e => {
+    const startTime = e.start?.dateTime || e.start?.date || new Date().toISOString();
+    const endTime = e.end?.dateTime || e.end?.date;
+    let est = 30;
+    if (e.start?.dateTime && e.end?.dateTime) {
+      est = Math.round((new Date(e.end.dateTime).getTime() - new Date(e.start.dateTime).getTime()) / 60000);
+    }
+    return {
+      isCalendarEvent: true,
+      scheduledFor: startTime,
+      endTime: endTime,
+      title: e.summary || '(No Title)',
+      estimateMin: Math.max(15, est)
+    };
+  });
+
   while (true) {
-    const timelineItems = [...todayTasks, ...todaySessions].sort((a, b) => new Date(a.scheduledFor).getTime() - new Date(b.scheduledFor).getTime());
+    const timelineItems = [...todayTasks, ...todaySessions, ...formattedGcalEvents]
+      .sort((a, b) => new Date(a.scheduledFor).getTime() - new Date(b.scheduledFor).getTime());
 
     console.clear();
-    console.log(`\n${C.bold}${C.brightGreen}Atlas Daily Planner${C.reset} - ${todayStr}\n`);
+    const d = new Date();
+    const formattedDate = d.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+    
+    console.log(`\n${C.bold}${C.brightGreen}Atlas Daily Planner${C.reset} - ${formattedDate}`);
+    console.log(`  ${C.magenta}■ Calendar Event${C.reset}   ${C.cyan}■ Planned Task${C.reset}   ${C.brightBlue}■ Completed Session${C.reset}\n`);
 
     if (timelineItems.length === 0) {
       console.log(`${C.gray}No tasks scheduled or logged for today yet.${C.reset}\n`);
@@ -124,6 +167,8 @@ export async function showSchedule() {
         let est = 25;
         if (t.isLoggedSession) {
           est = t.estimateMin;
+        } else if (t.isCalendarEvent) {
+          est = t.estimateMin;
         } else {
           const extras = extractExtras(t.notes);
           est = extras.sessionCount && extras.sessionDurationMin ? extras.sessionCount * extras.sessionDurationMin : (extras.estimateMin || 25);
@@ -132,11 +177,28 @@ export async function showSchedule() {
         // 1 block per 15 mins
         const blocks = Math.max(1, Math.ceil(est / 15));
         const bar = '█'.repeat(blocks);
-        const barColor = t.isLoggedSession ? C.brightBlue : C.cyan;
-        const stateLabel = t.isLoggedSession ? `${C.brightBlue}✓ Logged${C.reset}` : `${C.gray}Planned${C.reset}`;
+        
+        let barColor = C.cyan;
+        let suffix = ` - ${C.gray}Planned${C.reset}`;
+        let timeDisplay = `[${est}m]`;
+        
+        if (t.isLoggedSession) {
+          barColor = C.brightBlue;
+          suffix = ` - ${C.brightBlue}✓ Logged${C.reset}`;
+        } else if (t.isCalendarEvent) {
+          barColor = C.magenta;
+          suffix = ` - ${C.magenta}Calendar${C.reset}`;
+          
+          if (t.endTime) {
+            const endParsed = parseTime(t.endTime);
+            if (endParsed) {
+              timeDisplay = `[${format12Hour(time.h, time.m).trim()} to ${format12Hour(endParsed.h, endParsed.m).trim()}]`;
+            }
+          }
+        }
         
         const timeFmt = format12Hour(time.h, time.m);
-        console.log(`  ${C.gray}│${C.reset} ${C.brightGreen}${timeFmt}${C.reset} ${barColor}${bar}${C.reset} ${t.title} ${C.gray}[${est}m] - ${stateLabel}`);
+        console.log(`  ${C.gray}│${C.reset} ${C.brightGreen}${timeFmt}${C.reset} ${barColor}${bar}${C.reset} ${t.title} ${C.gray}${timeDisplay}${C.reset}${suffix}`);
       }
       console.log();
     }

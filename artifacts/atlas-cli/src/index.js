@@ -13,6 +13,7 @@ import { C, shortId, formatTime, formatClock } from './utils.js';
 import { initApi, getTags } from './api.js';
 import { listProjects } from './projects.js';
 import { listGoals } from './goals.js';
+import { startMonitor } from './monitor.js';
 import { showGraphMap } from './map.js';
 import { connectWizard } from './connect.js';
 import { journalMenu, interactiveEod } from './journal.js';
@@ -60,8 +61,9 @@ async function main() {
   if (['projects', 'p'].includes(cmd) && args.length === 0) return listProjects(); // Check args.length to avoid conflict with `p` for pomodoroStatus if needed, or just map projects
   if (['projects'].includes(cmd)) return listProjects();
   if (['goals', 'g'].includes(cmd)) return listGoals();
-  if (['schedule', 'plan', 'planner'].includes(cmd)) return showSchedule();
+  if (['schedule', 'plan', 'planner', 'calendar', 'calender', 'cal'].includes(cmd)) return showSchedule();
   if (['stats', 'dashboard'].includes(cmd)) return showStats();
+  if (['monitor', 'live'].includes(cmd)) return startMonitor();
   if (['map', 'graph'].includes(cmd)) return showGraphMap();
   if (['connect', 'link'].includes(cmd)) return connectWizard();
   if (['journal', 'capture', 'brain'].includes(cmd)) return journalMenu(cfg);
@@ -199,7 +201,13 @@ async function executeIntent(intent, phrase) {
     case 'list_tasks': return listTasks();
     case 'list_projects': return listProjects();
     case 'list_goals': return listGoals();
-    case 'schedule': return showSchedule();
+    case 'schedule':
+    case 'plan':
+    case 'calendar':
+    case 'calender':
+    case 'cal': return showSchedule();
+    case 'monitor':
+    case 'live': return startMonitor();
     case 'stats': return showStats();
     case 'map': return showGraphMap();
     case 'connect': return connectWizard();

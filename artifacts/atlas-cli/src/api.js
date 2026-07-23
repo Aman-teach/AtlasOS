@@ -96,6 +96,11 @@ export async function deleteDoc(collection, id) {
 // Caching layer for fast CLI responses
 const cache = new Map();
 
+export async function getUserPrefs() {
+  const url = `${cfg.endpoint}/users/${cfg.userId}/prefs`;
+  return request(url);
+}
+
 export async function getLifeAreas() {
   if (cache.has('life_areas')) return cache.get('life_areas');
   const docs = await listDocs('life_areas', ['limit(100)']).catch(() => []);

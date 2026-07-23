@@ -9,14 +9,14 @@ import * as storage from '@/services/storage';
 import * as Haptics from 'expo-haptics';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { VoiceRecorder } from '@/components/reflect/VoiceRecorder';
-import { DraftLesson, DraftGoal, ReviewType } from '@/types/atlas';
+import { DraftLesson, DraftTask, ReviewType } from '@/types/atlas';
 
 export default function ReflectEntryScreen() {
   const { type } = useLocalSearchParams<{ type: string }>();
   const reviewType = (type as ReviewType) || 'daily';
   const colors = useColors();
   const insets = useSafeAreaInsets();
-  const { generateGuidedQuestion, draftReflectionInsights, refresh, generateAtlasRecap, tasks } = useAtlas();
+  const { generateGuidedQuestion, draftReflectionInsights, refresh, generateAtlasRecap, tasks, addTask } = useAtlas();
 
   const today = new Date().toISOString().slice(0, 10);
   const formattedDate = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -63,7 +63,8 @@ export default function ReflectEntryScreen() {
   
   const [draftAnalysis, setDraftAnalysis] = useState('');
   const [draftLessons, setDraftLessons] = useState<DraftLesson[]>([]);
-  const [draftGoals, setDraftGoals] = useState<DraftGoal[]>([]);
+  const [draftTasks, setDraftTasks] = useState<DraftTask[]>([]);
+  const [selectedTaskIds, setSelectedTaskIds] = useState<Set<string>>(new Set());
 
   const scrollViewRef = useRef<ScrollView>(null);
   const topPad = Platform.OS === 'web' ? 20 : insets.top;
@@ -159,10 +160,11 @@ export default function ReflectEntryScreen() {
     
     setIsProcessing(true);
     try {
-      const { analysis, lessons, goals } = await draftReflectionInsights(aggregateContext(), today, reviewType);
+      const { analysis, lessons, tasks } = await draftReflectionInsights(aggregateContext(), today, reviewType);
       setDraftAnalysis(analysis || '');
       setDraftLessons(lessons || []);
-      setDraftGoals(goals || []);
+      setDraftTasks(tasks || []);
+      setSelectedTaskIds(new Set((tasks || []).map(t => t.id)));
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (e) {
       console.error(e);
@@ -172,7 +174,7 @@ export default function ReflectEntryScreen() {
     }
   };
 
-  const commitReview = async (approvedLessons: DraftLesson[], approvedGoals: DraftGoal[]) => {
+  const commitReview = async (approvedLessons: DraftLesson[], approvedTasks: DraftTask[]) => {
     setIsProcessing(true);
     try {
       const finalContext = aggregateContext();
@@ -196,7 +198,7 @@ export default function ReflectEntryScreen() {
         journalContent: finalContext,
         aiAnalysis: draftAnalysis,
         draftLessons: approvedLessons,
-        draftGoals: approvedGoals,
+        draftTasks: approvedTasks,
         status: 'approved',
       });
 
@@ -204,8 +206,21 @@ export default function ReflectEntryScreen() {
         await storage.addMemory({ type: 'lesson', content: lesson.content, mode: 'identity', importance: 80, tags: ['lesson', 'reflection'] });
       }
 
-      for (const goal of approvedGoals) {
-        await storage.addGoal({ title: goal.title, targetDate: '', status: 'active', progress: 0, milestones: [], lifeAreaId: goal.lifeAreaId ?? 'mind' });
+      const scheduleDate = new Date();
+      scheduleDate.setDate(scheduleDate.getDate() + 1); // Tomorrow
+      const scheduledForStr = scheduleDate.toISOString().split('T')[0];
+
+      for (const t of approvedTasks) {
+        if (selectedTaskIds.has(t.id)) {
+          await addTask({ 
+            title: t.title, 
+            priority: t.priority || 'medium', 
+            scheduledFor: scheduledForStr, 
+            status: 'todo', 
+            leverageScore: 50,
+            lifeAreaId: t.lifeAreaId ?? 'mind' 
+          });
+        }
       }
 
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -260,15 +275,31 @@ export default function ReflectEntryScreen() {
                 </View>
               )}
 
-              {draftGoals.length > 0 && (
+              {draftTasks.length > 0 && (
                 <View style={[styles.draftCard, { borderColor: colors.businessColor + '40', backgroundColor: colors.businessColor + '10' }]}>
-                  <Text style={[styles.draftTitle, { color: colors.businessColor }]}>Proposed Goals</Text>
-                  {draftGoals.map((g, idx) => (
-                    <View key={idx} style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 8, marginTop: 12 }}>
-                      <Ionicons name="flag" size={18} color={colors.businessColor} style={{ marginTop: 2 }} />
-                      <Text style={{ color: colors.foreground, flex: 1, fontSize: 15, lineHeight: 22 }}>{g.title}</Text>
-                    </View>
-                  ))}
+                  <Text style={[styles.draftTitle, { color: colors.businessColor }]}>Proposed Tasks</Text>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 13, marginBottom: 8 }}>Select the tasks you want to commit to for the next 48 hours.</Text>
+                  {draftTasks.map((t) => {
+                    const isSelected = selectedTaskIds.has(t.id);
+                    return (
+                      <Pressable 
+                        key={t.id} 
+                        onPress={() => {
+                          setSelectedTaskIds(prev => {
+                            const next = new Set(prev);
+                            if (next.has(t.id)) next.delete(t.id);
+                            else next.add(t.id);
+                            return next;
+                          });
+                          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        }}
+                        style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginTop: 12 }}
+                      >
+                        <Ionicons name={isSelected ? "checkbox" : "square-outline"} size={22} color={isSelected ? colors.businessColor : colors.mutedForeground} />
+                        <Text style={{ color: colors.foreground, flex: 1, fontSize: 15, lineHeight: 22, opacity: isSelected ? 1 : 0.5 }}>{t.title}</Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
               )}
             </View>
@@ -485,7 +516,7 @@ export default function ReflectEntryScreen() {
         {draftAnalysis && (
            <View style={{ padding: 16, borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.background }}>
                <Pressable
-                 onPress={() => commitReview(draftLessons, draftGoals)}
+                 onPress={() => commitReview(draftLessons, draftTasks)}
                  disabled={isProcessing}
                  style={{ height: 52, paddingHorizontal: 24, borderRadius: 26, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}
                >
