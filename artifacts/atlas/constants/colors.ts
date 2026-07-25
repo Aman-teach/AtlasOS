@@ -1,18 +1,18 @@
 const colors = {
   light: {
     text: '#111111',
-    tint: '#4A6741', // Deep green accent
-    background: '#FAF8F5', // Soft warm beige
+    tint: '#638A57',
+    background: '#FAF8F5',
     foreground: '#111111',
     card: '#FFFFFF',
     cardForeground: '#111111',
-    primary: '#4A6741', // Deep green accent
+    primary: '#638A57',
     primaryForeground: '#FFFFFF',
-    secondary: '#F5F5F5', // 15% light gray surfaces
+    secondary: '#F5F5F5',
     secondaryForeground: '#333333',
     muted: '#F5F5F5',
     mutedForeground: '#777777',
-    accent: '#4A6741',
+    accent: '#638A57',
     accentForeground: '#FFFFFF',
     destructive: '#E03E3E',
     destructiveForeground: '#FFFFFF',

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   View, Text, ScrollView, Pressable, StyleSheet, TextInput,
-  Platform, Alert, AppState, Modal
+  Platform, Alert, AppState, Modal, useWindowDimensions
 } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
@@ -21,6 +21,8 @@ type TimerState = 'idle' | 'focus' | 'break' | 'done';
 
 export default function TaskDetailScreen() {
   const colors = useColors();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
   const insets = useSafeAreaInsets();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { tasks, lifeAreas, projects, tags, updateTask, completeTask, addFocusSession, deleteTask } = useAtlas();
@@ -223,8 +225,9 @@ export default function TaskDetailScreen() {
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       {/* Header */}
-      <View style={[styles.header, { paddingTop: topPad + 10, borderBottomColor: colors.border }]}>
-        <Pressable onPress={() => router.back()} hitSlop={8}>
+      <View style={{ alignItems: 'center' }}>
+        <View style={[styles.header, { width: '100%', maxWidth: isDesktop ? 800 : undefined, paddingTop: topPad + 10, borderBottomColor: colors.border }]}>
+          <Pressable onPress={() => router.back()} hitSlop={8}>
           <Ionicons name="arrow-back" size={22} color={colors.foreground} />
         </Pressable>
         <View style={styles.headerMeta}>
@@ -257,6 +260,7 @@ export default function TaskDetailScreen() {
             </View>
           )}
         </View>
+      </View>
       </View>
 
       {/* Delete Confirmation Modal */}
@@ -359,12 +363,13 @@ export default function TaskDetailScreen() {
       </Modal>
 
       <ScrollView
-        contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, gap: 24 }}
+        contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 40, alignItems: isDesktop ? 'center' : 'stretch' }}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Task title */}
-        <TextInput
+        <View style={{ width: '100%', maxWidth: isDesktop ? 800 : undefined, gap: 24 }}>
+          {/* Task title */}
+          <TextInput
           value={title}
           onChangeText={setTitle}
           onBlur={handleSaveTitle}
@@ -543,6 +548,7 @@ export default function TaskDetailScreen() {
             </View>
           )}
         </View>
+        </View>
       </ScrollView>
     </View>
   );
@@ -632,7 +638,7 @@ const styles = StyleSheet.create({
     width: '100%'
   },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  modalContent: { width: '100%', borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, padding: 24, alignItems: 'center' },
+  modalContent: { width: '100%', maxWidth: 420, borderRadius: 20, borderWidth: StyleSheet.hairlineWidth, padding: 24, alignItems: 'center' },
   modalIconWrap: { width: 64, height: 64, borderRadius: 32, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   modalTitle: { fontSize: 20, fontFamily: 'Inter_700Bold', marginBottom: 8, textAlign: 'center' },
   modalDesc: { fontSize: 14, fontFamily: 'Inter_400Regular', lineHeight: 20, textAlign: 'center', marginBottom: 20 },

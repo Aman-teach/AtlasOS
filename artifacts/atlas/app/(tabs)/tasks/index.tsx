@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Platform, Alert, Modal } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, TextInput, Platform, Alert, Modal, useWindowDimensions } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Search, Plus, Compass, Sun, Calendar, CalendarClock, CheckCircle, BarChart2, LucideIcon, FolderOpen } from 'lucide-react-native';
+import { Search, Plus, Sun, Calendar, CalendarClock, CheckCircle, BarChart2, LucideIcon, FolderOpen, AlertCircle, ChevronRight } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
+import { useAuth } from '@/context/AuthContext';
 import { useAtlas } from '@/context/AtlasContext';
 import { TaskListHeader } from '@/components/tasks/TaskListHeader';
 import { AnimatedPressable } from '@/components/AnimatedPressable';
@@ -12,8 +13,11 @@ import * as Haptics from 'expo-haptics';
 
 export default function TasksDirectoryScreen() {
   const colors = useColors();
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
   const insets = useSafeAreaInsets();
-  const { tags, tasks, addTag, deleteTag, completeTask, deleteTask } = useAtlas();
+  const { user } = useAuth();
+  const { tags, tasks, addTag, deleteTag, completeTask, deleteTask, focusSessions } = useAtlas();
   const [search, setSearch] = useState('');
   
   const [isCreatingTag, setIsCreatingTag] = useState(false);
@@ -38,38 +42,85 @@ export default function TasksDirectoryScreen() {
     if (filter === 'today') return activeTasks.filter(t => t.scheduledFor?.startsWith(todayStr)).length;
     if (filter === 'tomorrow') return activeTasks.filter(t => t.scheduledFor?.startsWith(tomorrowStr)).length;
     if (filter === 'planned') return activeTasks.filter(t => t.scheduledFor && t.scheduledFor > tomorrowStr).length;
+    if (filter === 'overdue') return activeTasks.filter(t => !t.scheduledFor || t.scheduledFor < todayStr).length;
     if (filter === 'completed') return tasks.filter(t => t.status === 'done').length;
     return 0;
   };
 
-  // Global Stats calculation
+  const todaysTasks = tasks
+    .filter(t => t.status !== 'done' && t.scheduledFor?.startsWith(todayStr))
+    .sort((a, b) => b.leverageScore - a.leverageScore);
+
+  const tomorrowTasks = tasks
+    .filter(t => t.status !== 'done' && t.scheduledFor?.startsWith(tomorrowStr))
+    .sort((a, b) => b.leverageScore - a.leverageScore);
+
+  const overdueTasks = tasks
+    .filter(t => t.status !== 'done' && (!t.scheduledFor || t.scheduledFor < todayStr))
+    .sort((a, b) => b.leverageScore - a.leverageScore);
+
   const activeTasks = tasks.filter(t => t.status !== 'done');
   const estimatedMinutes = activeTasks.reduce((sum, t) => sum + (t.estimateMin || 0), 0);
   const incompleteCount = activeTasks.length;
   const timeSpentMinutes = tasks.reduce((sum, t) => sum + (t.accumulatedFocusMin || 0), 0);
   const completedCount = tasks.filter(t => t.status === 'done').length;
 
-  const NavCard = ({ IconComponent, label, filter, color, route, fullWidth }: { IconComponent: LucideIcon, label: string, filter?: string, color: string, route?: string, fullWidth?: boolean }) => {
+  const hour = new Date().getHours();
+  const timeGreeting = hour < 12 ? 'Morning tasks' : hour < 17 ? 'Afternoon tasks' : 'Evening overview';
+  const firstName = user?.name ? user.name.split(' ')[0] : 'Explorer';
+
+  const todayDateStr = new Date().toDateString();
+  const todaysSessions = (focusSessions || []).filter(s => s.startedAt && new Date(s.startedAt).toDateString() === todayDateStr);
+  const totalFocusMin = todaysSessions.reduce((sum, s) => sum + (s.actualMin || 0), 0);
+  const focusHours = Math.floor(totalFocusMin / 60);
+  const focusMins = totalFocusMin % 60;
+
+  const getPromptText = () => {
+    let text = "";
+    
+    if (totalFocusMin > 0) {
+      if (focusHours > 0) {
+        text += `${focusHours}h ${focusMins}m focused today. `;
+      } else {
+        text += `${focusMins}m focused today. `;
+      }
+    }
+
+    if (todaysTasks.length > 0) {
+      text += `You have ${todaysTasks.length} task${todaysTasks.length > 1 ? 's' : ''} left`;
+    } else {
+      text += "You're all caught up";
+    }
+
+    if (overdueTasks.length > 0) {
+      text += `, and ${overdueTasks.length} overdue`;
+    }
+    
+    return text + ".";
+  };
+
+  const NavListItem = ({ IconComponent, label, filter, color, route }: { IconComponent: LucideIcon, label: string, filter?: string, color: string, route?: string }) => {
     const count = filter ? getCount(filter) : 0;
+    
     return (
       <AnimatedPressable 
-        style={[
-          styles.navCard, 
-          { backgroundColor: colors.card, borderColor: colors.border, width: fullWidth ? '100%' : '48%' }
-        ]} 
-        scaleTo={0.96}
+        style={[styles.navListCard, { backgroundColor: colors.card, borderColor: colors.border }]} 
+        scaleTo={0.98}
         onPress={() => {
           if (route) router.push(route as any);
           else router.push(`/(tabs)/tasks/list?filter=${filter}`);
         }}
       >
-        <View style={[styles.navCardIcon, { backgroundColor: color + '15' }]}>
-          <IconComponent size={24} color={color} strokeWidth={2} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={[styles.navListIcon, { backgroundColor: color + '15' }]}>
+            <IconComponent size={18} color={color} strokeWidth={2} />
+          </View>
+          <Text style={[styles.navListLabel, { color: colors.foreground }]}>{label}</Text>
         </View>
-        <Text style={[styles.navCardLabel, { color: colors.foreground }]}>{label}</Text>
-        {count > 0 ? (
-          <Text style={[styles.navCardCount, { color: colors.foreground }]}>{count}</Text>
-        ) : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {count > 0 && <Text style={[styles.navListCount, { color: colors.mutedForeground }]}>{count}</Text>}
+          <ChevronRight size={18} color={colors.border} />
+        </View>
       </AnimatedPressable>
     );
   };
@@ -106,96 +157,217 @@ export default function TasksDirectoryScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPad + 12, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }]}>
-        <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: 'Inter_600SemiBold' }]}>
-          Tasks
-        </Text>
-        <Pressable onPress={() => router.push('/stats')} hitSlop={10}>
-          <BarChart2 size={24} color={colors.primary} strokeWidth={2} />
-        </Pressable>
-      </View>
-
       <ScrollView 
-        contentContainerStyle={{ padding: 16, paddingBottom: 100 }}
+        contentContainerStyle={{ paddingBottom: 100, alignItems: 'center' }}
         showsVerticalScrollIndicator={false}
       >
-        <TaskListHeader 
-          estimatedMinutes={estimatedMinutes}
-          incompleteCount={incompleteCount}
-          timeSpentMinutes={timeSpentMinutes}
-          completedCount={completedCount}
-        />
-
-        <View style={[styles.searchContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          <Search size={20} color={colors.mutedForeground} strokeWidth={2} />
-          <TextInput 
-            placeholder="Search tasks..."
-            placeholderTextColor={colors.mutedForeground}
-            style={[styles.searchInput, { color: colors.foreground }]}
-            value={search}
-            onChangeText={setSearch}
-          />
-        </View>
-
-        {search.trim() ? (
-          <View style={{ gap: 0, marginTop: 8 }}>
-            {searchResults.length === 0 ? (
-              <Text style={{ color: colors.mutedForeground, textAlign: 'center', marginTop: 32, fontFamily: 'Inter_400Regular' }}>
-                No tasks found for "{search}"
+        <View style={{ width: '100%', maxWidth: isDesktop ? 1200 : undefined, padding: isDesktop ? 40 : 16 }}>
+          
+          <View style={[styles.header, { paddingTop: isDesktop ? 0 : topPad, alignItems: 'center', marginBottom: 48 }]}>
+            <Text style={{ color: colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: isDesktop ? 32 : 28, textAlign: 'center', lineHeight: 44, letterSpacing: -0.5 }}>
+              {timeGreeting}, {firstName}.{' '}
+              <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_500Medium' }}>
+                {getPromptText()}
               </Text>
-            ) : (
-              searchResults.map(task => {
-                const taskTags = tags.filter(tag => task.tagIds?.includes(tag.id));
-                return (
-                  <TaskCard
-                    key={task.id}
-                    task={task}
-                    tags={taskTags}
-                    onComplete={() => {
-                      if (task.status !== 'done') {
-                        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-                        completeTask(task.id);
-                      }
-                    }}
-                    onDelete={() => {
-                      Alert.alert('Delete Task', 'Are you sure?', [
-                        { text: 'Cancel', style: 'cancel' },
-                        { text: 'Delete', style: 'destructive', onPress: () => deleteTask(task.id) }
-                      ]);
-                    }}
-                    onPress={() => router.push(`/task/${task.id}`)}
-                    onFocus={() => router.push({ pathname: '/focus/[id]', params: { id: task.id, autoStart: '1' } })}
-                  />
-                );
-              })
-            )}
+            </Text>
           </View>
-        ) : (
-          <>
-            <View style={styles.grid}>
-              <NavCard IconComponent={FolderOpen} label="Projects" color={colors.businessColor} route="/(tabs)/tasks/plan" fullWidth />
-              <NavCard IconComponent={Sun} label="Today" filter="today" color={colors.craftColor} />
-              <NavCard IconComponent={Calendar} label="Tomorrow" filter="tomorrow" color={colors.businessColor} />
-              <NavCard IconComponent={CalendarClock} label="Planned" filter="planned" color={colors.primary} />
-              <NavCard IconComponent={Calendar} label="Calendar" color={colors.healthColor} route="/(tabs)/tasks/calendar" />
-              <NavCard IconComponent={CheckCircle} label="Completed" filter="completed" color={colors.mutedForeground} fullWidth />
+
+          <View style={{ width: '100%', gap: 32, flexDirection: isDesktop ? 'row' : 'column', alignItems: 'flex-start' }}>
+            
+            {/* LEFT COLUMN - MAIN CONTENT */}
+            <View style={{ flex: isDesktop ? 1 : undefined, width: '100%', gap: 32 }}>
+              <View style={[styles.searchContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                <Search size={20} color={colors.mutedForeground} strokeWidth={2} />
+                <TextInput 
+                  placeholder="Search tasks..."
+                  placeholderTextColor={colors.mutedForeground}
+                  style={[styles.searchInput, { color: colors.foreground }]}
+                  value={search}
+                  onChangeText={setSearch}
+                />
+              </View>
+
+              {search.trim() ? (
+                <View style={{ gap: 0, marginTop: 8 }}>
+                  {searchResults.length === 0 ? (
+                    <Text style={{ color: colors.mutedForeground, textAlign: 'center', marginTop: 32, fontFamily: 'Inter_400Regular' }}>
+                      No tasks found for "{search}"
+                    </Text>
+                  ) : (
+                    searchResults.map(task => {
+                      const taskTags = tags.filter(tag => task.tagIds?.includes(tag.id));
+                      return (
+                        <TaskCard
+                          key={task.id}
+                          task={task}
+                          tags={taskTags}
+                          onComplete={() => {
+                            if (task.status !== 'done') {
+                              Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                              completeTask(task.id);
+                            }
+                          }}
+                          onDelete={() => {
+                            Alert.alert('Delete Task', 'Are you sure?', [
+                              { text: 'Cancel', style: 'cancel' },
+                              { text: 'Delete', style: 'destructive', onPress: () => deleteTask(task.id) }
+                            ]);
+                          }}
+                          onPress={() => router.push(`/task/${task.id}`)}
+                          onFocus={() => router.push({ pathname: '/focus/[id]', params: { id: task.id, autoStart: '1' } })}
+                        />
+                      );
+                    })
+                  )}
+                </View>
+              ) : (
+                <>
+                  {overdueTasks.length > 0 && (
+                    <View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                        <Text style={[styles.sectionTitle, { color: colors.destructive, marginBottom: 0 }]}>Overdue</Text>
+                        <Pressable onPress={() => router.push('/(tabs)/tasks/list?filter=overdue')}>
+                          <Text style={{ color: colors.primary, fontFamily: 'Inter_500Medium' }}>See all</Text>
+                        </Pressable>
+                      </View>
+                      <View style={{ gap: 0 }}>
+                        {overdueTasks.slice(0, 3).map(task => {
+                          const taskTags = tags.filter(tag => task.tagIds?.includes(tag.id));
+                          return (
+                            <TaskCard
+                              key={task.id}
+                              task={task}
+                              tags={taskTags}
+                              onComplete={() => {
+                                if (task.status !== 'done') {
+                                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                                  completeTask(task.id);
+                                }
+                              }}
+                              onPress={() => router.push(`/task/${task.id}`)}
+                              onFocus={() => router.push({ pathname: '/focus/[id]', params: { id: task.id, autoStart: '1' } })}
+                            />
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+
+                  <View>
+                    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                      <Text style={[styles.sectionTitle, { color: colors.foreground, marginBottom: 0 }]}>Today</Text>
+                      <Pressable onPress={() => router.push('/(tabs)/tasks/list?filter=today')}>
+                        <Text style={{ color: colors.primary, fontFamily: 'Inter_500Medium' }}>See all</Text>
+                      </Pressable>
+                    </View>
+                    
+                    {todaysTasks.length === 0 ? (
+                      <View style={[styles.emptyState, { backgroundColor: colors.card, borderColor: colors.border }]}>
+                        <CheckCircle size={32} color={colors.mutedForeground} strokeWidth={1.5} />
+                        <Text style={{ color: colors.mutedForeground, marginTop: 12, fontFamily: 'Inter_400Regular' }}>No tasks scheduled for today.</Text>
+                      </View>
+                    ) : (
+                      <View style={{ gap: 0 }}>
+                        {todaysTasks.slice(0, 5).map(task => {
+                          const taskTags = tags.filter(tag => task.tagIds?.includes(tag.id));
+                          return (
+                            <TaskCard
+                              key={task.id}
+                              task={task}
+                              tags={taskTags}
+                              onComplete={() => {
+                                if (task.status !== 'done') {
+                                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                                  completeTask(task.id);
+                                }
+                              }}
+                              onPress={() => router.push(`/task/${task.id}`)}
+                              onFocus={() => router.push({ pathname: '/focus/[id]', params: { id: task.id, autoStart: '1' } })}
+                            />
+                          );
+                        })}
+                      </View>
+                    )}
+                  </View>
+
+                  {tomorrowTasks.length > 0 && (
+                    <View>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                        <Text style={[styles.sectionTitle, { color: colors.foreground, marginBottom: 0 }]}>Tomorrow</Text>
+                        <Pressable onPress={() => router.push('/(tabs)/tasks/list?filter=tomorrow')}>
+                          <Text style={{ color: colors.primary, fontFamily: 'Inter_500Medium' }}>See all</Text>
+                        </Pressable>
+                      </View>
+                      <View style={{ gap: 0 }}>
+                        {tomorrowTasks.slice(0, 3).map(task => {
+                          const taskTags = tags.filter(tag => task.tagIds?.includes(tag.id));
+                          return (
+                            <TaskCard
+                              key={task.id}
+                              task={task}
+                              tags={taskTags}
+                              onComplete={() => {
+                                if (task.status !== 'done') {
+                                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+                                  completeTask(task.id);
+                                }
+                              }}
+                              onPress={() => router.push(`/task/${task.id}`)}
+                              onFocus={() => router.push({ pathname: '/focus/[id]', params: { id: task.id, autoStart: '1' } })}
+                            />
+                          );
+                        })}
+                      </View>
+                    </View>
+                  )}
+
+                  <View>
+                    <Text style={[styles.sectionTitle, { color: colors.foreground }]}>My Tags</Text>
+                    <View style={styles.tagsGrid}>
+                      {tags.map(tag => (
+                        <TagPill key={tag.id} tag={tag} />
+                      ))}
+                      <Pressable style={({ pressed }) => [styles.createTagPill, { borderColor: colors.border }, pressed && { opacity: 0.7 }]} onPress={() => setIsCreatingTag(true)}>
+                        <Plus size={16} color={colors.mutedForeground} strokeWidth={2.5} />
+                        <Text style={[styles.createTagText, { color: colors.mutedForeground }]}>Add Tag</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                </>
+              )}
             </View>
 
-            <View style={styles.divider} />
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>My Tags</Text>
+            {/* RIGHT COLUMN - NAVIGATION */}
+            <View style={{ width: isDesktop ? 340 : '100%', gap: 24 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: -12 }}>
+                <Text style={{ fontSize: 16, fontFamily: 'Inter_600SemiBold', color: colors.mutedForeground, textTransform: 'uppercase', letterSpacing: 0.5 }}>Overview</Text>
+                <Pressable onPress={() => router.push('/stats')} hitSlop={10} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <BarChart2 size={16} color={colors.primary} strokeWidth={2.5} />
+                  <Text style={{ fontFamily: 'Inter_600SemiBold', color: colors.primary, fontSize: 14 }}>Stats</Text>
+                </Pressable>
+              </View>
 
-            <View style={styles.tagsGrid}>
-              {tags.map(tag => (
-                <TagPill key={tag.id} tag={tag} />
-              ))}
-
-              <Pressable style={({ pressed }) => [styles.createTagPill, { borderColor: colors.border }, pressed && { opacity: 0.7 }]} onPress={() => setIsCreatingTag(true)}>
-                <Plus size={16} color={colors.mutedForeground} strokeWidth={2.5} />
-                <Text style={[styles.createTagText, { color: colors.mutedForeground }]}>Add Tag</Text>
-              </Pressable>
+              <TaskListHeader 
+                estimatedMinutes={estimatedMinutes}
+                incompleteCount={incompleteCount}
+                timeSpentMinutes={timeSpentMinutes}
+                completedCount={completedCount}
+              />
+              
+              {!search.trim() && (
+                <View style={styles.navMenu}>
+                  <NavListItem IconComponent={FolderOpen} label="Projects" color={colors.businessColor} route="/(tabs)/tasks/plan" />
+                  <NavListItem IconComponent={Sun} label="Today" filter="today" color={colors.craftColor} />
+                  <NavListItem IconComponent={Calendar} label="Tomorrow" filter="tomorrow" color={colors.businessColor} />
+                  <NavListItem IconComponent={CalendarClock} label="Planned" filter="planned" color={colors.primary} />
+                  <NavListItem IconComponent={AlertCircle} label="Overdue" filter="overdue" color={colors.destructive} />
+                  <NavListItem IconComponent={CheckCircle} label="Completed" filter="completed" color={colors.mutedForeground} />
+                </View>
+              )}
             </View>
-          </>
-        )}
+
+          </View>
+        </View>
       </ScrollView>
 
       {/* Create Tag Modal */}
@@ -242,18 +414,17 @@ export default function TasksDirectoryScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   header: {
-    paddingHorizontal: 16,
-    paddingBottom: 12,
+    marginBottom: 32,
+    paddingHorizontal: 0,
   },
   headerTitle: { fontSize: 24 },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: 12,
-    height: 44,
-    borderRadius: 10,
+    height: 48,
+    borderRadius: 12,
     borderWidth: 1,
-    marginBottom: 24,
     gap: 8,
   },
   searchInput: {
@@ -261,44 +432,31 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: 'Inter_400Regular',
   },
-  grid: {
+  navMenu: {
+    gap: 8,
+  },
+  navListCard: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
+    alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  navCard: {
-    borderRadius: 16,
+    padding: 12,
+    borderRadius: 12,
     borderWidth: 1,
-    padding: 16,
-    flexDirection: 'column',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    minHeight: 110,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 2,
   },
-  navCardIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+  navListIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 8,
     justifyContent: 'center',
     alignItems: 'center',
-    marginBottom: 12,
   },
-  navCardLabel: {
-    fontSize: 16,
+  navListLabel: {
+    fontSize: 15,
     fontFamily: 'Inter_500Medium',
   },
-  navCardCount: {
-    fontSize: 24,
-    fontFamily: 'Inter_600SemiBold',
-    position: 'absolute',
-    top: 16,
-    right: 16,
+  navListCount: {
+    fontSize: 15,
+    fontFamily: 'Inter_500Medium',
   },
   sectionTitle: {
     fontSize: 20,
@@ -347,10 +505,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: 'Inter_500Medium',
   },
-  divider: {
-    height: 1,
-    backgroundColor: '#00000015',
-    marginVertical: 24,
+  emptyState: {
+    padding: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   modalOverlay: {
     flex: 1,
@@ -361,6 +521,7 @@ const styles = StyleSheet.create({
   },
   modalContent: {
     width: '100%',
+    maxWidth: 420,
     padding: 24,
     borderRadius: 16,
     borderWidth: 1,

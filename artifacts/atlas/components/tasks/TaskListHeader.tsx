@@ -55,8 +55,10 @@ export function TaskListHeader({ estimatedMinutes, incompleteCount, timeSpentMin
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     padding: 16,
+    gap: 16,
     borderRadius: 16,
     borderWidth: 1,
     marginBottom: 20,
@@ -68,6 +70,7 @@ const styles = StyleSheet.create({
   statItem: {
     alignItems: 'center',
     flex: 1,
+    minWidth: '40%',
   },
   statValue: {
     fontSize: 24,

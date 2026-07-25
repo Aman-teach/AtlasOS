@@ -2,15 +2,15 @@ import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, ScrollView, Animated, PanResponder, Platform } from 'react-native';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
-import { Calendar } from 'lucide-react-native';
-import { format, isToday, parseISO, setHours, setMinutes } from 'date-fns';
+import { Calendar, ChevronLeft, ChevronRight, ArrowUpRight } from 'lucide-react-native';
+import { format, isToday, isSameDay, parseISO, setHours, setMinutes, subDays, addDays } from 'date-fns';
 
-export function TimelineView({ sidebarWidth = 320 }: { sidebarWidth?: number }) {
+export function TimelineView({ sidebarWidth = 320, onDropTask, onPressTask, timelineView = 'intent' }: { sidebarWidth?: number; onDropTask?: (taskId: string, dateStr: string) => void; onPressTask?: (taskId: string) => void; timelineView?: 'intent' | 'reality' }) {
   const colors = useColors();
   const { tasks, focusSessions, calendarEvents, updateTask } = useAtlas();
   
   const [now, setNow] = useState(new Date());
-  const [timelineView, setTimelineView] = useState<'intent' | 'reality'>('intent');
+  const [currentDate, setCurrentDate] = useState(new Date());
   
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60000);
@@ -24,13 +24,13 @@ export function TimelineView({ sidebarWidth = 320 }: { sidebarWidth?: number }) 
 
   // Reality: Actual Pomodoros completed or running today
   const todaysSessions = (focusSessions || []).filter(s => 
-    s.startedAt && isToday(parseISO(s.startedAt))
+    s.startedAt && isSameDay(parseISO(s.startedAt), currentDate)
   );
 
   // Intent: Scheduled tasks for today
   const scheduledTasks = tasks.filter(t => 
     t.scheduledFor && 
-    isToday(parseISO(t.scheduledFor))
+    isSameDay(parseISO(t.scheduledFor), currentDate)
   );
 
   // Combine and calculate overlaps for calendar blocks
@@ -68,7 +68,7 @@ export function TimelineView({ sidebarWidth = 320 }: { sidebarWidth?: number }) 
       });
 
   const calBlocks = (calendarEvents || [])
-    .filter(e => e.start?.dateTime) // Filter out all-day events which break the timeline layout
+    .filter(e => e.start?.dateTime && isSameDay(parseISO(e.start.dateTime), currentDate)) // Filter out all-day events and keep only selected day
     .map(e => {
       let date = parseISO(e.start.dateTime);
       let duration = 60;
@@ -128,33 +128,61 @@ export function TimelineView({ sidebarWidth = 320 }: { sidebarWidth?: number }) 
 
   return (
     <View style={styles.calendarContainer}>
-      <View style={styles.sectionHeader}>
-        <Calendar size={16} color={colors.primary} />
-        <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Chronology</Text>
-      </View>
-      
-      <View style={[styles.segmentContainer, { borderColor: colors.border }]}>
-        <Pressable 
-          style={[styles.segmentBtn, timelineView === 'intent' && { backgroundColor: colors.primary }]} 
-          onPress={() => setTimelineView('intent')}
-        >
-          <Text style={[styles.segmentText, { color: timelineView === 'intent' ? colors.primaryForeground : colors.mutedForeground }]}>Intent</Text>
-        </Pressable>
-        
-        <View style={[styles.segmentDivider, { backgroundColor: colors.border }]} />
-        
-        <Pressable 
-          style={[styles.segmentBtn, timelineView === 'reality' && { backgroundColor: colors.primary }]} 
-          onPress={() => setTimelineView('reality')}
-        >
-          <Text style={[styles.segmentText, { color: timelineView === 'reality' ? colors.primaryForeground : colors.mutedForeground }]}>Reality</Text>
-        </Pressable>
+      <View style={[styles.sectionHeader, { justifyContent: 'space-between', marginBottom: 16 }]}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <Calendar size={18} color={colors.foreground} />
+          <Text style={{ color: colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 16 }}>
+            {format(currentDate, 'do')} <Text style={{ color: colors.mutedForeground, fontSize: 14 }}>{format(currentDate, 'eee MMM, yyyy')}</Text>
+          </Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, marginLeft: 8 }}>
+            <Pressable onPress={() => setCurrentDate(subDays(currentDate, 1))} style={{ padding: 4 }}>
+              <ChevronLeft size={18} color={colors.mutedForeground} />
+            </Pressable>
+            <Pressable onPress={() => setCurrentDate(addDays(currentDate, 1))} style={{ padding: 4 }}>
+              <ChevronRight size={18} color={colors.mutedForeground} />
+            </Pressable>
+          </View>
+        </View>
       </View>
       
       <ScrollView showsVerticalScrollIndicator={false} style={styles.calendarBody}>
         {/* The 24-hour grid */}
-        <View style={[styles.calendarGrid, { height: 24 * hourHeight }]}>
-          {hours.map(hour => (
+        {Platform.OS === 'web' && timelineView === 'intent' ? (
+          <div 
+            id="calendar-grid"
+            style={{ position: 'relative', marginLeft: 10, height: 24 * hourHeight }}
+            onDragOver={(e: any) => {
+              e.preventDefault();
+              e.dataTransfer.dropEffect = 'move';
+            }}
+            onDrop={(e: any) => {
+              e.preventDefault();
+              const taskId = e.dataTransfer.getData('taskId');
+              if (taskId && onDropTask) {
+                const rect = e.currentTarget.getBoundingClientRect();
+                const y = e.clientY - rect.top;
+                const mins = Math.max(0, Math.round(y));
+                const droppedDate = setMinutes(setHours(currentDate, Math.floor(mins / 60)), mins % 60);
+                onDropTask(taskId, droppedDate.toISOString());
+              }
+            }}
+          >
+            {renderGrid(hours, hourHeight, colors, allBlocks, now, tasks, sidebarWidth, updateTask, styles, timelineView, currentDate, nowTop, onDropTask, onPressTask)}
+          </div>
+        ) : (
+          <View style={[styles.calendarGrid, { height: 24 * hourHeight }]}>
+            {renderGrid(hours, hourHeight, colors, allBlocks, now, tasks, sidebarWidth, updateTask, styles, timelineView, currentDate, nowTop, onDropTask, onPressTask)}
+          </View>
+        )}
+      </ScrollView>
+    </View>
+  );
+}
+
+function renderGrid(hours: any[], hourHeight: number, colors: any, allBlocks: any[], now: Date, tasks: any[], sidebarWidth: number, updateTask: any, styles: any, timelineView: string, currentDate: Date, nowTop: number, onDropTask: any, onPressTask?: any) {
+  return (
+    <>
+      {hours.map(hour => (
             <View key={hour} style={[styles.hourRow, { height: hourHeight, borderColor: colors.border }]}>
               <Text style={[styles.hourLabel, { color: colors.mutedForeground }]}>
                 {hour === 0 || hour === 24 ? '12 AM' : hour < 12 ? `${hour} AM` : hour === 12 ? '12 PM' : `${hour - 12} PM`}
@@ -216,116 +244,176 @@ export function TimelineView({ sidebarWidth = 320 }: { sidebarWidth?: number }) 
                   isCalendar={isCalendar}
                   styles={styles}
                   updateTask={updateTask}
+                  onPressTask={onPressTask}
                   colors={colors}
                 />
               );
             })}
 
             {/* Current Time Indicator Line */}
-            <View 
-              style={[
-                styles.currentTimeLine, 
-                { 
-                  top: nowTop, 
-                  backgroundColor: 'red'
-                }
-              ]} 
-            />
+            {isToday(currentDate) && (
+              <View 
+                style={[
+                  styles.currentTimeLine, 
+                  { 
+                    top: nowTop, 
+                    backgroundColor: 'red'
+                  }
+                ]} 
+              />
+            )}
           </View>
-        </View>
-      </ScrollView>
-    </View>
+    </>
   );
 }
 
 function DraggableTaskBlock({ 
   block, title, timeLabel, containerWidth, bgColor, bColor, bLeftColor, 
-  textColor, timeColor, isTiny, isGhost, isCalendar, styles, updateTask, colors 
+  textColor, timeColor, isTiny, isGhost, isCalendar, styles, updateTask, onPressTask, colors 
 }: any) {
   // We only allow dragging for ghost blocks (planned tasks) on web
   const isDraggable = isGhost && Platform.OS === 'web';
   
   const panY = React.useRef(new Animated.Value(0)).current;
+  const hasMoved = React.useRef(false);
   const [isDragging, setIsDragging] = useState(false);
   const [dragMins, setDragMins] = useState<number | null>(null);
+  const [isResizing, setIsResizing] = useState(false);
+  const [resizeDuration, setResizeDuration] = useState<number | null>(null);
+  
+  // Optimistic states to completely eliminate flickers caused by database latency
+  const [optimisticStartMins, setOptimisticStartMins] = useState<number | null>(null);
+  const [optimisticDuration, setOptimisticDuration] = useState<number | null>(null);
+
+  // When external data confirms, clear optimistic states
+  useEffect(() => {
+    setOptimisticStartMins(null);
+    panY.setValue(0);
+  }, [block.startMins]);
+  
+  useEffect(() => {
+    setOptimisticDuration(null);
+  }, [block.duration]);
+
+  const handleResizeStart = (e: any) => {
+    e.stopPropagation();
+    hasMoved.current = false;
+    setIsResizing(true);
+    
+    const durationBase = optimisticDuration !== null ? optimisticDuration : block.duration;
+    setResizeDuration(durationBase);
+    
+    const startY = e.clientY;
+    const startDuration = durationBase;
+    
+    const onMouseMove = (moveEvent: any) => {
+      hasMoved.current = true;
+      const dy = moveEvent.clientY - startY;
+      const newDuration = Math.max(15, Math.round((startDuration + dy) / 15) * 15);
+      setResizeDuration(newDuration);
+    };
+    
+    const onMouseUp = (upEvent: any) => {
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+      document.body.style.userSelect = 'auto';
+      setIsResizing(false);
+      
+      const dy = upEvent.clientY - startY;
+      const newDuration = Math.max(15, Math.round((startDuration + dy) / 15) * 15);
+      
+      setResizeDuration(null);
+      setOptimisticDuration(newDuration);
+      
+      if (newDuration !== startDuration && block.task) {
+        updateTask(block.task.id, { estimateMin: newDuration });
+      }
+    };
+    
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+    document.body.style.userSelect = 'none';
+  };
+
+  const handleMoveStart = (e: any) => {
+    if (Platform.OS !== 'web' || !isDraggable || isResizing) return;
+    if (e.target?.dataset?.resizeHandle) return;
+    
+    e.stopPropagation();
+    hasMoved.current = false;
+    setIsDragging(true);
+    
+    const startMinsBase = optimisticStartMins !== null ? optimisticStartMins : block.startMins;
+    setDragMins(startMinsBase);
+    
+    const grid = document.getElementById('calendar-grid');
+    if (!grid) return;
+    
+    const blockRect = e.currentTarget.getBoundingClientRect();
+    const offsetY = e.clientY - blockRect.top;
+    
+    const onMouseMove = (moveEvent: any) => {
+      hasMoved.current = true;
+      const gridRect = grid.getBoundingClientRect();
+      const rawY = (moveEvent.clientY - gridRect.top) - offsetY;
+      
+      const boundedRawY = Math.max(0, Math.min(24 * 60 - block.duration, rawY));
+      const snappedMins = Math.round(boundedRawY / 5) * 5;
+      
+      const floatDy = boundedRawY - startMinsBase;
+      panY.setValue(floatDy);
+      
+      setDragMins(snappedMins);
+    };
+    
+    const onMouseUp = (upEvent: any) => {
+      document.removeEventListener('mousemove', onMouseMove);
+      document.removeEventListener('mouseup', onMouseUp);
+      document.body.style.userSelect = 'auto';
+      setIsDragging(false);
+      
+      const gridRect = grid.getBoundingClientRect();
+      const rawY = (upEvent.clientY - gridRect.top) - offsetY;
+      const boundedRawY = Math.max(0, Math.min(24 * 60 - block.duration, rawY));
+      const snappedMins = Math.round(boundedRawY / 5) * 5;
+      
+      setDragMins(null);
+      setOptimisticStartMins(snappedMins);
+      panY.setValue(0); // Immediately reset transform since we use optimistic top
+      
+      if (snappedMins !== startMinsBase && block.task) {
+        const newHour = Math.floor(snappedMins / 60);
+        const newMinute = snappedMins % 60;
+        const dateObj = parseISO(block.task.reminderTime || block.task.scheduledFor);
+        const updatedDate = setMinutes(setHours(dateObj, newHour), newMinute);
+        updateTask(block.task.id, { reminderTime: updatedDate.toISOString() });
+      }
+    };
+    
+    document.addEventListener('mousemove', onMouseMove);
+    document.addEventListener('mouseup', onMouseUp);
+    document.body.style.userSelect = 'none';
+  };
   
   // When the external block time updates, reset our animated offset
   useEffect(() => {
     panY.setValue(0);
   }, [block.startMins]);
 
-  const panResponder = React.useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => isDraggable,
-      onMoveShouldSetPanResponder: () => isDraggable,
-      onPanResponderGrant: () => {
-        setIsDragging(true);
-        setDragMins(block.startMins);
-        if (Platform.OS === 'web') {
-          document.body.style.userSelect = 'none';
-        }
-      },
-      onPanResponderMove: (_, gestureState) => {
-        panY.setValue(gestureState.dy);
-        
-        // Calculate preview snap slot
-        const rawNewStartMins = block.startMins + gestureState.dy;
-        const snappedMins = Math.round(rawNewStartMins / 15) * 15;
-        const boundedMins = Math.max(0, Math.min(24 * 60 - block.duration, snappedMins));
-        
-        setDragMins(prev => (prev !== boundedMins ? boundedMins : prev));
-      },
-      onPanResponderRelease: (_, gestureState) => {
-        setIsDragging(false);
-        setDragMins(null);
-        if (Platform.OS === 'web') {
-          document.body.style.userSelect = 'auto';
-        }
-        const dy = gestureState.dy;
-        const newStartMins = block.startMins + dy;
-        
-        // Snap to nearest 15 mins
-        const snappedMins = Math.round(newStartMins / 15) * 15;
-        // Bound within the 24 hour period
-        const boundedMins = Math.max(0, Math.min(24 * 60 - block.duration, snappedMins));
-        
-        // Visually animate to the snapped position relative to original startMins
-        const snapDy = boundedMins - block.startMins;
-        Animated.spring(panY, {
-          toValue: snapDy,
-          useNativeDriver: false,
-          friction: 7,
-          tension: 40,
-        }).start();
-        
-        // If it actually moved, update database
-        if (boundedMins !== block.startMins && block.task) {
-          const newHour = Math.floor(boundedMins / 60);
-          const newMinute = boundedMins % 60;
-          const dateObj = parseISO(block.task.reminderTime || block.task.scheduledFor);
-          const updatedDate = setMinutes(setHours(dateObj, newHour), newMinute);
-          
-          updateTask(block.task.id, { reminderTime: updatedDate.toISOString() });
-        }
-      },
-      onPanResponderTerminate: () => {
-        setIsDragging(false);
-        if (Platform.OS === 'web') {
-          document.body.style.userSelect = 'auto';
-        }
-      }
-    })
-  ).current;
-
   const animatedStyle = {
     transform: [{ translateY: panY }],
-    zIndex: isDragging ? 100 : (isCalendar ? 3 : (isGhost ? 5 : 10)),
-    opacity: isDragging ? 0.95 : 1,
-    shadowColor: isDragging ? colors.primary : 'transparent',
-    shadowOpacity: isDragging ? 0.6 : 0,
-    shadowRadius: isDragging ? 15 : 0,
-    shadowOffset: isDragging ? { width: 0, height: 8 } : { width: 0, height: 0 },
+    zIndex: isDragging || isResizing ? 100 : (isCalendar ? 3 : (isGhost ? 5 : 10)),
+    opacity: isDragging || isResizing ? 0.95 : 1,
+    shadowColor: isDragging || isResizing ? colors.primary : 'transparent',
+    shadowOpacity: isDragging || isResizing ? 0.6 : 0,
+    shadowRadius: isDragging || isResizing ? 15 : 0,
+    shadowOffset: isDragging || isResizing ? { width: 0, height: 8 } : { width: 0, height: 0 },
   };
+
+  const effectiveStartMins = optimisticStartMins !== null ? optimisticStartMins : block.startMins;
+  const effectiveDuration = optimisticDuration !== null ? optimisticDuration : block.duration;
+  
+  const currentHeight = isResizing && resizeDuration !== null ? Math.max(resizeDuration, 18) : Math.max(effectiveDuration, 18);
 
   // Dynamically update time label during drag
   let displayTimeLabel = timeLabel;
@@ -335,6 +423,17 @@ function DraggableTaskBlock({
     const dateObj = parseISO(block.task.reminderTime || block.task.scheduledFor);
     const tempDateObj = setMinutes(setHours(dateObj, newHour), newMinute);
     displayTimeLabel = `${format(tempDateObj, 'h:mm a')} (Plan)`;
+  } else if (isResizing && resizeDuration !== null && block.task) {
+    const dateObj = parseISO(block.task.reminderTime || block.task.scheduledFor);
+    displayTimeLabel = `${format(dateObj, 'h:mm a')} (${resizeDuration}m)`;
+  } else if ((optimisticStartMins !== null || optimisticDuration !== null) && block.task) {
+    const oMins = optimisticStartMins !== null ? optimisticStartMins : block.startMins;
+    const oDur = optimisticDuration !== null ? optimisticDuration : block.duration;
+    const newHour = Math.floor(oMins / 60);
+    const newMinute = oMins % 60;
+    const dateObj = parseISO(block.task.reminderTime || block.task.scheduledFor);
+    const tempDateObj = setMinutes(setHours(dateObj, newHour), newMinute);
+    displayTimeLabel = `${format(tempDateObj, 'h:mm a')} (${oDur}m)`;
   }
 
   return (
@@ -345,7 +444,7 @@ function DraggableTaskBlock({
           styles.taskBlock,
           {
             top: dragMins,
-            height: Math.max(block.duration, 18),
+            height: currentHeight,
             left: (block.column / block.totalColumns) * containerWidth,
             width: (1 / block.totalColumns) * containerWidth,
             backgroundColor: bgColor,
@@ -361,12 +460,19 @@ function DraggableTaskBlock({
       )}
       
       <Animated.View 
-      {...(isDraggable ? panResponder.panHandlers : {})}
+      onMouseDown={handleMoveStart}
+      onDoubleClick={(e: any) => {
+        e.stopPropagation();
+        const taskId = block.task?.id || block.session?.taskId;
+        if (taskId && onPressTask) {
+           onPressTask(taskId);
+        }
+      }}
       style={[
         styles.taskBlock, 
         { 
-          top: block.startMins, 
-          height: Math.max(block.duration, 18), 
+          top: effectiveStartMins, 
+          height: currentHeight, 
           left: (block.column / block.totalColumns) * containerWidth,
           width: (1 / block.totalColumns) * containerWidth,
           backgroundColor: bgColor,
@@ -377,18 +483,68 @@ function DraggableTaskBlock({
           borderLeftColor: bLeftColor,
           paddingVertical: isTiny ? 0 : 4,
           justifyContent: isTiny ? 'center' : 'flex-start',
-          ...(Platform.OS === 'web' && isDraggable ? { cursor: isDragging ? 'grabbing' : 'grab' } : {}),
+          ...(Platform.OS === 'web' && isDraggable && !isResizing ? { cursor: isDragging ? 'grabbing' : 'grab' } : {}),
         },
         animatedStyle
       ]}
     >
-      <Text style={[styles.taskBlockTitle, { color: textColor, fontSize: isTiny ? 10 : 12 }]} numberOfLines={1}>
-        {title} {isTiny ? `(${Math.round(block.duration)}m)` : ''}
-      </Text>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+        <Text style={[styles.taskBlockTitle, { color: textColor, fontSize: isTiny ? 11 : 14, flex: 1, paddingRight: 8 }]} numberOfLines={1}>
+          {title} {isTiny ? `(${Math.round(currentHeight)}m)` : ''}
+        </Text>
+        {(block.task || block.session) && Platform.OS === 'web' ? (
+          <div onMouseDown={(e: any) => e.stopPropagation()} style={{ zIndex: 10 }}>
+            <Pressable 
+              onPress={(e: any) => {
+                e.stopPropagation();
+                const taskId = block.task?.id || block.session?.taskId;
+                if (taskId && onPressTask) onPressTask(taskId);
+              }}
+              style={{ 
+                padding: 2,
+                opacity: 0.7,
+                cursor: 'pointer'
+              }}
+            >
+              <ArrowUpRight size={14} color={textColor} />
+            </Pressable>
+          </div>
+        ) : (block.task || block.session) ? (
+          <Pressable 
+            onPress={(e: any) => {
+              e.stopPropagation();
+              const taskId = block.task?.id || block.session?.taskId;
+              if (taskId && onPressTask) onPressTask(taskId);
+            }}
+            style={{ 
+              padding: 2,
+              opacity: 0.7,
+            }}
+          >
+            <ArrowUpRight size={14} color={textColor} />
+          </Pressable>
+        ) : null}
+      </View>
       {!isTiny && (
         <Text style={[styles.taskBlockTime, { color: timeColor, opacity: (isGhost || isCalendar) ? 1 : 0.8 }]} numberOfLines={1}>
           {displayTimeLabel}
         </Text>
+      )}
+
+      {isDraggable && (
+        <div 
+          onMouseDown={handleResizeStart}
+          data-resize-handle="true"
+          style={{
+            position: 'absolute',
+            bottom: -5,
+            left: 0,
+            right: 0,
+            height: 15,
+            cursor: 'ns-resize',
+            zIndex: 20
+          }}
+        />
       )}
     </Animated.View>
     </>
@@ -409,26 +565,6 @@ const styles = StyleSheet.create({
     fontFamily: 'Inter_600SemiBold',
     letterSpacing: -0.2,
   },
-  segmentContainer: {
-    flexDirection: 'row',
-    marginTop: 12,
-    borderWidth: 1,
-    borderRadius: 6,
-    overflow: 'hidden',
-  },
-  segmentBtn: {
-    flex: 1,
-    paddingVertical: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  segmentText: {
-    fontSize: 12,
-    fontFamily: 'Inter_600SemiBold',
-  },
-  segmentDivider: {
-    width: 1,
-  },
   calendarBody: {
     marginTop: 16,
     flex: 1,
@@ -442,15 +578,15 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   hourLabel: {
-    width: 45,
-    fontSize: 10,
+    width: 50,
+    fontSize: 12,
     fontFamily: 'Inter_500Medium',
-    marginTop: -7,
+    marginTop: -8,
   },
   hourLine: {
     flex: 1,
     height: 1,
-    opacity: 0.3,
+    opacity: 0.6,
   },
   taskBlock: {
     position: 'absolute',
@@ -461,11 +597,11 @@ const styles = StyleSheet.create({
     zIndex: 10,
   },
   taskBlockTitle: {
-    fontSize: 12,
+    fontSize: 14,
     fontFamily: 'Inter_600SemiBold',
   },
   taskBlockTime: {
-    fontSize: 10,
+    fontSize: 12,
     fontFamily: 'Inter_500Medium',
     marginTop: 2,
   },

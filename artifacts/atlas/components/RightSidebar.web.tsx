@@ -1,10 +1,10 @@
 import React, { useRef } from 'react';
 import { View, Text, Pressable, StyleSheet, ScrollView, Platform, PanResponder } from 'react-native';
-import { ChevronRight, Activity, Clock, CheckCircle2, Calendar } from 'lucide-react-native';
+import { ChevronRight, Clock, CheckCircle2, Calendar, Play, Pause, Square, Maximize2 } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import { useAtlas } from '@/context/AtlasContext';
 import { isToday, format } from 'date-fns';
-import { TimelineView } from './TimelineView';
+import { router } from 'expo-router';
 
 export function RightSidebar({
   isCollapsed,
@@ -22,13 +22,23 @@ export function RightSidebar({
   onResizeEnd?: () => void;
 }) {
   const colors = useColors();
-  const { tasks, globalTimer } = useAtlas();
+  const { tasks, globalTimer, stopGlobalTimer, pauseGlobalTimer, resumeGlobalTimer } = useAtlas();
 
-  // Daily Command Center Stats
-  const todaysTasks = tasks.filter(t => t.scheduledFor && isToday(new Date(t.scheduledFor)));
-  const completedToday = todaysTasks.filter(t => t.status === 'done').length;
-  const totalToday = todaysTasks.length;
-  const progressPercent = totalToday > 0 ? Math.round((completedToday / totalToday) * 100) : 0;
+  const [displaySeconds, setDisplaySeconds] = React.useState(globalTimer.remainingSeconds);
+
+  React.useEffect(() => {
+    if (globalTimer.state === 'running' && globalTimer.lastStartedAt) {
+      const interval = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - new Date(globalTimer.lastStartedAt!).getTime()) / 1000);
+        setDisplaySeconds(Math.max(0, globalTimer.remainingSeconds - elapsed));
+      }, 1000);
+      return () => clearInterval(interval);
+    } else {
+      setDisplaySeconds(globalTimer.remainingSeconds);
+    }
+  }, [globalTimer]);
+
+  const activeTask = tasks.find(t => t.id === globalTimer.activeTaskId);
 
   // Activity Feed (recently completed tasks today)
   const activityFeed = [...tasks]
@@ -121,43 +131,80 @@ export function RightSidebar({
           ]}>
             <ChevronRight size={18} color={colors.foreground} />
           </Pressable>
-          <Text style={[styles.title, { color: colors.foreground }]}>Active Telemetry</Text>
+          <Text style={[styles.title, { color: colors.foreground }]}>Focus & Activity</Text>
         </View>
         <View style={[styles.divider, { backgroundColor: colors.border }]} />
       </View>
       
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         
-        {/* DAILY COMMAND CENTER */}
+        {/* ACTIVE POMODORO WIDGET */}
         <View style={[styles.section, { backgroundColor: colors.card, borderColor: colors.border, borderWidth: 1 }]}>
-          <View style={styles.sectionHeader}>
-            <Activity size={16} color={colors.primary} />
-            <Text style={[styles.sectionTitle, { color: colors.foreground }]}>Execution Metrics</Text>
-          </View>
-          
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 16 }}>
+          {globalTimer.state === 'idle' ? (
+            <View style={{ alignItems: 'center', paddingVertical: 12 }}>
+              <Clock size={32} color={colors.border} style={{ marginBottom: 12 }} />
+              <Text style={{ fontFamily: 'Inter_500Medium', color: colors.mutedForeground, fontSize: 14 }}>No active session</Text>
+              <Text style={{ fontFamily: 'Inter_400Regular', color: colors.mutedForeground, fontSize: 12, marginTop: 4, textAlign: 'center' }}>Pick a task and start focusing.</Text>
+            </View>
+          ) : (
             <View>
-              <Text style={{ fontSize: 28, fontFamily: 'Inter_700Bold', color: colors.foreground }}>{completedToday}</Text>
-              <Text style={{ fontSize: 12, fontFamily: 'Inter_500Medium', color: colors.primary }}>Executed</Text>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <Text style={{ fontSize: 28, fontFamily: 'Inter_700Bold', color: colors.foreground }}>{totalToday}</Text>
-              <Text style={{ fontSize: 12, fontFamily: 'Inter_500Medium', color: colors.mutedForeground }}>Objectives</Text>
-            </View>
-          </View>
-          
-          {/* Progress Bar */}
-          <View style={[styles.progressBarBg, { backgroundColor: colors.border }]}>
-            <View style={[styles.progressBarFill, { backgroundColor: colors.primary, width: `${progressPercent}%` }]} />
-          </View>
-          
-          {/* Global Timer Status */}
-          {globalTimer.state !== 'idle' && (
-            <View style={[styles.timerBox, { backgroundColor: colors.primary + '15' }]}>
-              <Clock size={14} color={colors.primary} />
-              <Text style={[styles.timerText, { color: colors.primary }]}>
-                {globalTimer.mode === 'focus' ? 'Focusing' : 'Break'}: {formatTime(globalTimer.remainingSeconds)}
-              </Text>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 16 }}>
+                <View style={{ flex: 1, paddingRight: 12 }}>
+                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 }}>
+                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: globalTimer.state === 'running' ? colors.primary : colors.destructive }} />
+                    <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 11, color: colors.primary, letterSpacing: 0.5, textTransform: 'uppercase' }}>
+                      {globalTimer.mode === 'focus' ? 'Focusing' : 'Break'}
+                    </Text>
+                  </View>
+                  <Text style={{ fontFamily: 'Inter_600SemiBold', fontSize: 14, color: colors.foreground }} numberOfLines={1}>
+                    {activeTask?.title || 'Unknown Task'}
+                  </Text>
+                </View>
+                <Pressable onPress={() => {
+                  if (globalTimer.activeTaskId) {
+                    router.push({ pathname: '/focus/[id]', params: { id: globalTimer.activeTaskId } });
+                  }
+                }} style={({ pressed }) => [{ padding: 6, borderRadius: 6, backgroundColor: colors.background }, pressed && { opacity: 0.7 }]}>
+                  <Maximize2 size={16} color={colors.mutedForeground} />
+                </Pressable>
+              </View>
+
+              <View style={{ alignItems: 'center', marginBottom: 20 }}>
+                <Text style={{ fontFamily: 'Inter_700Bold', fontSize: 48, color: colors.foreground, fontVariant: ['tabular-nums'], letterSpacing: -1 }}>
+                  {formatTime(displaySeconds)}
+                </Text>
+              </View>
+
+              <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 16 }}>
+                <Pressable
+                  onPress={() => {
+                    if (globalTimer.state !== 'idle') {
+                      const elapsedSeconds = globalTimer.plannedSeconds - displaySeconds;
+                      const actualMin = Math.round(elapsedSeconds / 60);
+                      stopGlobalTimer(actualMin);
+                    }
+                  }}
+                  style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Square size={16} color={colors.foreground} />
+                </Pressable>
+                <Pressable
+                  onPress={() => {
+                    if (globalTimer.state === 'running') {
+                      pauseGlobalTimer();
+                    } else if (globalTimer.state === 'paused') {
+                      resumeGlobalTimer();
+                    }
+                  }}
+                  style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  {globalTimer.state === 'running' ? (
+                    <Pause size={20} color={colors.primaryForeground} strokeWidth={3} />
+                  ) : (
+                    <Play size={20} color={colors.primaryForeground} strokeWidth={3} style={{ marginLeft: 2 }} />
+                  )}
+                </Pressable>
+              </View>
             </View>
           )}
         </View>
@@ -195,10 +242,7 @@ export function RightSidebar({
           )}
         </View>
 
-        {/* CALENDAR TIMELINE (NEXT UP TIME BLOCKS) */}
-        <View style={styles.calendarContainer}>
-          <TimelineView sidebarWidth={width} />
-        </View>
+        {/* CALENDAR TIMELINE REMOVED (Moved to dedicated section) */}
 
       </ScrollView>
     </View>

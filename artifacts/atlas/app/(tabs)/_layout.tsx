@@ -3,12 +3,15 @@ import { Tabs, Redirect, router, usePathname } from 'expo-router';
 import { ActivityIndicator, View, Keyboard, Pressable, StyleSheet, Image } from 'react-native';
 import { CustomTabBar } from '@/components/CustomTabBar';
 import { useAuth } from '@/context/AuthContext';
+import { useAtlas } from '@/context/AtlasContext';
 import { useColors } from '@/hooks/useColors';
+import { ActiveTimerWidget } from '@/components/ActiveTimerWidget';
 import Animated, { FadeInDown, FadeOutDown, useSharedValue, useAnimatedStyle, withRepeat, withSequence, withTiming, Easing } from 'react-native-reanimated';
 
 function TabsLayout() {
   const colors = useColors();
   const pathname = usePathname();
+  const { globalTimer } = useAtlas();
   const [isKeyboardVisible, setKeyboardVisible] = useState(false);
 
   useEffect(() => {
@@ -22,6 +25,7 @@ function TabsLayout() {
 
   const isAtlasVisible = pathname === '/atlas';
   const showFAB = !isKeyboardVisible && !isAtlasVisible;
+  const isTimerActive = globalTimer?.state !== 'idle';
 
   return (
     <View style={{ flex: 1 }}>
@@ -33,16 +37,19 @@ function TabsLayout() {
         <Tabs.Screen name="dashboard" options={{ title: 'Dashboard', href: null }} />
         <Tabs.Screen name="tasks" options={{ title: 'Tasks' }} />
         <Tabs.Screen name="capture" options={{ title: 'Capture' }} />
+        <Tabs.Screen name="planner" options={{ title: 'Planner', href: null }} />
         <Tabs.Screen name="reflect" options={{ title: 'Reflect' }} />
         <Tabs.Screen name="brain" options={{ title: 'Brain' }} />
         <Tabs.Screen name="atlas" options={{ title: 'Atlas', href: null }} />
       </Tabs>
 
+      <ActiveTimerWidget />
+
       {showFAB && (
         <Animated.View 
           entering={FadeInDown.springify()} 
           exiting={FadeOutDown}
-          style={styles.fabContainer}
+          style={[styles.fabContainer, { bottom: isTimerActive ? 145 : 110 }]}
         >
           <Pressable onPress={() => router.push('/(tabs)/atlas')}>
             <View style={[styles.fab, { overflow: 'hidden' }]}>
@@ -62,7 +69,6 @@ function TabsLayout() {
 const styles = StyleSheet.create({
   fabContainer: {
     position: 'absolute',
-    bottom: 110, // Adjusted to float right above the tab bar safely
     right: 20,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 6 },

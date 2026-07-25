@@ -183,9 +183,26 @@ export default function NewTaskScreen() {
     }
   };
 
-  return (
+  const content = (
     <KeyboardAvoidingView 
-      style={[styles.root, { backgroundColor: colors.primary + '10' }]}
+      style={[
+        styles.root, 
+        { backgroundColor: colors.card },
+        Platform.OS === 'web' && {
+          width: '100%',
+          maxWidth: 680,
+          height: '85%',
+          borderRadius: 24,
+          overflow: 'hidden',
+          shadowColor: '#000',
+          shadowOffset: { width: 0, height: 20 },
+          shadowOpacity: 0.15,
+          shadowRadius: 40,
+          borderWidth: 1,
+          borderColor: colors.border,
+          elevation: 20,
+        }
+      ]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <View style={[styles.header, { paddingTop: Math.max(insets.top, 16), borderBottomColor: colors.primary + '20' }]}>
@@ -221,7 +238,7 @@ export default function NewTaskScreen() {
            onChangeText={handleTextChange}
            placeholder="What needs to get done?"
            placeholderTextColor={colors.mutedForeground}
-           style={[styles.titleInput, { color: colors.foreground }]}
+           style={[styles.titleInput, { color: colors.foreground }, Platform.OS === 'web' && { outlineStyle: 'none' } as any]}
            multiline
            autoFocus
          />
@@ -327,8 +344,65 @@ export default function NewTaskScreen() {
             <View style={styles.drawerHeader}>
               <Text style={[styles.drawerTitle, { color: colors.foreground }]}>Focus Settings</Text>
             </View>
-            <CustomSlider label="Minutes per session" value={estimate} onChange={setEstimate} min={1} max={120} unit="m" />
-            <CustomSlider label="Number of sessions" value={sessionCount} onChange={setSessionCount} min={1} max={10} unit="x" />
+            
+            <View style={{ marginBottom: 24 }}>
+              <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_600SemiBold', fontSize: 12, marginBottom: 12, textTransform: 'uppercase', letterSpacing: 1 }}>Minutes per session</Text>
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingBottom: 12 }}>
+                {[15, 25, 30, 45, 60, 90, 120].map(m => {
+                  const isActive = estimate === m;
+                  return (
+                    <Pressable key={m} onPress={() => setEstimate(m)} style={({ pressed }) => [
+                      {
+                        width: 72,
+                        height: 72,
+                        borderRadius: 20,
+                        backgroundColor: isActive ? colors.primary : colors.background,
+                        borderWidth: isActive ? 0 : 1,
+                        borderColor: colors.border,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        transform: [{ scale: pressed ? 0.9 : 1 }],
+                      }
+                    ]}>
+                      <Text style={{ color: isActive ? '#fff' : colors.foreground, fontFamily: 'Inter_700Bold', fontSize: 22 }}>{m}</Text>
+                      <Text style={{ color: isActive ? 'rgba(255,255,255,0.8)' : colors.mutedForeground, fontFamily: 'Inter_600SemiBold', fontSize: 10, marginTop: 2, textTransform: 'uppercase' }}>Min</Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            </View>
+            
+            <View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+                <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_600SemiBold', fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 }}>Total Sessions</Text>
+                <Text style={{ color: colors.foreground, fontFamily: 'Inter_700Bold', fontSize: 16 }}>{sessionCount} <Text style={{ color: colors.mutedForeground, fontSize: 14 }}>× {estimate}m</Text></Text>
+              </View>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(s => {
+                  const isActive = s <= sessionCount;
+                  const isCurrent = s === sessionCount;
+                  return (
+                    <Pressable key={s} onPress={() => setSessionCount(s)} style={({ pressed }) => [
+                      {
+                        flex: 1,
+                        height: 48,
+                        borderRadius: 12,
+                        backgroundColor: isActive ? colors.primary : colors.background,
+                        borderWidth: isActive ? 0 : 1,
+                        borderColor: colors.border,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        transform: [{ scale: pressed ? 0.85 : 1 }],
+                      }
+                    ]}>
+                      {isCurrent && (
+                        <Text style={{ color: '#fff', fontFamily: 'Inter_700Bold', fontSize: 16 }}>{s}</Text>
+                      )}
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
          </View>
       )}
 
@@ -338,14 +412,14 @@ export default function NewTaskScreen() {
               <Text style={[styles.drawerTitle, { color: colors.foreground }]}>Schedule & Reminder</Text>
             </View>
             <View style={{ flexDirection: 'row', gap: 12, marginBottom: 16 }}>
-              <Pressable onPress={() => setScheduledFor(todayStr)} style={[styles.drawerBtn, { backgroundColor: scheduledFor === todayStr ? colors.primary + '15' : colors.background, borderColor: scheduledFor === todayStr ? colors.primary : colors.border }]}>
-                 <Text style={{ color: scheduledFor === todayStr ? colors.primary : colors.foreground, fontFamily: 'Inter_600SemiBold' }}>Today</Text>
+              <Pressable onPress={() => setScheduledFor(todayStr)} style={({ pressed }) => [styles.drawerBtn, { flex: 1, backgroundColor: scheduledFor === todayStr ? colors.primary : colors.background, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+                 <Text style={{ color: scheduledFor === todayStr ? '#fff' : colors.foreground, fontFamily: 'Inter_600SemiBold' }}>Today</Text>
               </Pressable>
-              <Pressable onPress={() => setScheduledFor(tomorrowStr)} style={[styles.drawerBtn, { backgroundColor: scheduledFor === tomorrowStr ? colors.primary + '15' : colors.background, borderColor: scheduledFor === tomorrowStr ? colors.primary : colors.border }]}>
-                 <Text style={{ color: scheduledFor === tomorrowStr ? colors.primary : colors.foreground, fontFamily: 'Inter_600SemiBold' }}>Tomorrow</Text>
+              <Pressable onPress={() => setScheduledFor(tomorrowStr)} style={({ pressed }) => [styles.drawerBtn, { flex: 1, backgroundColor: scheduledFor === tomorrowStr ? colors.primary : colors.background, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+                 <Text style={{ color: scheduledFor === tomorrowStr ? '#fff' : colors.foreground, fontFamily: 'Inter_600SemiBold' }}>Tomorrow</Text>
               </Pressable>
-              <Pressable onPress={() => setScheduledFor('')} style={[styles.drawerBtn, { backgroundColor: !scheduledFor ? colors.primary + '15' : colors.background, borderColor: !scheduledFor ? colors.primary : colors.border }]}>
-                 <Text style={{ color: !scheduledFor ? colors.primary : colors.foreground, fontFamily: 'Inter_600SemiBold' }}>Someday</Text>
+              <Pressable onPress={() => setScheduledFor('')} style={({ pressed }) => [styles.drawerBtn, { flex: 1, backgroundColor: !scheduledFor ? colors.primary : colors.background, transform: [{ scale: pressed ? 0.98 : 1 }] }]}>
+                 <Text style={{ color: !scheduledFor ? '#fff' : colors.foreground, fontFamily: 'Inter_600SemiBold' }}>Someday</Text>
               </Pressable>
             </View>
             
@@ -452,11 +526,34 @@ export default function NewTaskScreen() {
               <Text style={[styles.drawerTitle, { color: colors.foreground }]}>Priority</Text>
             </View>
             <View style={{ flexDirection: 'row', gap: 12 }}>
-              {(['high', 'medium', 'low'] as TaskPriority[]).map(p => (
-                <Pressable key={p} onPress={() => setPriority(p)} style={[styles.drawerBtn, { backgroundColor: priority === p ? colors.primary + '15' : colors.background, borderColor: priority === p ? colors.primary : colors.border }]}>
-                   <Text style={{ color: priority === p ? colors.primary : colors.foreground, fontFamily: 'Inter_600SemiBold', textTransform: 'capitalize' }}>{p}</Text>
-                </Pressable>
-              ))}
+              {(['high', 'medium', 'low'] as TaskPriority[]).map(p => {
+                const isActive = priority === p;
+                let pColor = colors.foreground;
+                let bgActive = colors.primary;
+                if (p === 'high') { pColor = '#E74C3C'; bgActive = '#E74C3C'; }
+                if (p === 'medium') { pColor = '#F39C12'; bgActive = '#F39C12'; }
+                if (p === 'low') { pColor = '#2ECC71'; bgActive = '#2ECC71'; }
+                
+                return (
+                  <Pressable key={p} onPress={() => setPriority(p)} style={({ pressed }) => [
+                    { 
+                      flex: 1, 
+                      height: 80,
+                      borderRadius: 16,
+                      backgroundColor: isActive ? bgActive : colors.background,
+                      borderWidth: isActive ? 0 : 1,
+                      borderColor: colors.border,
+                      alignItems: 'center', 
+                      justifyContent: 'center',
+                      transform: [{ scale: pressed ? 0.95 : 1 }],
+                      gap: 6
+                    }
+                  ]}>
+                     <FlagIconSolid size={24} color={isActive ? '#fff' : pColor} />
+                     <Text style={{ color: isActive ? '#fff' : pColor, fontFamily: 'Inter_700Bold', textTransform: 'capitalize' }}>{p}</Text>
+                  </Pressable>
+                );
+              })}
             </View>
          </View>
       )}
@@ -466,16 +563,33 @@ export default function NewTaskScreen() {
             <View style={styles.drawerHeader}>
               <Text style={[styles.drawerTitle, { color: colors.foreground }]}>Tags</Text>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 8 }}>
-              {tags.map(t => (
-                <Pressable key={t.id} onPress={() => {
-                  if (selectedTagIds.includes(t.id)) setSelectedTagIds(selectedTagIds.filter(id => id !== t.id));
-                  else setSelectedTagIds([...selectedTagIds, t.id]);
-                }} style={[styles.drawerBtn, { paddingHorizontal: 16, backgroundColor: selectedTagIds.includes(t.id) ? t.color + '15' : colors.background, borderColor: selectedTagIds.includes(t.id) ? t.color : colors.border }]}>
-                   <Text style={{ color: selectedTagIds.includes(t.id) ? t.color : colors.foreground, fontFamily: 'Inter_600SemiBold' }}>{t.name}</Text>
-                </Pressable>
-              ))}
-            </ScrollView>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+              {tags.map(t => {
+                const isActive = selectedTagIds.includes(t.id);
+                return (
+                  <Pressable key={t.id} onPress={() => {
+                    if (isActive) setSelectedTagIds(selectedTagIds.filter(id => id !== t.id));
+                    else setSelectedTagIds([...selectedTagIds, t.id]);
+                  }} style={({ pressed }) => [
+                    { 
+                      paddingHorizontal: 16, 
+                      paddingVertical: 10,
+                      borderRadius: 12,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                      backgroundColor: isActive ? t.color : colors.background, 
+                      borderWidth: isActive ? 0 : 1,
+                      borderColor: colors.border,
+                      transform: [{ scale: pressed ? 0.94 : 1 }],
+                    }
+                  ]}>
+                     <TagIconSolid size={16} color={isActive ? '#fff' : t.color} />
+                     <Text style={{ color: isActive ? '#fff' : colors.foreground, fontFamily: 'Inter_600SemiBold' }}>{t.name}</Text>
+                  </Pressable>
+                );
+              })}
+            </View>
          </View>
       )}
 
@@ -484,18 +598,33 @@ export default function NewTaskScreen() {
             <View style={styles.drawerHeader}>
               <Text style={[styles.drawerTitle, { color: colors.foreground }]}>Life Area</Text>
             </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingBottom: 8 }}>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
               {lifeAreas.map(a => {
                 const areaColor = getLifeAreaColor(a.name);
+                const isActive = selectedLifeAreaId === a.id;
                 return (
                   <Pressable key={a.id} onPress={() => {
-                    setSelectedLifeAreaId(a.id === selectedLifeAreaId ? undefined : a.id);
-                  }} style={[styles.drawerBtn, { paddingHorizontal: 16, backgroundColor: selectedLifeAreaId === a.id ? areaColor + '15' : colors.background, borderColor: selectedLifeAreaId === a.id ? areaColor : colors.border }]}>
-                     <Text style={{ color: selectedLifeAreaId === a.id ? areaColor : colors.foreground, fontFamily: 'Inter_600SemiBold' }}>{a.name}</Text>
+                    setSelectedLifeAreaId(isActive ? undefined : a.id);
+                  }} style={({ pressed }) => [
+                    { 
+                      paddingHorizontal: 16, 
+                      paddingVertical: 10,
+                      borderRadius: 12,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      gap: 6,
+                      backgroundColor: isActive ? areaColor : colors.background, 
+                      borderWidth: isActive ? 0 : 1,
+                      borderColor: colors.border,
+                      transform: [{ scale: pressed ? 0.94 : 1 }],
+                    }
+                  ]}>
+                     <InboxIconSolid size={16} color={isActive ? '#fff' : areaColor} />
+                     <Text style={{ color: isActive ? '#fff' : colors.foreground, fontFamily: 'Inter_600SemiBold' }}>{a.name}</Text>
                   </Pressable>
                 );
               })}
-            </ScrollView>
+            </View>
          </View>
       )}
 
@@ -510,7 +639,7 @@ export default function NewTaskScreen() {
                 onChangeText={setNewSubtaskTitle}
                 placeholder="Add a step..."
                 placeholderTextColor={colors.mutedForeground}
-                style={[styles.subtaskInput, { color: colors.foreground, borderColor: colors.border }]}
+                style={[styles.subtaskInput, { color: colors.foreground, borderColor: colors.border }, Platform.OS === 'web' && { outlineStyle: 'none' } as any]}
                 onSubmitEditing={() => {
                   if (newSubtaskTitle.trim()) {
                     setSubtasks([...subtasks, { id: Date.now().toString(), title: newSubtaskTitle.trim(), completed: false }]);
@@ -545,27 +674,37 @@ export default function NewTaskScreen() {
 
       {/* Command Bar */}
       <View style={[styles.commandBar, { backgroundColor: colors.card, borderTopColor: colors.border, paddingBottom: activeDrawer === 'none' ? insets.bottom + 12 : 12 }]}>
-         <Pressable onPress={() => toggleDrawer('date')} style={[styles.commandBtn, activeDrawer === 'date' && { backgroundColor: colors.background }]}>
+         <Pressable onPress={() => toggleDrawer('date')} style={({ pressed }) => [styles.commandBtn, activeDrawer === 'date' && { backgroundColor: colors.primary + '15' }, { transform: [{ scale: pressed ? 0.9 : 1 }] }]}>
            {activeDrawer === 'date' ? <CalendarIconSolid size={24} color={colors.primary} /> : <CalendarIcon size={24} color={colors.mutedForeground} />}
          </Pressable>
-         <Pressable onPress={() => toggleDrawer('time')} style={[styles.commandBtn, activeDrawer === 'time' && { backgroundColor: colors.background }]}>
+         <Pressable onPress={() => toggleDrawer('time')} style={({ pressed }) => [styles.commandBtn, activeDrawer === 'time' && { backgroundColor: colors.primary + '15' }, { transform: [{ scale: pressed ? 0.9 : 1 }] }]}>
            {activeDrawer === 'time' ? <ClockIconSolid size={24} color={colors.primary} /> : <ClockIcon size={24} color={colors.mutedForeground} />}
          </Pressable>
-         <Pressable onPress={() => toggleDrawer('priority')} style={[styles.commandBtn, activeDrawer === 'priority' && { backgroundColor: colors.background }]}>
+         <Pressable onPress={() => toggleDrawer('priority')} style={({ pressed }) => [styles.commandBtn, activeDrawer === 'priority' && { backgroundColor: colors.primary + '15' }, { transform: [{ scale: pressed ? 0.9 : 1 }] }]}>
            {activeDrawer === 'priority' ? <FlagIconSolid size={24} color={colors.primary} /> : <FlagIcon size={24} color={colors.mutedForeground} />}
          </Pressable>
-         <Pressable onPress={() => toggleDrawer('tag')} style={[styles.commandBtn, activeDrawer === 'tag' && { backgroundColor: colors.background }]}>
+         <Pressable onPress={() => toggleDrawer('tag')} style={({ pressed }) => [styles.commandBtn, activeDrawer === 'tag' && { backgroundColor: colors.primary + '15' }, { transform: [{ scale: pressed ? 0.9 : 1 }] }]}>
            {activeDrawer === 'tag' ? <TagIconSolid size={24} color={colors.primary} /> : <TagIcon size={24} color={colors.mutedForeground} />}
          </Pressable>
-         <Pressable onPress={() => toggleDrawer('area')} style={[styles.commandBtn, activeDrawer === 'area' && { backgroundColor: colors.background }]}>
+         <Pressable onPress={() => toggleDrawer('area')} style={({ pressed }) => [styles.commandBtn, activeDrawer === 'area' && { backgroundColor: colors.primary + '15' }, { transform: [{ scale: pressed ? 0.9 : 1 }] }]}>
            {activeDrawer === 'area' ? <InboxIconSolid size={24} color={colors.primary} /> : <InboxIcon size={24} color={colors.mutedForeground} />}
          </Pressable>
-         <Pressable onPress={() => toggleDrawer('subtask')} style={[styles.commandBtn, activeDrawer === 'subtask' && { backgroundColor: colors.background }]}>
+         <Pressable onPress={() => toggleDrawer('subtask')} style={({ pressed }) => [styles.commandBtn, activeDrawer === 'subtask' && { backgroundColor: colors.primary + '15' }, { transform: [{ scale: pressed ? 0.9 : 1 }] }]}>
            {activeDrawer === 'subtask' ? <CheckCircleIconSolid size={24} color={colors.primary} /> : <CheckCircleIcon size={24} color={colors.mutedForeground} />}
          </Pressable>
       </View>
     </KeyboardAvoidingView>
   );
+
+  if (Platform.OS === 'web') {
+    return (
+      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
+        {content}
+      </View>
+    );
+  }
+
+  return content;
 }
 
 const styles = StyleSheet.create({
@@ -590,7 +729,7 @@ const styles = StyleSheet.create({
   drawer: { padding: 24, borderTopWidth: 1, borderTopLeftRadius: 24, borderTopRightRadius: 24, shadowColor: '#000', shadowOffset: { width: 0, height: -4 }, shadowOpacity: 0.05, shadowRadius: 12, elevation: 10 },
   drawerHeader: { marginBottom: 20 },
   drawerTitle: { fontSize: 18, fontFamily: 'Inter_700Bold' },
-  drawerBtn: { flex: 1, paddingVertical: 12, borderRadius: 12, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  drawerBtn: { paddingVertical: 12, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   divider: { height: 1, opacity: 0.5, marginVertical: 8 },
   timeBtn: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 10, borderWidth: 1 },
   subtaskInput: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, height: 44, fontFamily: 'Inter_500Medium' },

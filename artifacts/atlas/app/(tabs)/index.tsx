@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import {
-  View, Text, ScrollView, Pressable, StyleSheet, RefreshControl, Platform, ActivityIndicator, TextInput, LayoutAnimation, UIManager,
+  View, Text, ScrollView, Pressable, StyleSheet, RefreshControl, Platform, ActivityIndicator, TextInput, LayoutAnimation, UIManager, useWindowDimensions
 } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -124,6 +124,8 @@ function UsableHours({ dayStartTime, dayEndTime, colors }: { dayStartTime: strin
 }
 
 export default function HomeScreen() {
+  const { width } = useWindowDimensions();
+  const isDesktop = width >= 1024;
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
@@ -151,26 +153,23 @@ export default function HomeScreen() {
       const hr = now.getHours();
       
       const greetings = hr < 12 
-        ? ['Good morning', 'Rise and shine', 'Let’s win the morning', 'Ready for a great day']
+        ? ['Good morning', 'Rise and shine', 'Let’s win the morning', 'Ready for a great day', 'A fresh start', 'Morning hustle', 'Wake up and win']
         : hr < 17 
-        ? ['Good afternoon', 'Midday check-in', 'Hey there', 'Keep the momentum going']
-        : ['Good evening', 'Winding down', 'Great work today', 'Time to recharge'];
+        ? ['Good afternoon', 'Midday check-in', 'Hey there', 'Keep the momentum going', 'Halfway there', 'Afternoon grind', 'Staying focused?']
+        : ['Good evening', 'Winding down', 'Great work today', 'Time to recharge', 'Evening reflections', 'Almost done', 'Night owl mode'];
         
       const prompts = hr < 12 
-        ? ['What’s the main focus for today?', 'Ready to tackle your goals?', 'Let’s set the tone for the day.', 'What’s on the agenda?']
+        ? ['What’s the main focus for today?', 'Ready to tackle your goals?', 'Let’s set the tone for the day.', 'What’s on the agenda?', 'How can I assist you this morning?', 'Let’s crush those habits.', 'What’s the first priority?']
         : hr < 17 
-        ? ['How is your progress so far?', 'Anything on your mind?', 'Let’s review the afternoon plan.', 'Still crushing it?']
-        : ['Ready to wrap up?', 'Let’s review what you accomplished.', 'Time to wind down and reflect.', 'Any final thoughts for today?'];
+        ? ['How is your progress so far?', 'Anything on your mind?', 'Let’s review the afternoon plan.', 'Still crushing it?', 'Need a quick break?', 'What are we working on now?', 'Let’s finish the day strong.']
+        : ['Ready to wrap up?', 'Let’s review what you accomplished.', 'Time to wind down and reflect.', 'Any final thoughts for today?', 'Did you hit your goals today?', 'Prepare for tomorrow.', 'Relax, you’ve earned it.'];
         
-      // Create a deterministic seed based on the day of the year and the time block
-      // This ensures it changes every day/block, but stays stable when switching tabs
-      const startOfYear = new Date(now.getFullYear(), 0, 0).getTime();
-      const dayOfYear = Math.floor((now.getTime() - startOfYear) / 86400000);
-      const block = hr < 12 ? 0 : hr < 17 ? 1 : 2;
-      const seed = dayOfYear + block;
+      // Random selection on every focus for a dynamic feel
+      const randomGreetingIndex = Math.floor(Math.random() * greetings.length);
+      const randomPromptIndex = Math.floor(Math.random() * prompts.length);
       
-      setDynamicGreeting(greetings[seed % greetings.length]);
-      setConversationalPrompt(prompts[(seed + 1) % prompts.length]);
+      setDynamicGreeting(greetings[randomGreetingIndex]);
+      setConversationalPrompt(prompts[randomPromptIndex]);
     }, [])
   );
 
@@ -244,169 +243,52 @@ export default function HomeScreen() {
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <Animated.ScrollView
         contentContainerStyle={{
-          paddingTop: topPad + UI.spacing.md,
+          paddingTop: isDesktop ? 32 : topPad + UI.spacing.md,
           paddingBottom: TAB_BAR_HEIGHT + insets.bottom + UI.padding.screen,
-          paddingHorizontal: UI.padding.screen,
-          gap: UI.spacing.md,
+          paddingHorizontal: isDesktop ? 32 : UI.padding.screen,
+          
         }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} tintColor={colors.primary} />}
         showsVerticalScrollIndicator={false}
         layout={LinearTransition.springify()}
       >
-        {/* Header */}
-        <View style={styles.headerRow}>
-          <View>
-            <Text style={[styles.greeting, { color: colors.mutedForeground, fontFamily: Fonts.Body.regular }]}>
-              {dynamicGreeting || greeting},
-            </Text>
-            <Text style={[styles.name, { color: colors.foreground, fontFamily: Fonts.Heading.bold }]}>
-              {firstName}
-            </Text>
-            <Text style={{ color: colors.primary, fontFamily: 'Inter_500Medium', fontSize: 14, marginTop: 4 }}>
-              {conversationalPrompt}
+        
+        {/* Full Width Header */}
+        <View style={{ 
+          marginBottom: isDesktop ? 32 : 24, 
+          paddingBottom: isDesktop ? 32 : 24,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.border,
+          alignItems: 'center', 
+          justifyContent: 'center', 
+          position: 'relative' 
+        }}>
+          <View style={{ paddingHorizontal: 64 }}>
+            <Text style={{ color: colors.foreground, fontFamily: Fonts.Heading.semiBold, fontSize: 28, textAlign: 'center', letterSpacing: -0.5 }}>
+              {dynamicGreeting || greeting}, {firstName}.{' '}
+              <Text style={{ color: colors.mutedForeground, fontFamily: Fonts.Heading.medium }}>
+                {conversationalPrompt}
+              </Text>
             </Text>
           </View>
-          <View style={[styles.headerRight, { flexDirection: 'row', alignItems: 'center', gap: 12 }]}>
+
+          <View style={{ position: 'absolute', right: 0, top: '50%', transform: [{ translateY: -16 }], flexDirection: 'row', alignItems: 'center', gap: 12 }}>
             {doneTodayCount > 0 && (
-              <View style={[styles.doneBadge, { backgroundColor: colors.craftColor + '20' }]}>
-                <CheckCircle2 size={13} color={colors.craftColor} strokeWidth={2.5} />
-                <Text style={[styles.doneBadgeText, { color: colors.craftColor }]}>
-                  {doneTodayCount} done
+              <View style={[styles.doneBadge, { backgroundColor: colors.craftColor + '15', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 20, borderWidth: 1, borderColor: colors.craftColor + '30' }]}>
+                <CheckCircle2 size={14} color={colors.craftColor} strokeWidth={2.5} />
+                <Text style={[styles.doneBadgeText, { color: colors.craftColor, fontSize: 13, fontFamily: Fonts.Body.semiBold }]}>
+                  {doneTodayCount} completed
                 </Text>
               </View>
             )}
-            <Pressable onPress={() => setSettingsVisible(true)} hitSlop={8}>
-              <Settings size={24} color={colors.mutedForeground} strokeWidth={2} />
-            </Pressable>
           </View>
         </View>
 
-        <SettingsModal visible={settingsVisible} onClose={() => setSettingsVisible(false)} />
+        <View style={{ flexDirection: isDesktop ? 'row' : 'column', gap: isDesktop ? 48 : UI.spacing.md, width: '100%' }}>
 
-        <UsableHours dayStartTime={dayStartTime!} dayEndTime={dayEndTime!} colors={colors} />
-
-        {/* Atlas Brief */}
-        <Animated.View entering={FadeInUp.delay(50).springify()} style={{ borderRadius: UI.radius + 4, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.primary + '30' }}>
-          <View style={{ borderRadius: UI.radius + 3, overflow: 'hidden' }}>
-            <LinearGradient colors={[colors.primary + '15', colors.background]} style={StyleSheet.absoluteFill} />
-            <BlurView intensity={Platform.OS === 'ios' ? 40 : 100} tint={colors.background === '#000000' ? 'dark' : 'light'} style={[styles.briefCard, { backgroundColor: 'transparent', borderColor: colors.border, borderWidth: 1, shadowOpacity: 0, elevation: 0 }]}>
-            <View style={styles.briefHeader}>
-              <View style={[styles.atlasAvatar, { backgroundColor: colors.primary }]}>
-                <Text style={[styles.atlasAvatarText, { color: colors.primaryForeground }]}>A</Text>
-              </View>
-              <Text style={{ fontFamily: Fonts.Body.bold, fontSize: 11, letterSpacing: 1, color: colors.mutedForeground, textTransform: 'uppercase' }}>
-                Atlas Intelligence Brief
-              </Text>
-            </View>
-            
-            {dailyDirective && !dailyDirective.read && (
-              <AnimatedPressable 
-                onPress={() => router.push('/directive')}
-                style={[styles.directiveBox, { backgroundColor: colors.craftColor + '15', borderColor: colors.craftColor + '30', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
-              >
-                <View>
-                  <Text style={[styles.directiveLabel, { color: colors.craftColor }]}>COGNITIVE SUMMARY</Text>
-                  <Text style={[styles.directiveText, { color: colors.foreground, marginTop: 4 }]}>Your personalized daily digest is prepared.</Text>
-                </View>
-                <ChevronRight size={20} color={colors.craftColor} />
-              </AnimatedPressable>
-            )}
-
-            {briefLoading
-              ? <DotsLoader color={colors.primary} />
-              : <Text style={[styles.briefText, { color: colors.foreground, fontFamily: 'Inter_400Regular' }]}>
-                  {brief || 'Loading your daily brief...'}
-                </Text>
-            }
-            <AnimatedPressable
-              onPress={() => router.push('/(tabs)/atlas')}
-              style={[styles.briefAction, { backgroundColor: colors.primary, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, alignSelf: 'flex-start', marginTop: 8 }]}
-              scaleTo={0.96}
-            >
-              <Text style={[styles.briefActionText, { color: colors.primaryForeground, fontFamily: 'Inter_600SemiBold' }]}>
-                Talk to Atlas
-              </Text>
-              <ArrowRight size={14} color={colors.primaryForeground} strokeWidth={2.5} />
-            </AnimatedPressable>
-          </BlurView>
-          </View>
-        </Animated.View>
-
-        {/* Digital Activity (ActivityWatch) */}
-        {digitalActivity && (
-          <View style={styles.section}>
-            <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
-              Digital Activity
-            </Text>
-            <AnimatedPressable 
-              onPress={() => router.push('/digital-activity')}
-              style={[styles.briefCard, { backgroundColor: colors.card, borderColor: colors.border, padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
-              scaleTo={0.98}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                <ActivitySquare size={24} color={colors.primary} />
-                <View>
-                  <Text style={{ color: colors.foreground, fontFamily: Fonts.Heading.bold, fontSize: 16 }}>
-                    {Math.floor(digitalActivity.totalMinutes / 60)}h {digitalActivity.totalMinutes % 60}m Total Screen Time
-                  </Text>
-                  <Text style={{ color: colors.mutedForeground, fontSize: 13, marginTop: 2 }}>
-                    {digitalActivity.categories.Focus > 0 ? `${Math.floor(digitalActivity.categories.Focus / 60)}h ${digitalActivity.categories.Focus % 60}m Focus Time` : 'Tap to view dashboard'}
-                  </Text>
-                </View>
-              </View>
-              <ChevronRight size={20} color={colors.mutedForeground} />
-            </AnimatedPressable>
-          </View>
-        )}
-
-        {/* Life Area Momentum Row */}
-        {lifeAreas.length > 0 && (
-          <View style={styles.section}>
-            <View style={styles.sectionHeader}>
-              <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setAreasExpanded(!areasExpanded)} hitSlop={8}>
-                {areasExpanded ? <ChevronDown size={20} color={colors.foreground} /> : <ChevronRight size={20} color={colors.foreground} />}
-                <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
-                  Life areas
-                </Text>
-              </Pressable>
-            </View>
-            
-            {areasExpanded && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -UI.padding.screen, paddingHorizontal: UI.padding.screen }}>
-              <View style={styles.areaRow}>
-                {lifeAreas.map(area => {
-                  const areaColor = getAreaColor(area.name, colors);
-                  return (
-                    <Pressable
-                      key={area.id}
-                      onPress={() => router.push(`/life-area/${area.id}`)}
-                      style={({ pressed }) => [
-                        styles.areaChip, 
-                        { 
-                          backgroundColor: pressed ? areaColor + '40' : areaColor + '25', 
-                          borderColor: areaColor + '60',
-                          transform: [{ scale: pressed ? 0.95 : 1 }]
-                        }
-                      ]}
-                    >
-                      <View style={[styles.areaStateDot, {
-                        backgroundColor: area.state === 'momentum' ? colors.craftColor
-                          : area.state === 'attention' ? colors.businessColor
-                          : colors.healthColor
-                      }]} />
-                      <Text style={[styles.areaChipText, { color: areaColor, fontFamily: 'Inter_600SemiBold' }]}>
-                        {area.name}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            </ScrollView>
-            )}
-          </View>
-        )}
-
-        {/* Today's Plan */}
+          {/* LEFT COLUMN */}
+          <View style={{ flex: isDesktop ? 1 : undefined, gap: UI.spacing.lg }}>
+            {/* Today's Plan */}
         <Animated.View entering={FadeInUp.delay(150).springify()} style={styles.section}>
           <View style={styles.sectionHeader}>
             <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setTasksExpanded(!tasksExpanded)} hitSlop={8}>
@@ -459,8 +341,8 @@ export default function HomeScreen() {
             })
           ))}
         </Animated.View>
-
-        {/* Daily Habits */}
+            
+            {/* Daily Habits */}
         <View style={styles.section}>
           <View style={styles.sectionHeader}>
             <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setHabitsExpanded(!habitsExpanded)} hitSlop={8}>
@@ -562,8 +444,8 @@ export default function HomeScreen() {
             })
           ))}
         </View>
-
-        {/* Macro Goals */}
+            
+            {/* Macro Goals */}
         {activeGoals.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
@@ -576,8 +458,7 @@ export default function HomeScreen() {
             </View>
 
             {goalsExpanded && (
-              <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -UI.padding.screen, paddingHorizontal: UI.padding.screen }}>
-                <View style={[styles.areaRow, { paddingRight: 40 }]}>
+              <ResponsiveScrollRow isDesktop={isDesktop} innerStyle={[styles.areaRow, { paddingRight: 40 }]}>
                   {activeGoals.map(goal => {
                     const progress = goal.type === 'numeric' && goal.numericTarget ? Math.min(100, Math.round((goal.numericCurrent || 0) / goal.numericTarget * 100)) : 0;
                     const lifeArea = lifeAreas.find(la => la.id === goal.lifeAreaId);
@@ -614,13 +495,12 @@ export default function HomeScreen() {
                       </AnimatedPressable>
                     );
                   })}
-                </View>
-              </ScrollView>
+                </ResponsiveScrollRow>
             )}
           </View>
         )}
-
-        {/* Active Projects */}
+            
+            {/* Active Projects */}
         {activeProjects.length > 0 && (
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
@@ -633,8 +513,7 @@ export default function HomeScreen() {
             </View>
 
             {projectsExpanded && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -UI.padding.screen, paddingHorizontal: UI.padding.screen }}>
-              <View style={styles.areaRow}>
+            <ResponsiveScrollRow isDesktop={isDesktop} innerStyle={styles.areaRow}>
                 {activeProjects.map(project => {
                   const lifeArea = lifeAreas.find(la => la.id === project.lifeAreaId);
                   const laColor = lifeArea ? getAreaColor(lifeArea.name, colors) : colors.primary;
@@ -657,12 +536,146 @@ export default function HomeScreen() {
                   </Pressable>
                   );
                 })}
-              </View>
-            </ScrollView>
+              </ResponsiveScrollRow>
             )}
           </View>
         )}
+          </View>
+  
 
+          {/* RIGHT COLUMN */}
+          <View style={{ width: isDesktop ? 400 : '100%', gap: UI.spacing.lg }}>
+            <View style={styles.section}>
+              {isDesktop && (
+                <View style={styles.sectionHeader}>
+                  <Text style={[styles.sectionTitle, { opacity: 0 }]}>X</Text>
+                </View>
+              )}
+              <UsableHours dayStartTime={dayStartTime!} dayEndTime={dayEndTime!} colors={colors} />
+            </View>
+            
+            {/* Atlas Brief */}
+        <Animated.View entering={FadeInUp.delay(50).springify()} style={{ borderRadius: UI.radius + 4, backgroundColor: colors.card, borderWidth: 1, borderColor: colors.primary + '30' }}>
+          <View style={{ borderRadius: UI.radius + 3, overflow: 'hidden' }}>
+            <LinearGradient colors={[colors.primary + '15', colors.background]} style={StyleSheet.absoluteFill} />
+            <BlurView intensity={Platform.OS === 'ios' ? 40 : 100} tint={colors.background === '#000000' ? 'dark' : 'light'} style={[styles.briefCard, { backgroundColor: 'transparent', borderColor: colors.border, borderWidth: 1, shadowOpacity: 0, elevation: 0 }]}>
+            <View style={styles.briefHeader}>
+              <View style={[styles.atlasAvatar, { backgroundColor: colors.primary }]}>
+                <Text style={[styles.atlasAvatarText, { color: colors.primaryForeground }]}>A</Text>
+              </View>
+              <Text style={{ fontFamily: Fonts.Body.bold, fontSize: 11, letterSpacing: 1, color: colors.mutedForeground, textTransform: 'uppercase' }}>
+                Atlas Intelligence Brief
+              </Text>
+            </View>
+            
+            {dailyDirective && !dailyDirective.read && (
+              <AnimatedPressable 
+                onPress={() => router.push('/directive')}
+                style={[styles.directiveBox, { backgroundColor: colors.craftColor + '15', borderColor: colors.craftColor + '30', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+              >
+                <View>
+                  <Text style={[styles.directiveLabel, { color: colors.craftColor }]}>COGNITIVE SUMMARY</Text>
+                  <Text style={[styles.directiveText, { color: colors.foreground, marginTop: 4 }]}>Your personalized daily digest is prepared.</Text>
+                </View>
+                <ChevronRight size={20} color={colors.craftColor} />
+              </AnimatedPressable>
+            )}
+
+            {briefLoading
+              ? <DotsLoader color={colors.primary} />
+              : <Text style={[styles.briefText, { color: colors.foreground, fontFamily: 'Inter_400Regular' }]}>
+                  {brief || 'Loading your daily brief...'}
+                </Text>
+            }
+            <AnimatedPressable
+              onPress={() => router.push('/(tabs)/atlas')}
+              style={[styles.briefAction, { backgroundColor: colors.primary, paddingHorizontal: 16, paddingVertical: 10, borderRadius: 20, alignSelf: 'flex-start', marginTop: 8 }]}
+              scaleTo={0.96}
+            >
+              <Text style={[styles.briefActionText, { color: colors.primaryForeground, fontFamily: 'Inter_600SemiBold' }]}>
+                Talk to Atlas
+              </Text>
+              <ArrowRight size={14} color={colors.primaryForeground} strokeWidth={2.5} />
+            </AnimatedPressable>
+          </BlurView>
+          </View>
+        </Animated.View>
+            
+            {/* Digital Activity (ActivityWatch) */}
+        {digitalActivity && (
+          <View style={styles.section}>
+            <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
+              Digital Activity
+            </Text>
+            <AnimatedPressable 
+              onPress={() => router.push('/digital-activity')}
+              style={[styles.briefCard, { backgroundColor: colors.card, borderColor: colors.border, padding: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}
+              scaleTo={0.98}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <ActivitySquare size={24} color={colors.primary} />
+                <View>
+                  <Text style={{ color: colors.foreground, fontFamily: Fonts.Heading.bold, fontSize: 16 }}>
+                    {Math.floor(digitalActivity.totalMinutes / 60)}h {digitalActivity.totalMinutes % 60}m Total Screen Time
+                  </Text>
+                  <Text style={{ color: colors.mutedForeground, fontSize: 13, marginTop: 2 }}>
+                    {digitalActivity.categories.Focus > 0 ? `${Math.floor(digitalActivity.categories.Focus / 60)}h ${digitalActivity.categories.Focus % 60}m Focus Time` : 'Tap to view dashboard'}
+                  </Text>
+                </View>
+              </View>
+              <ChevronRight size={20} color={colors.mutedForeground} />
+            </AnimatedPressable>
+          </View>
+        )}
+            
+            {/* Life Area Momentum Row */}
+        {lifeAreas.length > 0 && (
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Pressable style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} onPress={() => setAreasExpanded(!areasExpanded)} hitSlop={8}>
+                {areasExpanded ? <ChevronDown size={20} color={colors.foreground} /> : <ChevronRight size={20} color={colors.foreground} />}
+                <Text style={[styles.sectionTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
+                  Life areas
+                </Text>
+              </Pressable>
+            </View>
+            
+            {areasExpanded && (
+            <ResponsiveScrollRow isDesktop={isDesktop} innerStyle={styles.areaRow}>
+                {lifeAreas.map(area => {
+                  const areaColor = getAreaColor(area.name, colors);
+                  return (
+                    <Pressable
+                      key={area.id}
+                      onPress={() => router.push(`/life-area/${area.id}`)}
+                      style={({ pressed }) => [
+                        styles.areaChip, 
+                        { 
+                          backgroundColor: pressed ? areaColor + '40' : areaColor + '25', 
+                          borderColor: areaColor + '60',
+                          transform: [{ scale: pressed ? 0.95 : 1 }]
+                        }
+                      ]}
+                    >
+                      <View style={[styles.areaStateDot, {
+                        backgroundColor: area.state === 'momentum' ? colors.craftColor
+                          : area.state === 'attention' ? colors.businessColor
+                          : colors.healthColor
+                      }]} />
+                      <Text style={[styles.areaChipText, { color: areaColor, fontFamily: 'Inter_600SemiBold' }]}>
+                        {area.name}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ResponsiveScrollRow>
+            )}
+          </View>
+        )}
+          </View>
+  
+        </View>
+  
         <AddHabitModal visible={habitModalVisible} onClose={() => setHabitModalVisible(false)} />
       
 
@@ -674,6 +687,24 @@ export default function HomeScreen() {
 }
 
 
+
+
+function ResponsiveScrollRow({ children, isDesktop, innerStyle }: { children: React.ReactNode, isDesktop: boolean, innerStyle: any }) {
+  if (isDesktop) {
+    return (
+      <View style={[innerStyle, { flexWrap: 'wrap', paddingRight: 0 }]}>
+        {children}
+      </View>
+    );
+  }
+  return (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -UI.padding.screen, paddingHorizontal: UI.padding.screen }}>
+      <View style={innerStyle}>
+        {children}
+      </View>
+    </ScrollView>
+  );
+}
 
 function isToday(isoString: string): boolean {
   const d = new Date(isoString);

@@ -1,18 +1,18 @@
 const colors = {
   light: {
     text: '#0F172A',
-    tint: '#4F46E5', // Indigo-600
-    background: '#FAFAFA', // Zinc-50
-    foreground: '#0F172A', // Slate-900
+    tint: '#638A57',
+    background: '#FAFAFA',
+    foreground: '#0F172A',
     card: '#FFFFFF',
     cardForeground: '#0F172A',
-    primary: '#4F46E5', // Indigo-600
+    primary: '#638A57',
     primaryForeground: '#FFFFFF',
-    secondary: '#F1F5F9', // Slate-100
-    secondaryForeground: '#334155', // Slate-700
+    secondary: '#F1F5F9',
+    secondaryForeground: '#334155',
     muted: '#F1F5F9',
-    mutedForeground: '#64748B', // Slate-500
-    accent: '#4F46E5',
+    mutedForeground: '#64748B',
+    accent: '#638A57',
     accentForeground: '#FFFFFF',
     destructive: '#DC2626', // Red-600
     destructiveForeground: '#FFFFFF',

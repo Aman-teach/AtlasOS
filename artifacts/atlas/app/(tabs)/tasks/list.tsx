@@ -26,6 +26,7 @@ export default function TasksListScreen() {
     if (filter === 'today') return 'Today';
     if (filter === 'tomorrow') return 'Tomorrow';
     if (filter === 'planned') return 'Planned';
+    if (filter === 'overdue') return 'Overdue';
     if (filter === 'completed') return 'Completed';
     if (date && date !== 'undefined') return new Date(date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
     if (tagId) return tags.find(t => t.id === tagId)?.name || 'Tag';
@@ -47,7 +48,8 @@ export default function TasksListScreen() {
       result = result.filter(t => t.status !== 'done');
       if (filter === 'today') result = result.filter(t => t.scheduledFor?.startsWith(todayStr));
       if (filter === 'tomorrow') result = result.filter(t => t.scheduledFor?.startsWith(tomorrowStr));
-      if (filter === 'planned') result = result.filter(t => !t.scheduledFor || t.scheduledFor > tomorrowStr);
+      if (filter === 'planned') result = result.filter(t => t.scheduledFor && t.scheduledFor > tomorrowStr);
+      if (filter === 'overdue') result = result.filter(t => !t.scheduledFor || t.scheduledFor < todayStr);
     }
 
     if (date) {
