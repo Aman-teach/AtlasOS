@@ -284,7 +284,7 @@ export default function FocusScreen() {
 
   const mins = Math.floor(displaySeconds / 60).toString().padStart(2, '0');
   const secs = (displaySeconds % 60).toString().padStart(2, '0');
-  const timerFontSize = Math.min(160, Math.max(80, width * 0.22));
+  const timerFontSize = Math.min(260, Math.max(90, width * 0.28));
   const timerLineHeight = timerFontSize * 1.1;
 
   const showStart = !isThisTaskActive || globalTimer.state === 'idle';
@@ -324,7 +324,7 @@ export default function FocusScreen() {
            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
              <Pressable onPress={() => router.back()} style={({ pressed }) => [{ flexDirection: 'row', alignItems: 'center', gap: 6, padding: 8, paddingHorizontal: 16, backgroundColor: colors.card, borderRadius: 24, borderWidth: 1, borderColor: colors.border }, pressed && { opacity: 0.7 }]}>
                <Ionicons name="chevron-down" size={16} color={colors.foreground} />
-               <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 13, color: colors.foreground }}>Workspace</Text>
+               <Text style={{ fontFamily: 'Inter_500Medium', fontSize: 13, color: colors.foreground }}>Back to Atlas</Text>
              </Pressable>
 
              <View style={{ flexDirection: 'row', gap: 20, alignItems: 'center' }}>
@@ -368,36 +368,36 @@ export default function FocusScreen() {
            </View>
 
            {/* Session Badge */}
-           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 48 }}>
-              <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_700Bold', fontSize: 11, letterSpacing: 1 }}>FOCUS</Text>
-              <Ionicons name="disc" size={14} color={colors.mutedForeground} />
-              <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_700Bold', fontSize: 11, letterSpacing: 1 }}>{completedSessions}/{targetSessions}</Text>
+           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 56 }}>
+              <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_700Bold', fontSize: 13, letterSpacing: 1.5 }}>FOCUS</Text>
+              <Ionicons name="disc" size={16} color={colors.mutedForeground} />
+              <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_700Bold', fontSize: 13, letterSpacing: 1.5 }}>{completedSessions}/{targetSessions}</Text>
            </View>
 
            {/* Controls */}
-           <View style={{ flexDirection: 'row', gap: 20, alignItems: 'center' }}>
+           <View style={{ flexDirection: 'row', gap: 24, alignItems: 'center' }}>
               {showStart && (
                 <Pressable onPress={handleStart} style={[styles.circleBtn, { borderColor: colors.border, borderWidth: 1 }]}>
-                  <Ionicons name="play" size={28} color={colors.foreground} style={{ marginLeft: 4 }} />
+                  <Ionicons name="play" size={36} color={colors.foreground} style={{ marginLeft: 6 }} />
                 </Pressable>
               )}
               {showPause && (
                 <>
                   <Pressable onPress={handlePause} style={[styles.circleBtn, { borderColor: colors.border, borderWidth: 1 }]}>
-                    <Ionicons name="pause" size={28} color={colors.foreground} />
+                    <Ionicons name="pause" size={36} color={colors.foreground} />
                   </Pressable>
                   <Pressable onPress={reset} style={[styles.circleBtnSmall, { borderColor: colors.border, borderWidth: 1 }]}>
-                    <Ionicons name="refresh" size={22} color={colors.destructive} />
+                    <Ionicons name="refresh" size={26} color={colors.destructive} />
                   </Pressable>
                 </>
               )}
               {showContinueStop && (
                 <>
                   <Pressable onPress={handleResume} style={[styles.circleBtn, { borderColor: colors.border, borderWidth: 1 }]}>
-                    <Ionicons name="play" size={28} color={colors.foreground} style={{ marginLeft: 4 }} />
+                    <Ionicons name="play" size={36} color={colors.foreground} style={{ marginLeft: 6 }} />
                   </Pressable>
                   <Pressable onPress={handleComplete} style={[styles.circleBtnSmall, { borderColor: colors.border, borderWidth: 1 }]}>
-                    <Ionicons name="square" size={20} color={colors.foreground} />
+                    <Ionicons name="square" size={24} color={colors.foreground} />
                   </Pressable>
                 </>
               )}
@@ -508,15 +508,15 @@ const styles = StyleSheet.create({
   taskPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 24,
-    gap: 8,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 30,
+    gap: 10,
   },
   taskPillText: {
-    fontSize: 14,
+    fontSize: 16,
     fontFamily: 'Inter_500Medium',
-    maxWidth: 240,
+    maxWidth: 320,
   },
   timerTextHuge: {
     fontFamily: 'Inter_700Bold',
@@ -525,16 +525,16 @@ const styles = StyleSheet.create({
     includeFontPadding: false,
   },
   circleBtn: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
+    width: 80,
+    height: 80,
+    borderRadius: 40,
     alignItems: 'center',
     justifyContent: 'center',
   },
   circleBtnSmall: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'center',
   },

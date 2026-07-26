@@ -1,10 +1,10 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import {
   View, Text, FlatList, TextInput, Pressable, StyleSheet,
   Platform, ActivityIndicator, ScrollView, Animated, Keyboard, Image
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Trash2, ArrowUp, Mic, X } from 'lucide-react-native';
+import { Trash2, ArrowUp, Mic, X, Plus, Bot, Sparkles } from 'lucide-react-native';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
@@ -14,6 +14,7 @@ import { ChatBubble } from '@/components/atlas/ChatBubble';
 import * as Haptics from 'expo-haptics';
 import { Fonts } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
+import { BlurView } from 'expo-blur';
 
 const TAB_BAR_HEIGHT = 80;
 
@@ -242,32 +243,94 @@ export default function AtlasScreen() {
     alert('Voice input coming soon!');
   };
 
-  const reversed = [...chatMessages].reverse();
+  const groupedMessages = useMemo(() => {
+    const grouped = [];
+    let currentSystemLogs: string[] = [];
+    for (const msg of chatMessages) {
+      if (msg.role === 'atlas' && msg.content.startsWith('[System]:')) {
+        currentSystemLogs.push(msg.content.replace('[System]: ', '').replace('[System]:', '').trim());
+      } else {
+        if (msg.role === 'atlas' && currentSystemLogs.length > 0) {
+          grouped.push({ ...msg, systemLogs: [...currentSystemLogs] });
+          currentSystemLogs = [];
+        } else {
+          if (currentSystemLogs.length > 0) {
+            grouped.push({ id: `sys-${msg.id}`, role: 'atlas', content: '', systemLogs: [...currentSystemLogs], timestamp: msg.timestamp } as any);
+            currentSystemLogs = [];
+          }
+          grouped.push(msg);
+        }
+      }
+    }
+    if (currentSystemLogs.length > 0) {
+      grouped.push({ id: 'sys-last', role: 'atlas', content: '', systemLogs: currentSystemLogs, timestamp: new Date().toISOString() } as any);
+    }
+    return grouped;
+  }, [chatMessages]);
+
+  const reversed = [...groupedMessages].reverse();
   const isWeb = Platform.OS === 'web';
   const isAndroid = Platform.OS === 'android';
 
   const renderContent = () => (
     <>
-      {/* Premium Header */}
-      <View style={[styles.header, { paddingTop: topPad + 12, backgroundColor: colors.background, borderBottomWidth: 1, borderBottomColor: colors.border }]}>
-        <View style={styles.headerCenter}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, justifyContent: 'center' }}>
-            <OnlineDot />
-            <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: Fonts.Heading.bold }]}>
-              Atlas
-            </Text>
+      {/* Creative Premium Header */}
+      <View style={{ width: '100%', alignItems: 'center', paddingTop: topPad + 16, paddingBottom: 16, zIndex: 10 }}>
+        <BlurView intensity={100} tint={colors.background === '#000000' ? 'dark' : 'light'} style={{
+          flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+          paddingHorizontal: 16, paddingVertical: 12,
+          borderRadius: 32,
+          borderWidth: 1, borderColor: colors.primary + '30',
+          backgroundColor: colors.primary + '0A',
+          width: '90%', maxWidth: 420,
+          shadowColor: colors.primary, shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.15, shadowRadius: 24, elevation: 4
+        }}>
+          
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            {/* Glowing Logo Container */}
+            <View style={{ position: 'relative' }}>
+              <LinearGradient 
+                colors={[colors.primary, colors.primary + '80']} 
+                style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', padding: 2 }}
+              >
+                <View style={{ width: '100%', height: '100%', borderRadius: 20, overflow: 'hidden' }}>
+                  <Image source={require('@/assets/images/atlas-logo.jpg')} style={{ width: '100%', height: '100%' }} resizeMode="cover" />
+                </View>
+              </LinearGradient>
+              <View style={{ position: 'absolute', bottom: -2, right: -2, backgroundColor: colors.background, borderRadius: 10, padding: 2 }}>
+                <OnlineDot />
+              </View>
+            </View>
+            
+            <View>
+              <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: Fonts.Heading.bold, fontSize: 18, letterSpacing: -0.5 }]}>
+                Atlas AI
+              </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                <Text style={{ color: colors.primary, fontSize: 12, fontFamily: Fonts.Body.semiBold, letterSpacing: 0.5 }}>ACTIVE</Text>
+                <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: colors.border }} />
+                <Text style={{ color: colors.mutedForeground, fontSize: 13, fontFamily: Fonts.Body.medium }}>Your Second Brain</Text>
+              </View>
+            </View>
           </View>
-          <Text style={[styles.headerSub, { color: colors.mutedForeground, fontFamily: Fonts.Body.medium }]}>
-            Your Second Brain
-          </Text>
-        </View>
-        <Pressable onPress={clearChat} hitSlop={12} style={[styles.iconBtn, { backgroundColor: colors.card, position: 'absolute', right: 24, bottom: 12 }]}>
-          <Trash2 size={18} color={colors.mutedForeground} strokeWidth={2} />
-        </Pressable>
+
+          <Pressable 
+            onPress={clearChat} 
+            hitSlop={12} 
+            style={({ pressed }) => [
+              { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.card, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },
+              pressed && { opacity: 0.7 }
+            ]}
+          >
+            <Trash2 size={18} color={colors.mutedForeground} strokeWidth={2} />
+          </Pressable>
+
+        </BlurView>
       </View>
 
       {/* Main Content Area */}
-      {chatMessages.length === 0 ? (
+      <View style={{ flex: 1, width: '100%', maxWidth: 840, alignSelf: 'center' }}>
+        {chatMessages.length === 0 ? (
         <View style={styles.emptyWrap}>
           <PulsingOrb />
           <Text style={[styles.emptyTitle, { color: colors.foreground, fontFamily: Fonts.Heading.semiBold }]}>
@@ -276,20 +339,18 @@ export default function AtlasScreen() {
           <Text style={[styles.emptyText, { color: colors.mutedForeground, fontFamily: Fonts.Body.regular }]}>
             Atlas connects your tasks, habits, and goals. Ask me to plan your day, analyze your patterns, or brainstorm ideas.
           </Text>
-          <View style={{ width: '100%', marginTop: 24 }}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.suggestionsScroll}>
+          <View style={{ width: '100%', marginTop: 24, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
               {SUGGESTIONS.map((s, i) => (
                 <Pressable
                   key={i}
                   onPress={() => setInput(s)}
-                  style={[styles.suggestionCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                  style={[styles.suggestionCard, { borderColor: colors.border }]}
                 >
                   <Text style={[styles.suggestionText, { color: colors.foreground, fontFamily: Fonts.Body.medium }]}>
                     {s}
                   </Text>
                 </Pressable>
               ))}
-            </ScrollView>
           </View>
         </View>
       ) : (
@@ -326,19 +387,25 @@ export default function AtlasScreen() {
           </View>
         </View>
       )}
+      </View>
 
       {/* Floating Input Bar */}
-      <View style={[styles.floatingInputWrapper, { paddingBottom: tabSafeBottom + 12 }]}>
-        <View style={[styles.inputContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-          {isRecording ? (
-            <Pressable onPress={cancelRecording} hitSlop={12} style={styles.micBtn}>
-              <X size={22} color={colors.destructive} strokeWidth={2} />
-            </Pressable>
-          ) : (
-            <Pressable onPress={startVoiceRecording} hitSlop={12} style={styles.micBtn} disabled={transcribing}>
-              <Mic size={22} color={colors.mutedForeground} strokeWidth={2} />
-            </Pressable>
-          )}
+      <View style={[styles.floatingInputWrapper, { paddingBottom: tabSafeBottom + 12, maxWidth: 840, width: '100%', alignSelf: 'center' }]}>
+        <BlurView intensity={80} tint={colors.background === '#000000' ? 'dark' : 'light'} style={[
+          styles.inputContainer, 
+          { 
+            borderColor: colors.primary + '60', 
+            borderWidth: 1.5,
+            shadowColor: colors.primary,
+            shadowOffset: { width: 0, height: 0 },
+            shadowOpacity: 0.25,
+            shadowRadius: 16,
+            elevation: 4,
+          }
+        ]}>
+          <Pressable onPress={() => alert('Attachments coming soon!')} hitSlop={12} style={styles.micBtn}>
+            <Plus size={22} color={colors.mutedForeground} strokeWidth={2} />
+          </Pressable>
 
           {isRecording ? (
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, height: 36 }}>
@@ -365,7 +432,7 @@ export default function AtlasScreen() {
             <TextInput
               value={input}
               onChangeText={setInput}
-              placeholder="Ask Atlas..."
+              placeholder=""
               placeholderTextColor={colors.mutedForeground}
               returnKeyType="send"
               blurOnSubmit={false}
@@ -375,33 +442,63 @@ export default function AtlasScreen() {
                 fontFamily: Fonts.Body.regular,
                 outlineStyle: 'none'
               } as any]}
-              onSubmitEditing={() => handleSend()}
+              onKeyPress={(e) => {
+                if (Platform.OS === 'web' && e.nativeEvent.key === 'Enter' && !(e.nativeEvent as any).shiftKey) {
+                  e.preventDefault();
+                  handleSend();
+                }
+              }}
+              onSubmitEditing={() => {
+                if (Platform.OS !== 'web') {
+                  handleSend();
+                }
+              }}
             />
           )}
+          
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            {isRecording ? (
+              <Pressable onPress={cancelRecording} hitSlop={12} style={styles.micBtn}>
+                <X size={22} color={colors.destructive} strokeWidth={2} />
+              </Pressable>
+            ) : (
+              <Pressable onPress={startVoiceRecording} hitSlop={12} style={styles.micBtn} disabled={transcribing}>
+                <Mic size={22} color={colors.mutedForeground} strokeWidth={2} />
+              </Pressable>
+            )}
 
-          {isRecording ? (
-            <Pressable
-              onPress={stopAndSendVoice}
-              style={[styles.sendBtn, { backgroundColor: colors.primary }]}
-            >
-              <ArrowUp size={18} color={colors.primaryForeground} strokeWidth={3} />
-            </Pressable>
-          ) : (
-            <Pressable
-              onPress={() => handleSend()}
-              disabled={!input.trim() || sending || transcribing}
-              style={[styles.sendBtn, { backgroundColor: input.trim() && !sending && !transcribing ? colors.primary : colors.muted }]}
-            >
-              <ArrowUp size={18} color={input.trim() && !sending && !transcribing ? colors.primaryForeground : colors.mutedForeground} strokeWidth={3} />
-            </Pressable>
-          )}
-        </View>
+            {isRecording ? (
+              <Pressable
+                onPress={stopAndSendVoice}
+                style={[styles.sendBtn, { backgroundColor: colors.primary }]}
+              >
+                <ArrowUp size={18} color={colors.primaryForeground} strokeWidth={3} />
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={() => handleSend()}
+                disabled={!input.trim() || sending || transcribing}
+                style={[styles.sendBtn, { backgroundColor: input.trim() && !sending && !transcribing ? colors.primary : colors.muted }]}
+              >
+                <ArrowUp size={18} color={input.trim() && !sending && !transcribing ? colors.primaryForeground : colors.mutedForeground} strokeWidth={3} />
+              </Pressable>
+            )}
+          </View>
+        </BlurView>
       </View>
     </>
   );
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
+      {/* Neural / Gemini-style Ambient Background */}
+      <View style={[StyleSheet.absoluteFill, { overflow: 'hidden', opacity: 0.8 }]}>
+        <View style={{ position: 'absolute', top: '-10%', left: '-10%', width: '60%', height: '50%', borderRadius: 1000, backgroundColor: colors.primary, opacity: 0.12 }} />
+        <View style={{ position: 'absolute', top: '20%', right: '-20%', width: '70%', height: '60%', borderRadius: 1000, backgroundColor: '#8B5CF6', opacity: 0.08 }} />
+        <View style={{ position: 'absolute', bottom: '-20%', left: '10%', width: '50%', height: '50%', borderRadius: 1000, backgroundColor: '#3B82F6', opacity: 0.08 }} />
+        <BlurView intensity={120} tint={colors.background === '#000000' ? 'dark' : 'light'} style={StyleSheet.absoluteFill} />
+      </View>
+
       {Platform.OS === 'web' ? (
         renderContent()
       ) : (
@@ -438,22 +535,27 @@ const styles = StyleSheet.create({
   iconBtn: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
   headerTitle: { fontSize: 20, letterSpacing: -0.5 },
   headerSub: { fontSize: 12, marginTop: 2, opacity: 0.7 },
-  emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
+  emptyWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, marginTop: -40 },
   orbContainer: {
-    width: 100, height: 100, borderRadius: 50,
+    width: 80, height: 80, borderRadius: 40,
     shadowOffset: { width: 0, height: 12 },
     shadowOpacity: 0.4, shadowRadius: 24, elevation: 10,
   },
-  orb: { width: '100%', height: '100%', borderRadius: 50 },
-  emptyTitle: { fontSize: 24, textAlign: 'center', marginBottom: 12 },
+  orb: { width: '100%', height: '100%', borderRadius: 40 },
+  emptyTitle: { fontSize: 32, textAlign: 'center', marginBottom: 12, letterSpacing: -0.5 },
   emptyText: { fontSize: 15, textAlign: 'center', lineHeight: 24, opacity: 0.8, paddingHorizontal: 16 },
-  suggestionsScroll: { gap: 8, paddingBottom: 12 },
   suggestionCard: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     minWidth: 120,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+    backgroundColor: '#FFFFFF90',
   },
   suggestionText: { fontSize: 13 },
   typing: { flexDirection: 'row', paddingHorizontal: 16, paddingBottom: 16, alignItems: 'flex-end', gap: 10 },
@@ -472,26 +574,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderRadius: 28,
-    borderWidth: 1,
+    borderWidth: 1.5,
     paddingHorizontal: 16,
     paddingVertical: 8,
     gap: 12,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.05,
-    shadowRadius: 16,
-    elevation: 4,
+    backgroundColor: '#FFFFFFB0', // Glassmorphism fallback
+    overflow: 'hidden',
   },
   micBtn: { padding: 4 },
   textInput: {
     flex: 1,
-    fontSize: 15,
-    minHeight: 36,
+    fontSize: 17,
     maxHeight: 100,
-    lineHeight: 20,
-    paddingTop: 8,
-    paddingBottom: 8,
+    paddingTop: Platform.OS === 'web' ? 12 : 8,
+    paddingBottom: Platform.OS === 'web' ? 0 : 8,
+    paddingLeft: 4,
     textAlignVertical: 'center',
+    justifyContent: 'center',
   },
   recordingDot: { width: 8, height: 8, borderRadius: 4 },
   waveBar: { width: 3, height: 8, borderRadius: 2 },

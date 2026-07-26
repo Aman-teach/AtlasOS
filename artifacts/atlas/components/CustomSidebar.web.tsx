@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
-import { Home, CheckCircle2, Mic, MessageSquare, Library, Sunrise, Calendar, LucideIcon, Settings } from 'lucide-react-native';
+import { Home, CheckCircle2, Mic, Bot, Brain, Sunrise, Calendar, LucideIcon, Settings } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import Animated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
 
@@ -15,10 +15,10 @@ const TAB_CONFIG: TabConfig[] = [
   { name: 'index', Icon: Home, label: 'Home' },
   { name: 'tasks', Icon: CheckCircle2, label: 'Tasks' },
   { name: 'capture', Icon: Mic, label: 'Capture' },
-  { name: 'atlas', Icon: MessageSquare, label: 'Atlas' },
+  { name: 'atlas', Icon: Bot, label: 'Atlas' },
   { name: 'planner', Icon: Calendar, label: 'Planner' },
   { name: 'reflect', Icon: Sunrise, label: 'Reflect' },
-  { name: 'brain', Icon: Library, label: 'Brain' },
+  { name: 'brain', Icon: Brain, label: 'Brain' },
 ];
 
 function AnimatedSidebarItem({
@@ -58,7 +58,7 @@ export function CustomSidebar({
       style={[
         styles.container, 
         { 
-          backgroundColor: colors.background,
+          backgroundColor: colors.card,
           borderColor: colors.border,
         }
       ]}
@@ -94,10 +94,14 @@ export function CustomSidebar({
       <View style={{ flex: 1 }} />
       
       {/* Bottom Settings Icon */}
-      <Pressable style={styles.settingsBtn} onPress={onOpenSettings}>
-        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: 'transparent', justifyContent: 'center', alignItems: 'center' }}>
-          <Settings size={22} color={colors.mutedForeground} />
-        </View>
+      <Pressable 
+        style={({ hovered }) => [
+          styles.settingsBtn, 
+          { backgroundColor: hovered ? colors.border : colors.border + '40', borderRadius: 12, padding: 8 }
+        ]} 
+        onPress={onOpenSettings}
+      >
+        <Settings size={22} color={colors.foreground} />
       </Pressable>
     </View>
   );
@@ -109,12 +113,17 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     bottom: 0,
-    width: 80,
+    width: 84,
     borderRightWidth: 1,
     paddingTop: 24,
     paddingBottom: 24,
     zIndex: 50,
     alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 4, height: 0 },
+    shadowOpacity: 0.02,
+    shadowRadius: 12,
+    elevation: 2,
   },
   header: {
     height: 16,

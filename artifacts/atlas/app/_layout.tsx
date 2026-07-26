@@ -97,13 +97,40 @@ export default function RootLayout() {
                     <Stack.Screen name="(tabs)" />
                     <Stack.Screen name="(auth)" />
                     <Stack.Screen name="task/[id]" options={{ animation: 'slide_from_right' }} />
+                    <Stack.Screen name="project/[id]" options={{ 
+                      animation: 'fade_from_bottom', 
+                      presentation: Platform.OS === 'web' ? 'transparentModal' : 'modal' 
+                    }} />
                     <Stack.Screen name="memory/[id]" options={{ animation: 'slide_from_right' }} />
                     <Stack.Screen name="focus/[id]" options={{ animation: 'slide_from_bottom' }} />
                     <Stack.Screen name="new-task" options={{ 
                       animation: 'fade_from_bottom', 
                       presentation: Platform.OS === 'web' ? 'transparentModal' : 'modal' 
                     }} />
-                    <Stack.Screen name="session" options={{ animation: 'slide_from_bottom', presentation: 'modal' }} />
+                    <Stack.Screen name="reflect/entry" options={{ 
+                      animation: 'fade_from_bottom', 
+                      presentation: Platform.OS === 'web' ? 'transparentModal' : 'modal' 
+                    }} />
+                    <Stack.Screen name="reflect/edit" options={{ 
+                      animation: 'fade_from_bottom', 
+                      presentation: Platform.OS === 'web' ? 'transparentModal' : 'modal' 
+                    }} />
+                    <Stack.Screen name="session" options={{ 
+                      animation: 'fade_from_bottom', 
+                      presentation: Platform.OS === 'web' ? 'transparentModal' : 'modal' 
+                    }} />
+                    <Stack.Screen name="search" options={{ 
+                      animation: 'fade_from_bottom', 
+                      presentation: Platform.OS === 'web' ? 'transparentModal' : 'modal' 
+                    }} />
+                    <Stack.Screen name="directive" options={{ 
+                      animation: 'fade_from_bottom', 
+                      presentation: Platform.OS === 'web' ? 'transparentModal' : 'modal' 
+                    }} />
+                    <Stack.Screen name="life-area/[id]" options={{ 
+                      animation: 'fade_from_bottom', 
+                      presentation: Platform.OS === 'web' ? 'transparentModal' : 'modal' 
+                    }} />
                   </Stack>
                   {Platform.OS !== 'web' && <NotificationHandler />}
                 </AtlasProvider>

@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, Pressable } from 'react-native';
 import { Habit } from '@/types/atlas';
 import { useColors } from '@/hooks/useColors';
-import { Check, Flame, XCircle } from 'lucide-react-native';
+import { Check, Flame, XCircle, TrendingUp, Ban } from 'lucide-react-native';
 
 interface HabitRowProps {
   habit: Habit;
@@ -37,13 +37,18 @@ export const HabitRow = React.memo(function HabitRow({ habit, logStatus, current
         styles.container, 
         { 
           backgroundColor: cardBgColor,
-          borderColor: cardBorderColor
+          borderColor: cardBorderColor,
+          borderLeftColor: colorStr,
+          shadowColor: colorStr,
         }
       ]}
     >
+      <View style={[styles.iconWrap, { backgroundColor: isLogged ? 'transparent' : colorStr + '15' }]}>
+        {isQuit ? <Ban size={20} color={colorStr} /> : <TrendingUp size={20} color={colorStr} />}
+      </View>
       <View style={{ flex: 1 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={[styles.title, { color: colors.foreground }]}>{habit.habitName}</Text>
+          <Text style={[styles.title, { color: colors.foreground }]} numberOfLines={1}>{habit.habitName}</Text>
           {currentStreak > 0 && (
             <View style={[styles.streakBadge, { backgroundColor: isQuit ? colors.destructive + '20' : colors.primary + '20' }]}>
               <Flame size={12} color={isQuit ? colors.destructive : colors.primary} />
@@ -79,24 +84,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 16,
-    borderRadius: 12,
+    borderRadius: 16,
     borderWidth: 1,
-    marginBottom: 8,
+    borderLeftWidth: 5,
+    marginBottom: 10,
+    gap: 14,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.04,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  iconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   title: {
-    fontSize: 15,
-    fontFamily: 'Inter_500Medium',
+    fontSize: 16,
+    fontFamily: 'Inter_600SemiBold',
+    flexShrink: 1,
   },
   subtitle: {
-    fontSize: 12,
-    fontFamily: 'Inter_400Regular',
+    fontSize: 13,
+    fontFamily: 'Inter_500Medium',
     marginTop: 2,
     textTransform: 'capitalize'
   },
   circle: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 2,
     alignItems: 'center',
     justifyContent: 'center',

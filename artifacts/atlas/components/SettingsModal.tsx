@@ -137,13 +137,13 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
           </Pressable>
         </View>
         
-        <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: 60, padding: 20 }}>
+        <ScrollView style={styles.content} contentContainerStyle={{ paddingBottom: 60, padding: 24, maxWidth: 700, width: '100%', alignSelf: 'center' }}>
           
           <Text style={[styles.sectionTitle, { color: colors.mutedForeground, fontFamily: Fonts.Heading.semiBold }]}>INTEGRATIONS</Text>
-          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }]}>
             
             {/* Google Calendar */}
-            <View style={[styles.item, { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+            <View style={[styles.item, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}>
               <View style={styles.itemLeft}>
                 <View style={[styles.iconWrap, { backgroundColor: colors.primary + '15' }]}>
                   <Calendar size={20} color={colors.primary} />
@@ -184,8 +184,8 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
           </View>
 
           <Text style={[styles.sectionTitle, { color: colors.mutedForeground, fontFamily: Fonts.Heading.semiBold, marginTop: 32 }]}>TIME MANAGEMENT</Text>
-          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border }]}>
-            <View style={[styles.item, { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth }]}>
+          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }]}>
+            <View style={[styles.item, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}>
               <View style={styles.itemLeft}>
                 <View style={[styles.iconWrap, { backgroundColor: colors.mindColor + '15' }]}>
                   <Clock size={20} color={colors.mindColor} />
@@ -224,11 +224,11 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
           </View>
 
           <Text style={[styles.sectionTitle, { color: colors.mutedForeground, fontFamily: Fonts.Heading.semiBold, marginTop: 32 }]}>ADVANCED</Text>
-          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }]}>
             
             {/* API Config */}
             <Pressable 
-              style={[styles.item, { borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth }]}
+              style={[styles.item, { borderBottomColor: colors.border, borderBottomWidth: 1 }]}
               onPress={() => {
                 onClose();
                 import('expo-router').then(({ router }) => router.push('/api-settings'));
@@ -272,7 +272,7 @@ export function SettingsModal({ visible, onClose }: { visible: boolean; onClose:
           </View>
 
           <Text style={[styles.sectionTitle, { color: colors.mutedForeground, fontFamily: Fonts.Heading.semiBold, marginTop: 32 }]}>ACCOUNT</Text>
-          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border }]}>
+          <View style={[styles.group, { backgroundColor: colors.card, borderColor: colors.border, shadowColor: '#000', shadowOpacity: 0.03, shadowRadius: 8, shadowOffset: { width: 0, height: 2 }, elevation: 2 }]}>
             <Pressable 
               style={[styles.item, { justifyContent: 'center' }]}
               onPress={async () => {
@@ -306,12 +306,12 @@ const styles = StyleSheet.create({
   sectionTitle: { 
     fontSize: 12, 
     letterSpacing: 0.8, 
-    marginBottom: 8,
-    marginLeft: 4,
+    marginBottom: 10,
+    marginLeft: 6,
   },
   group: {
     borderRadius: 16,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   item: {

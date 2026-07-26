@@ -52,7 +52,7 @@ export interface Project {
   description?: string;
   dueDate?: string;
   reminderTime?: string;
-  status: 'active' | 'completed' | 'paused' | 'achieved';
+  status: 'active' | 'completed' | 'paused' | 'achieved' | 'planning' | 'in_progress' | 'blocked' | 'on_hold';
   completedAt?: string;
   createdAt: string;
   updatedAt: string;

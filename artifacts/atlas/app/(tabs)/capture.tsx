@@ -1,13 +1,13 @@
 import React from 'react';
-import { View, Text, StyleSheet, Pressable, ScrollView, Platform } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Mic, Calendar, AudioLines } from 'lucide-react-native';
+import { Calendar, AudioLines } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { useAtlas } from '@/context/AtlasContext';
 import { format, isToday, isYesterday } from 'date-fns';
-import { MarkdownRenderer } from '@/components/MarkdownRenderer';
+import { AnimatedPressable } from '@/components/AnimatedPressable';
 
 export default function CaptureScreen() {
   const colors = useColors();
@@ -35,31 +35,67 @@ export default function CaptureScreen() {
     return format(d, 'MMM d, yyyy');
   };
 
+  // Generate a dynamic, personalized greeting
+  const getDynamicPrompt = () => {
+    const hour = new Date().getHours();
+    let timeGreeting = "Hello";
+    if (hour < 12) timeGreeting = "Good morning";
+    else if (hour < 18) timeGreeting = "Good afternoon";
+    else timeGreeting = "Good evening";
+
+    const prompts = [
+      "What's on your mind right now?",
+      "Care to share a quick thought?",
+      "Any brilliant ideas brewing?",
+      "Take a deep breath and reflect...",
+      "What's the most important thing today?",
+      "Let's capture some magic.",
+      "Clear your mind. Start speaking.",
+      "What did you learn today?"
+    ];
+    
+    // Pick a prompt based on the day of the year so it changes daily, 
+    // or just randomly. Random is fun on every mount.
+    const randomPrompt = prompts[Math.floor(Math.random() * prompts.length)];
+    
+    return `${timeGreeting}. ${randomPrompt}`;
+  };
+
+  const [promptText] = React.useState(getDynamicPrompt());
+
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       
-      {/* Header section with capture button */}
-      <View style={[styles.topSection, { paddingTop: insets.top + 24, borderBottomColor: colors.border }]}>
-        <View style={styles.centerWrap}>
-          <Pressable 
+      {/* Journal Header Capture Section */}
+      <View style={[styles.topSection, { paddingTop: insets.top + 40, borderBottomColor: colors.border }]}>
+        <View style={styles.headerContent}>
+          <Text style={[styles.dateSub, { color: colors.primary }]}>
+            {format(new Date(), 'EEEE, MMMM do').toUpperCase()}
+          </Text>
+          <Text style={[styles.pageTitle, { color: colors.foreground }]}>
+            {promptText}
+          </Text>
+          
+          <AnimatedPressable 
             onPress={handleStartSession}
-            style={({ pressed }) => [
-              styles.micButton,
-              { backgroundColor: colors.primary, opacity: pressed ? 0.8 : 1 }
+            haptic
+            scaleTo={0.96}
+            style={[
+              styles.captureAction,
+              { backgroundColor: colors.primary + '08', borderColor: colors.primary + '20' }
             ]}
           >
-            <Mic size={36} color={colors.primaryForeground} strokeWidth={2} />
-          </Pressable>
-          <Text style={[styles.title, { color: colors.foreground }]}>
-            Start Capture
-          </Text>
-          <Text style={[styles.subtitle, { color: colors.mutedForeground }]}>
-            Tap to record your thoughts, ideas, or deep work sessions.
-          </Text>
+            <View style={[styles.micIconWrapper, { backgroundColor: colors.primary + '15' }]}>
+              <AudioLines size={24} color={colors.primary} strokeWidth={2.5} />
+            </View>
+            <Text style={[styles.captureActionText, { color: colors.foreground }]}>
+              Tap to begin capturing...
+            </Text>
+          </AnimatedPressable>
         </View>
       </View>
 
-      {/* History Log */}
+      {/* History Log - Timeline View */}
       <ScrollView 
         style={styles.historyContainer} 
         contentContainerStyle={{ padding: 24, paddingBottom: 100 }}
@@ -74,7 +110,10 @@ export default function CaptureScreen() {
             </Text>
           </View>
         ) : (
-          <View style={styles.list}>
+          <View style={styles.timelineList}>
+            {/* The vertical timeline spine */}
+            <View style={[styles.timelineLine, { backgroundColor: colors.border }]} />
+            
             {voiceCaptures.map(capture => {
               const preview = capture.summary 
                 ? capture.summary.split('\n').filter(l => l.trim().length > 0 && !l.startsWith('#')).join(' ').substring(0, 100) + '...'
@@ -85,46 +124,51 @@ export default function CaptureScreen() {
               const cardTitle = titleMatch ? titleMatch[1] : `Voice Session`;
 
               return (
-                <Pressable 
-                  key={capture.id}
-                  onPress={() => handleOpenCapture(capture.id)}
-                  style={({ pressed }) => [
-                    styles.card,
-                    { 
-                      backgroundColor: colors.card, 
-                      borderColor: colors.border,
-                      opacity: pressed ? 0.8 : 1 
-                    }
-                  ]}
-                >
-                  <View style={styles.cardHeader}>
-                    <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={1}>
-                      {cardTitle}
-                    </Text>
-                    <View style={[
-                      styles.statusBadge, 
-                      { backgroundColor: capture.status === 'done' ? '#10b98120' : '#f59e0b20' }
-                    ]}>
-                      <Text style={[
-                        styles.statusText, 
-                        { color: capture.status === 'done' ? '#10b981' : '#f59e0b' }
+                <View key={capture.id} style={styles.timelineItem}>
+                  {/* Timeline Dot */}
+                  <View style={[styles.timelineDot, { backgroundColor: colors.background, borderColor: colors.primary }]} />
+                  
+                  {/* Card Content */}
+                  <AnimatedPressable 
+                    onPress={() => handleOpenCapture(capture.id)}
+                    scaleTo={0.98}
+                    style={[
+                      styles.card,
+                      { 
+                        backgroundColor: colors.card, 
+                        borderColor: colors.border,
+                      }
+                    ]}
+                  >
+                    <View style={styles.cardHeader}>
+                      <Text style={[styles.cardTitle, { color: colors.foreground }]} numberOfLines={1}>
+                        {cardTitle}
+                      </Text>
+                      <View style={[
+                        styles.statusBadge, 
+                        { backgroundColor: capture.status === 'done' ? '#10b98120' : '#f59e0b20' }
                       ]}>
-                        {capture.status === 'done' ? 'Completed' : 'Raw'}
+                        <Text style={[
+                          styles.statusText, 
+                          { color: capture.status === 'done' ? '#10b981' : '#f59e0b' }
+                        ]}>
+                          {capture.status === 'done' ? 'Completed' : 'Raw'}
+                        </Text>
+                      </View>
+                    </View>
+                    
+                    <Text style={[styles.cardPreview, { color: colors.mutedForeground }]} numberOfLines={2}>
+                      {preview.replace(/\*\*/g, '')}
+                    </Text>
+                    
+                    <View style={styles.cardFooter}>
+                      <Calendar size={14} color={colors.mutedForeground} strokeWidth={2} />
+                      <Text style={[styles.dateText, { color: colors.mutedForeground }]}>
+                        {formatHeaderDate(capture.createdAt)} at {format(new Date(capture.createdAt), 'h:mm a')}
                       </Text>
                     </View>
-                  </View>
-                  
-                  <Text style={[styles.cardPreview, { color: colors.mutedForeground }]} numberOfLines={2}>
-                    {preview.replace(/\*\*/g, '')}
-                  </Text>
-                  
-                  <View style={styles.cardFooter}>
-                    <Calendar size={14} color={colors.mutedForeground} strokeWidth={2} />
-                    <Text style={[styles.dateText, { color: colors.mutedForeground }]}>
-                      {formatHeaderDate(capture.createdAt)} at {format(new Date(capture.createdAt), 'h:mm a')}
-                    </Text>
-                  </View>
-                </Pressable>
+                  </AnimatedPressable>
+                </View>
               );
             })}
           </View>
@@ -137,77 +181,137 @@ export default function CaptureScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1 },
   topSection: {
-    alignItems: 'center',
-    paddingBottom: 32,
+    paddingHorizontal: 24,
+    paddingBottom: 48,
     borderBottomWidth: 1,
   },
-  centerWrap: { alignItems: 'center', gap: 12 },
-  micButton: {
-    width: 80,
-    height: 80,
-    borderRadius: 40,
+  headerContent: {
+    maxWidth: 600,
+  },
+  dateSub: {
+    fontSize: 13,
+    fontFamily: 'Inter_700Bold',
+    letterSpacing: 1.2,
+    marginBottom: 8,
+  },
+  pageTitle: {
+    fontSize: 32,
+    fontFamily: 'Inter_700Bold',
+    marginBottom: 24,
+    letterSpacing: -0.5,
+  },
+  
+  /* Capture Action Style */
+  captureAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 2,
+    maxWidth: 400,
+  },
+  micIconWrapper: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
-    elevation: 4,
+    marginRight: 16,
   },
-  title: { fontSize: 20, fontFamily: 'Inter_700Bold', marginTop: 8 },
-  subtitle: { fontSize: 14, fontFamily: 'Inter_400Regular', textAlign: 'center', maxWidth: 280, lineHeight: 20 },
-  
+  captureActionText: {
+    fontSize: 16,
+    fontFamily: 'Inter_500Medium',
+  },
+
   historyContainer: {
     flex: 1,
   },
   historyTitle: {
-    fontSize: 18,
-    fontFamily: 'Inter_600SemiBold',
-    marginBottom: 16,
+    fontSize: 20,
+    fontFamily: 'Inter_700Bold',
+    marginBottom: 24,
+    letterSpacing: -0.3,
   },
-  list: {
-    gap: 12,
+  
+  /* Timeline Styles */
+  timelineList: {
+    position: 'relative',
+    paddingLeft: 20,
+    paddingBottom: 20,
+  },
+  timelineLine: {
+    position: 'absolute',
+    left: 7,
+    top: 10,
+    bottom: 0,
+    width: 2,
+    borderRadius: 1,
+  },
+  timelineItem: {
+    position: 'relative',
+    marginBottom: 24,
+  },
+  timelineDot: {
+    position: 'absolute',
+    left: -19,
+    width: 14,
+    height: 14,
+    borderRadius: 7,
+    borderWidth: 3,
+    top: 32, // align with card center roughly
+    zIndex: 2,
   },
   card: {
-    padding: 16,
-    borderRadius: 12,
+    padding: 20,
+    borderRadius: 16,
     borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.03,
+    shadowRadius: 8,
+    elevation: 2,
   },
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   cardTitle: {
-    fontSize: 16,
+    fontSize: 17,
     fontFamily: 'Inter_600SemiBold',
     flex: 1,
     marginRight: 12,
   },
   statusBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
   },
   statusText: {
-    fontSize: 10,
+    fontSize: 11,
     fontFamily: 'Inter_700Bold',
     textTransform: 'uppercase',
+    letterSpacing: 0.5,
   },
   cardPreview: {
-    fontSize: 14,
+    fontSize: 15,
     fontFamily: 'Inter_400Regular',
-    lineHeight: 20,
-    marginBottom: 12,
+    lineHeight: 22,
+    marginBottom: 16,
   },
   cardFooter: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   dateText: {
-    fontSize: 12,
+    fontSize: 13,
     fontFamily: 'Inter_500Medium',
   },
   

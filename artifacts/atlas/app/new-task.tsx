@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Pressable, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, Keyboard, ScrollView, Alert } from 'react-native';
+import { View, Text, StyleSheet, Pressable, TextInput, ActivityIndicator, KeyboardAvoidingView, Platform, Keyboard, ScrollView, Alert, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { CalendarIcon, TagIcon, ClockIcon, FlagIcon, InboxIcon, BellIcon, CheckCircleIcon } from 'react-native-heroicons/outline';
@@ -10,6 +10,7 @@ import type { TaskPriority } from '@/types/atlas';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CustomSlider } from '@/components/tasks/CustomSlider';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { BlurView } from 'expo-blur';
 
 function getLocalYMD(d: Date) {
   const y = d.getFullYear();
@@ -28,6 +29,8 @@ export default function NewTaskScreen() {
   const { projectId, lifeAreaId, editTaskId } = useLocalSearchParams<{ projectId?: string, lifeAreaId?: string, editTaskId?: string }>();
   const colors = useColors();
   const insets = useSafeAreaInsets();
+  const { width: windowWidth } = useWindowDimensions();
+  const isWide = windowWidth > 900;
   
   const [title, setTitle] = useState('');
   const [scheduledFor, setScheduledFor] = useState('');
@@ -185,24 +188,7 @@ export default function NewTaskScreen() {
 
   const content = (
     <KeyboardAvoidingView 
-      style={[
-        styles.root, 
-        { backgroundColor: colors.card },
-        Platform.OS === 'web' && {
-          width: '100%',
-          maxWidth: 680,
-          height: '85%',
-          borderRadius: 24,
-          overflow: 'hidden',
-          shadowColor: '#000',
-          shadowOffset: { width: 0, height: 20 },
-          shadowOpacity: 0.15,
-          shadowRadius: 40,
-          borderWidth: 1,
-          borderColor: colors.border,
-          elevation: 20,
-        }
-      ]}
+      style={[styles.root, { backgroundColor: colors.card }]}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
       <View style={[styles.header, { paddingTop: Math.max(insets.top, 16), borderBottomColor: colors.primary + '20' }]}>
@@ -696,11 +682,15 @@ export default function NewTaskScreen() {
     </KeyboardAvoidingView>
   );
 
-  if (Platform.OS === 'web') {
+  if (Platform.OS === 'web' && isWide) {
     return (
-      <View style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'center', alignItems: 'center', padding: 20 }}>
-        {content}
-      </View>
+      <BlurView intensity={20} tint="dark" style={styles.modalBackdrop}>
+        <View style={styles.modalCenterContainer}>
+          <View style={[styles.modalContent, { backgroundColor: colors.background, borderColor: colors.border }]}>
+             {content}
+          </View>
+        </View>
+      </BlurView>
     );
   }
 
@@ -735,4 +725,27 @@ const styles = StyleSheet.create({
   subtaskInput: { flex: 1, borderWidth: 1, borderRadius: 12, paddingHorizontal: 16, height: 44, fontFamily: 'Inter_500Medium' },
   subtaskAddBtn: { width: 44, height: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   subtaskItem: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: StyleSheet.hairlineWidth },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalCenterContainer: {
+    width: '100%',
+    maxWidth: 700,
+    height: '90%',
+  },
+  modalContent: {
+    borderRadius: 24,
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 20 },
+    shadowOpacity: 0.15,
+    shadowRadius: 40,
+    elevation: 10,
+    overflow: 'hidden',
+    flex: 1,
+  },
 });

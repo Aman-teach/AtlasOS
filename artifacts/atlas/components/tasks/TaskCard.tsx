@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { Check, Clock, Zap, Timer, Trash2, Flame, Trophy, Rocket, Crown, Target } from 'lucide-react-native';
+import { Check, Clock, Zap, Play, Trash2, Flame, Trophy, Rocket, Crown, Target } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import { UI, Fonts } from '@/constants/theme';
 import type { Task, Tag } from '@/types/atlas';
@@ -201,8 +201,8 @@ export const TaskCard = React.memo(function TaskCard({ task, tags = [], onComple
         </View>
 
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <Pressable onPress={onFocus} style={styles.focusBtn} hitSlop={8}>
-            <Timer size={20} color={colors.primary} strokeWidth={2} />
+          <Pressable onPress={onFocus} style={[styles.focusBtn, { backgroundColor: colors.primary + '15', borderRadius: 20, width: 32, height: 32, alignItems: 'center', justifyContent: 'center' }]} hitSlop={8}>
+            <Play size={16} color={colors.primary} strokeWidth={3} style={{ marginLeft: 2 }} />
           </Pressable>
           {onDelete ? (
             <Pressable onPress={handleDelete} style={styles.focusBtn} hitSlop={8}>

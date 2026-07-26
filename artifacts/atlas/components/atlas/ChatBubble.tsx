@@ -1,13 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Pressable, Animated, Image } from 'react-native';
-import { ChevronDown, ChevronRight, BrainCircuit } from 'lucide-react-native';
+import { ChevronDown, ChevronRight, BrainCircuit, Terminal } from 'lucide-react-native';
 import { useColors } from '@/hooks/useColors';
 import type { ChatMessage } from '@/types/atlas';
 import { Fonts } from '@/constants/theme';
 import { LinearGradient } from 'expo-linear-gradient';
 
 interface Props {
-  message: ChatMessage;
+  message: ChatMessage & { systemLogs?: string[] };
   userName?: string;
 }
 
@@ -28,16 +28,10 @@ export const ChatBubble = React.memo(function ChatBubble({ message, userName }: 
   }
 
   return (
-    <View style={[styles.row, isAtlas ? styles.rowLeft : styles.rowRight]}>
-      {isAtlas && (
-        <View style={styles.avatar}>
-          <Image source={require('@/assets/images/icon.png')} style={{ width: '100%', height: '100%', borderRadius: 10 }} resizeMode="cover" />
-        </View>
-      )}
-      
+    <View style={{ marginBottom: 24 }}>
+      <View style={[styles.row, isAtlas ? styles.rowLeft : styles.rowRight]}>
       {isAtlas ? (
-        <View style={styles.bubbleWrapperLeft}>
-           <LinearGradient colors={[colors.primary + '15', colors.primary + '03']} style={[styles.bubble, styles.bubbleLeft]}>
+        <View style={[styles.bubbleWrapperLeft, { maxWidth: '100%' }]}>
              {thinkContent && <ThinkBlock content={thinkContent} colors={colors} timestamp={message.timestamp} />}
              {displayContent.length > 0 && (
                <AnimatedTypewriter 
@@ -46,33 +40,26 @@ export const ChatBubble = React.memo(function ChatBubble({ message, userName }: 
                  style={[styles.text, { color: colors.foreground, fontFamily: Fonts.Body.regular }]} 
                />
              )}
-             <Text style={[styles.time, { color: colors.mutedForeground, fontFamily: Fonts.Body.medium }]}>
+             {message.systemLogs && message.systemLogs.length > 0 && (
+               <SystemLogBlock logs={message.systemLogs} colors={colors} />
+             )}
+             <Text style={[styles.time, { color: colors.mutedForeground, fontFamily: Fonts.Body.medium, alignSelf: 'flex-start', marginTop: 4, opacity: 0.5 }]}>
                {timeStr}
              </Text>
-           </LinearGradient>
         </View>
       ) : (
         <View style={[
           styles.bubble,
           styles.bubbleRight, 
-          { backgroundColor: colors.primary, shadowColor: colors.primary }
+          { backgroundColor: colors.border + '50' }
         ]}>
-          <Text style={[styles.text, { color: colors.primaryForeground, fontFamily: Fonts.Body.regular }]}>
+          <Text style={[styles.text, { color: colors.foreground, fontFamily: Fonts.Body.regular }]}>
             {message.content}
           </Text>
-          <Text style={[styles.time, { color: colors.primaryForeground + 'CC', fontFamily: Fonts.Body.medium }]}>
-            {timeStr}
-          </Text>
         </View>
       )}
-
-      {!isAtlas && (
-        <View style={[styles.avatar, { backgroundColor: colors.secondary }]}>
-          <Text style={[styles.avatarText, { color: colors.secondaryForeground, fontFamily: Fonts.Heading.bold }]}>
-            {(userName?.[0] ?? 'U').toUpperCase()}
-          </Text>
-        </View>
-      )}
+      </View>
+      <View style={{ height: 1, backgroundColor: colors.border, opacity: 0.4, marginTop: 16 }} />
     </View>
   );
 });
@@ -122,8 +109,32 @@ function ThinkBlock({ content, colors, timestamp }: { content: string, colors: a
   );
 }
 
+function SystemLogBlock({ logs, colors }: { logs: string[], colors: any }) {
+  const [expanded, setExpanded] = useState(false);
+  return (
+    <View style={{ marginTop: 8, marginBottom: 4 }}>
+      <Pressable onPress={() => setExpanded(!expanded)} style={{ flexDirection: 'row', alignItems: 'center', gap: 6, opacity: 0.6, alignSelf: 'flex-start' }}>
+        <Terminal size={12} color={colors.destructive} />
+        <Text style={{ fontSize: 12, color: colors.destructive, fontFamily: Fonts.Body.medium }}>
+          {logs.length} system {logs.length === 1 ? 'log' : 'logs'}
+        </Text>
+        {expanded ? <ChevronDown size={14} color={colors.destructive} /> : <ChevronRight size={14} color={colors.destructive} />}
+      </Pressable>
+      {expanded && (
+        <View style={{ marginTop: 8, padding: 10, borderRadius: 8, backgroundColor: colors.destructive + '08', borderWidth: 1, borderColor: colors.destructive + '15' }}>
+          {logs.map((log, i) => (
+            <Text key={i} style={{ color: colors.destructive, opacity: 0.8, fontFamily: Fonts.Body.regular, fontSize: 11, lineHeight: 16, marginBottom: 4 }}>
+              • {log}
+            </Text>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 16, gap: 10 },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 10 },
   rowLeft: { justifyContent: 'flex-start' },
   rowRight: { justifyContent: 'flex-end' },
   avatar: {
@@ -137,30 +148,27 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontSize: 13 },
   bubbleWrapperLeft: {
-    maxWidth: '78%',
-    borderRadius: 20,
-    borderBottomLeftRadius: 4,
-    overflow: 'hidden',
+    maxWidth: '100%',
+    flex: 1,
   },
   bubble: {
     paddingHorizontal: 16,
     paddingVertical: 12,
-    gap: 6,
+    gap: 4,
   },
   bubbleLeft: {
     width: '100%',
+    borderRadius: 20,
+    borderBottomLeftRadius: 4,
+    borderWidth: 1,
+    overflow: 'hidden',
   },
   bubbleRight: { 
-    maxWidth: '78%',
+    maxWidth: '70%',
     borderRadius: 20,
-    borderBottomRightRadius: 4, 
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 3,
   },
-  text: { fontSize: 15, lineHeight: 22 },
-  time: { fontSize: 11, alignSelf: 'flex-end' },
+  text: { fontSize: 18, lineHeight: 28, letterSpacing: 0.2 },
+  time: { fontSize: 13, alignSelf: 'flex-end' },
   thinkBlock: {
     marginBottom: 8,
     borderLeftWidth: 2,

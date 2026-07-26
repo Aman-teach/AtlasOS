@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, Pressable, Platform, ActivityIndicator, TextInput } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Pressable, Platform, ActivityIndicator, TextInput, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -110,11 +111,13 @@ export default function SearchScreen() {
     if (q) performSearch(q);
   }, [q]);
 
-  const topPad = Platform.OS === 'web' ? 67 : insets.top;
+  const { width: windowWidth } = useWindowDimensions();
+  const isWide = windowWidth > 750;
+  const topPad = Platform.OS === 'web' && !isWide ? 67 : insets.top;
 
-  return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPad + 12, borderBottomColor: colors.border, flexDirection: 'column', alignItems: 'stretch' }]}>
+  const content = (
+    <View style={[styles.root, { backgroundColor: Platform.OS === 'web' && isWide ? 'transparent' : colors.background }]}>
+      <View style={[styles.header, { paddingTop: Platform.OS === 'web' && isWide ? 24 : topPad + 12, borderBottomColor: colors.border, flexDirection: 'column', alignItems: 'stretch' }]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
           <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={10}>
             <Ionicons name="chevron-back" size={24} color={colors.foreground} />
@@ -213,6 +216,37 @@ export default function SearchScreen() {
 
       </ScrollView>
     </View>
+  );
+
+  return (
+    <KeyboardAvoidingView 
+      style={{ flex: 1 }} 
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      {Platform.OS === 'web' && isWide ? (
+        <BlurView intensity={80} tint="dark" style={StyleSheet.absoluteFill}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => router.back()} />
+          <View style={{ flex: 1, alignItems: 'center', paddingTop: 60 }} pointerEvents="box-none">
+            <View style={{ 
+              width: 750, 
+              maxHeight: '85%',
+              backgroundColor: colors.background, 
+              borderRadius: 24, 
+              overflow: 'hidden',
+              borderWidth: 1,
+              borderColor: colors.border,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 20 },
+              shadowOpacity: 0.15,
+              shadowRadius: 40,
+              elevation: 10
+            }}>
+              {content}
+            </View>
+          </View>
+        </BlurView>
+      ) : content}
+    </KeyboardAvoidingView>
   );
 }
 

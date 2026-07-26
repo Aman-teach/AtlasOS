@@ -184,10 +184,10 @@ function renderGrid(hours: any[], hourHeight: number, colors: any, allBlocks: an
     <>
       {hours.map(hour => (
             <View key={hour} style={[styles.hourRow, { height: hourHeight, borderColor: colors.border }]}>
-              <Text style={[styles.hourLabel, { color: colors.mutedForeground }]}>
+              <Text style={[styles.hourLabel, { color: colors.mutedForeground + '90' }]}>
                 {hour === 0 || hour === 24 ? '12 AM' : hour < 12 ? `${hour} AM` : hour === 12 ? '12 PM' : `${hour - 12} PM`}
               </Text>
-              <View style={[styles.hourLine, { backgroundColor: colors.border }]} />
+              <View style={[styles.hourLine, { borderColor: colors.border }]} />
             </View>
           ))}
 
@@ -219,11 +219,11 @@ function renderGrid(hours: any[], hourHeight: number, colors: any, allBlocks: an
               // (sidebarWidth - 40 padding - 10 grid margin - 55 left offset - 10 right offset = sidebarWidth - 115)
               const containerWidth = sidebarWidth - 115;
               
-              const bgColor = isCalendar ? '#3b82f630' : (isGhost ? colors.primary + '30' : colors.primary);
-              const bColor = isCalendar ? '#3b82f680' : (isGhost ? colors.primary + '50' : 'transparent');
-              const bLeftColor = isCalendar ? '#3b82f6' : (isGhost ? colors.primary : 'transparent');
+              const bgColor = isCalendar ? '#3b82f615' : (isGhost ? colors.primary + '15' : colors.primary);
+              const bColor = isCalendar ? '#3b82f640' : (isGhost ? colors.primary + '30' : 'transparent');
+              const bLeftColor = isCalendar ? '#3b82f6' : (isGhost ? colors.primary : colors.primaryForeground);
               const textColor = isCalendar ? (colors.foreground) : (isGhost ? colors.foreground : colors.primaryForeground);
-              const timeColor = isCalendar ? (colors.mutedForeground) : (isGhost ? colors.mutedForeground : colors.primaryForeground);
+              const timeColor = isCalendar ? (colors.mutedForeground) : (isGhost ? colors.mutedForeground : colors.primaryForeground + '90');
               
               const isTiny = block.duration <= 25;
 
@@ -255,12 +255,11 @@ function renderGrid(hours: any[], hourHeight: number, colors: any, allBlocks: an
               <View 
                 style={[
                   styles.currentTimeLine, 
-                  { 
-                    top: nowTop, 
-                    backgroundColor: 'red'
-                  }
+                  { top: nowTop }
                 ]} 
-              />
+              >
+                <View style={styles.pulseDot} />
+              </View>
             )}
           </View>
     </>
@@ -474,16 +473,17 @@ function DraggableTaskBlock({
           top: effectiveStartMins, 
           height: currentHeight, 
           left: (block.column / block.totalColumns) * containerWidth,
-          width: (1 / block.totalColumns) * containerWidth,
+          width: (1 / block.totalColumns) * containerWidth - 4, // slight gap
           backgroundColor: bgColor,
           borderColor: bColor,
-          borderWidth: (isGhost || isCalendar) ? 1 : 0,
+          borderWidth: 1,
           borderStyle: 'solid',
-          borderLeftWidth: (isGhost || isCalendar) ? 3 : 0,
+          borderLeftWidth: 4,
           borderLeftColor: bLeftColor,
-          paddingVertical: isTiny ? 0 : 4,
+          paddingVertical: isTiny ? 0 : 8,
           justifyContent: isTiny ? 'center' : 'flex-start',
           ...(Platform.OS === 'web' && isDraggable && !isResizing ? { cursor: isDragging ? 'grabbing' : 'grab' } : {}),
+          ...(Platform.OS === 'web' && { backdropFilter: 'blur(8px)' }),
         },
         animatedStyle
       ]}
@@ -578,23 +578,31 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
   },
   hourLabel: {
-    width: 50,
-    fontSize: 12,
+    width: 60,
+    fontSize: 13,
     fontFamily: 'Inter_500Medium',
     marginTop: -8,
+    letterSpacing: 0.5,
   },
   hourLine: {
     flex: 1,
     height: 1,
-    opacity: 0.6,
+    borderBottomWidth: 1,
+    borderStyle: 'dashed',
+    opacity: 0.3,
   },
   taskBlock: {
     position: 'absolute',
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     overflow: 'hidden',
     zIndex: 10,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
   taskBlockTitle: {
     fontSize: 14,
@@ -603,17 +611,32 @@ const styles = StyleSheet.create({
   taskBlockTime: {
     fontSize: 12,
     fontFamily: 'Inter_500Medium',
-    marginTop: 2,
+    marginTop: 4,
   },
   currentTimeLine: {
     position: 'absolute',
     left: 0,
     right: 0,
-    height: 2,
+    height: 1.5,
+    backgroundColor: '#ef4444',
     zIndex: 20,
-    shadowColor: 'red',
+    shadowColor: '#ef4444',
     shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
+    shadowOpacity: 0.6,
     shadowRadius: 4,
+  },
+  pulseDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: '#ef4444',
+    position: 'absolute',
+    left: -4,
+    top: -3,
+    shadowColor: '#ef4444',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 6,
+    elevation: 4,
   },
 });

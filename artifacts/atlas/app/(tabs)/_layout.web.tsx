@@ -22,7 +22,7 @@ function TabsLayout() {
     if (windowWidth < 1200) setIsRightCollapsed(true);
   }, [windowWidth]);
 
-  const leftMargin = 80;
+  const leftMargin = 84;
   const rightMargin = (isRightCollapsed || windowWidth < 1200) ? 0 : rightWidth + 32;
 
   return (

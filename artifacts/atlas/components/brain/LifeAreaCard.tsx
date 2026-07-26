@@ -48,41 +48,47 @@ export function LifeAreaCard({ area, color, onPress }: Props) {
       <Pressable onPress={handle} style={[
         styles.card, 
         { 
-          backgroundColor: colors.card, 
-          borderColor: area.dynamicState === 'neglect' ? '#B85C5C40' : colors.border 
+          backgroundColor: color + '10', 
+          borderColor: color + '30',
+          borderWidth: 1,
         }
       ]}>
-        {/* Icon + Name + state dot */}
+        {/* Giant Watermark Icon */}
+        <View style={{ position: 'absolute', right: -20, bottom: -20, opacity: 0.1, transform: [{ rotate: '-15deg' }] }} pointerEvents="none">
+           <Ionicons name={AREA_ICONS[area.name] as any} size={120} color={color} />
+        </View>
+
+        {/* Header */}
         <View style={styles.header}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <View style={[styles.iconWrap, { backgroundColor: color + '18' }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+            <View style={[styles.iconWrap, { backgroundColor: color + '20' }]}>
               <Ionicons
                 name={AREA_ICONS[area.name] as any}
-                size={16}
+                size={18}
                 color={color}
               />
             </View>
-            <Text style={[styles.name, { color: colors.foreground, fontFamily: 'Inter_600SemiBold' }]}>
+            <Text style={[styles.name, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>
               {area.name}
             </Text>
           </View>
-          <View style={[styles.stateDot, { backgroundColor: stateColor }]} />
+          <View style={[styles.stateDot, { backgroundColor: stateColor, shadowColor: stateColor, shadowOpacity: 0.5, shadowRadius: 6 }]} />
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 8, marginBottom: 4 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24, marginBottom: 10 }}>
           <Text style={[styles.stateLabel, { color: stateColor }]}>
             {STATE_LABELS[area.dynamicState]}
           </Text>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-            <Ionicons name={trendIcon} size={12} color={trendColor} />
-            <Text style={[styles.momentum, { color: colors.mutedForeground, marginTop: 0 }]}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Ionicons name={trendIcon} size={14} color={trendColor} />
+            <Text style={[styles.momentum, { color: colors.foreground }]}>
               {area.dynamicMomentum}%
             </Text>
           </View>
         </View>
 
         {/* Momentum bar */}
-        <View style={[styles.barBg, { backgroundColor: colors.border }]}>
+        <View style={[styles.barBg, { backgroundColor: color + '20' }]}>
           <View style={[styles.barFill, { width: `${area.dynamicMomentum}%` as any, backgroundColor: color }]} />
         </View>
       </Pressable>
@@ -93,23 +99,23 @@ export function LifeAreaCard({ area, color, onPress }: Props) {
 const styles = StyleSheet.create({
   wrapper: { flex: 1 },
   card: {
-    borderRadius: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    padding: 12,
+    borderRadius: 20,
+    padding: 20,
+    overflow: 'hidden',
   },
   header: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   iconWrap: {
-    width: 28,
-    height: 28,
-    borderRadius: 8,
+    width: 36,
+    height: 36,
+    borderRadius: 12,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stateDot: { width: 6, height: 6, borderRadius: 3 },
-  name: { fontSize: 14 },
-  stateLabel: { fontSize: 11, fontFamily: 'Inter_400Regular' },
-  barBg: { height: 4, borderRadius: 2, overflow: 'hidden' },
-  barFill: { height: 4, borderRadius: 2 },
-  momentum: { fontSize: 11, fontFamily: 'Inter_500Medium' },
+  stateDot: { width: 8, height: 8, borderRadius: 4 },
+  name: { fontSize: 16 },
+  stateLabel: { fontSize: 12, fontFamily: 'Inter_600SemiBold', textTransform: 'uppercase', letterSpacing: 0.5 },
+  barBg: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  barFill: { height: 6, borderRadius: 3 },
+  momentum: { fontSize: 14, fontFamily: 'Inter_700Bold' },
 });
 

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   View, Text, StyleSheet, Pressable, TextInput, 
-  Platform, ActivityIndicator, KeyboardAvoidingView, ScrollView, Animated
+  Platform, ActivityIndicator, KeyboardAvoidingView, ScrollView, Animated, useWindowDimensions
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -15,6 +15,7 @@ import type { ExtractedMemory, ExtractedTask, IntelligenceArtifact } from '@/typ
 import * as storage from '@/services/storage';
 
 import { MarkdownRenderer } from '@/components/MarkdownRenderer';
+import { BlurView } from 'expo-blur';
 
 type Tab = 'overview' | 'notes' | 'insights' | 'timeline';
 
@@ -29,6 +30,8 @@ export default function SessionScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { addCapture, understandCapture, projects, goals } = useAtlas();
+  const { width: windowWidth } = useWindowDimensions();
+  const isWide = windowWidth > 900;
 
   // State
   const [activeTab, setActiveTab] = useState<Tab>('notes');
@@ -457,7 +460,7 @@ Output STRICTLY as JSON: { "tasks": [{ "title": string, "priority": "high" | "me
     return `${m}:${s}`;
   };
 
-  return (
+  const content = (
     <KeyboardAvoidingView 
       style={[styles.root, { backgroundColor: colors.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -532,7 +535,8 @@ Output STRICTLY as JSON: { "tasks": [{ "title": string, "priority": "high" | "me
             multiline
             autoFocus={!isSessionComplete}
             editable={!isSessionComplete}
-            style={[styles.textArea, { color: colors.foreground }]}
+            // @ts-ignore
+            style={[styles.textArea, { color: colors.foreground, ...(Platform.OS === 'web' ? { outlineStyle: 'none' } : {}) }]}
           />
         )}
         
@@ -692,6 +696,20 @@ Output STRICTLY as JSON: { "tasks": [{ "title": string, "priority": "high" | "me
 
     </KeyboardAvoidingView>
   );
+
+  if (Platform.OS === 'web' && isWide) {
+    return (
+      <BlurView intensity={20} tint="dark" style={styles.modalBackdrop}>
+        <View style={styles.modalCenterContainer}>
+          <View style={[styles.modalContent, { backgroundColor: colors.background, borderColor: colors.border }]}>
+             {content}
+          </View>
+        </View>
+      </BlurView>
+    );
+  }
+
+  return content;
 }
 
 const styles = StyleSheet.create({
@@ -865,6 +883,29 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     fontFamily: 'Inter_400Regular',
     fontSize: 15,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalCenterContainer: {
+    width: '100%',
+    maxWidth: 900,
+    height: '90%',
+  },
+  modalContent: {
+    borderRadius: 24,
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 20 },
+    shadowOpacity: 0.15,
+    shadowRadius: 40,
+    elevation: 10,
+    overflow: 'hidden',
+    flex: 1,
   }
 });
 

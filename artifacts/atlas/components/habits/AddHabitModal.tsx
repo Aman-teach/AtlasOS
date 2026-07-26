@@ -73,11 +73,12 @@ export function AddHabitModal({ visible, onClose }: AddHabitModalProps) {
   return (
     <Modal
       visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
+      animationType="fade"
+      transparent
       onRequestClose={onClose}
     >
-      <View style={[styles.container, { backgroundColor: colors.background }]}>
+      <View style={styles.modalOverlay}>
+        <View style={[styles.modalContent, { backgroundColor: colors.background, borderColor: colors.border }]}>
         <View style={[styles.header, { borderBottomColor: colors.border }]}>
           <Text style={[styles.title, { color: colors.foreground }]}>New Habit</Text>
           <Pressable onPress={onClose} hitSlop={8}>
@@ -184,18 +185,22 @@ export function AddHabitModal({ visible, onClose }: AddHabitModalProps) {
             </View>
           )}
 
-          <Text style={[styles.label, { color: colors.foreground, marginTop: 20 }]}>Color</Text>
+          <Text style={[styles.label, { color: colors.foreground, marginTop: 20 }]}>Color Theme</Text>
           <View style={styles.colorRow}>
-            {predefinedColors.map(c => (
-              <Pressable
-                key={c}
-                onPress={() => setSelectedColor(c)}
-                style={[
-                  styles.colorCircle,
-                  { backgroundColor: c, borderColor: selectedColor === c ? colors.foreground : 'transparent', borderWidth: selectedColor === c ? 2 : 0 }
-                ]}
-              />
-            ))}
+            {predefinedColors.map(c => {
+              const isSelected = selectedColor === c;
+              return (
+                <Pressable
+                  key={c}
+                  onPress={() => setSelectedColor(c)}
+                  style={[
+                    styles.colorCircle,
+                    { backgroundColor: c },
+                    isSelected && { borderWidth: 3, borderColor: colors.card, shadowColor: c, shadowOpacity: 0.4, shadowRadius: 6, elevation: 4 }
+                  ]}
+                />
+              );
+            })}
           </View>
 
           <Text style={[styles.label, { color: colors.foreground, marginTop: 20 }]}>Link to Life Area</Text>
@@ -240,29 +245,31 @@ export function AddHabitModal({ visible, onClose }: AddHabitModalProps) {
             )}
           </Pressable>
         </ScrollView>
+        </View>
       </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  modalContent: { width: '100%', maxWidth: 600, maxHeight: '90%', borderRadius: 24, borderWidth: 1, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.15, shadowRadius: 40, elevation: 10 },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
+    padding: 24,
     borderBottomWidth: 1,
   },
-  title: { fontSize: 18, fontFamily: 'Inter_600SemiBold' },
-  content: { padding: 20 },
-  label: { fontSize: 14, fontFamily: 'Inter_500Medium', marginBottom: 8 },
+  title: { fontSize: 22, fontFamily: 'Inter_700Bold' },
+  content: { padding: 24 },
+  label: { fontSize: 14, fontFamily: 'Inter_600SemiBold', marginBottom: 8 },
   input: {
     borderWidth: 1,
-    borderRadius: 8,
-    padding: 12,
+    borderRadius: 16,
+    padding: 16,
     fontSize: 16,
-    fontFamily: 'Inter_400Regular',
+    fontFamily: 'Inter_500Medium',
   },
   colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },
   colorCircle: { width: 36, height: 36, borderRadius: 18 },
@@ -286,8 +293,8 @@ const styles = StyleSheet.create({
   },
   typeBtn: {
     flex: 1,
-    padding: 12,
-    borderRadius: 8,
+    padding: 16,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
   },
@@ -297,8 +304,8 @@ const styles = StyleSheet.create({
   },
   freqTypeBtn: {
     flex: 1,
-    paddingVertical: 12,
-    borderRadius: 8,
+    paddingVertical: 16,
+    borderRadius: 16,
     borderWidth: 1,
     alignItems: 'center',
   },

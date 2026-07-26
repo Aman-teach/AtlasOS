@@ -94,8 +94,9 @@ export default function TasksListScreen() {
 
   return (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: topPad + 12, backgroundColor: colors.background }]}>
-        <Pressable onPress={() => router.back()} hitSlop={10} style={styles.backBtn}>
+      <View style={{ flex: 1, maxWidth: 900, width: '100%', alignSelf: 'center' }}>
+        <View style={[styles.header, { paddingTop: topPad + 12, backgroundColor: colors.background }]}>
+          <Pressable onPress={() => router.back()} hitSlop={10} style={styles.backBtn}>
           <Ionicons name="chevron-back" size={28} color={colors.foreground} />
         </Pressable>
         <Text style={[styles.headerTitle, { color: colors.foreground, fontFamily: 'Inter_700Bold' }]}>
@@ -193,6 +194,7 @@ export default function TasksListScreen() {
           })
         )}
       </ScrollView>
+      </View>
     </View>
   );
 }

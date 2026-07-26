@@ -70,8 +70,8 @@ export function RadarChart({ areas }: RadarChartProps) {
             key={`web-${i}`}
             points={pointsStr}
             fill="none"
-            stroke={colors.border}
-            strokeWidth={1}
+            stroke={colors.primary + '20'}
+            strokeWidth={1.5}
           />
         ))}
 
@@ -83,8 +83,8 @@ export function RadarChart({ areas }: RadarChartProps) {
             y1={center}
             x2={p.x}
             y2={p.y}
-            stroke={colors.border}
-            strokeWidth={1}
+            stroke={colors.primary + '15'}
+            strokeWidth={1.5}
           />
         ))}
 
@@ -92,9 +92,9 @@ export function RadarChart({ areas }: RadarChartProps) {
         <Polygon
           points={dataPoints}
           fill={colors.primary}
-          fillOpacity={0.25}
+          fillOpacity={0.15}
           stroke={colors.primary}
-          strokeWidth={2.5}
+          strokeWidth={3}
         />
 
         {/* Draw Data Points (Dots) */}
@@ -105,7 +105,7 @@ export function RadarChart({ areas }: RadarChartProps) {
           const px = center + distance * Math.cos(angle);
           const py = center + distance * Math.sin(angle);
           return (
-            <Circle key={`dot-${i}`} cx={px} cy={py} r={4.5} fill={getAreaColor(area.name)} stroke={colors.card} strokeWidth={1.5} />
+            <Circle key={`dot-${i}`} cx={px} cy={py} r={6} fill={getAreaColor(area.name)} stroke={colors.card} strokeWidth={2} />
           );
         })}
 
@@ -122,9 +122,10 @@ export function RadarChart({ areas }: RadarChartProps) {
             <SvgText
               key={`label-${i}`}
               x={tx}
-              y={ty + 4} // adjust for font baseline
+              y={ty + 5} // adjust for font baseline
               fill={color}
-              fontSize="12"
+              fontSize="13"
+              fontFamily="Inter_600SemiBold"
               textAnchor="middle"
             >
               {area.name}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, ScrollView, TextInput, Pressable, StyleSheet, ActivityIndicator, Alert, Platform } from 'react-native';
+import { View, Text, ScrollView, TextInput, Pressable, StyleSheet, ActivityIndicator, Alert, Platform, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -8,12 +8,15 @@ import { useAtlas } from '@/context/AtlasContext';
 import * as storage from '@/services/storage';
 import * as Haptics from 'expo-haptics';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { BlurView } from 'expo-blur';
 
 export default function ReflectEditScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { reviews, draftReflectionInsights, refresh } = useAtlas();
+  const { width: windowWidth } = useWindowDimensions();
+  const isWide = windowWidth > 900;
 
   const existingReview = reviews.find(r => r.id === id);
 
@@ -73,7 +76,7 @@ export default function ReflectEditScreen() {
     );
   }
 
-  return (
+  const content = (
     <View style={[styles.root, { backgroundColor: colors.background, paddingTop: topPad }]}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={20}>
         <View style={{ paddingHorizontal: 16, paddingBottom: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -129,6 +132,20 @@ export default function ReflectEditScreen() {
       </KeyboardAvoidingView>
     </View>
   );
+
+  if (Platform.OS === 'web' && isWide) {
+    return (
+      <BlurView intensity={20} tint="dark" style={styles.modalBackdrop}>
+        <View style={styles.modalCenterContainer}>
+          <View style={[styles.modalContent, { backgroundColor: colors.background, borderColor: colors.border }]}>
+             {content}
+          </View>
+        </View>
+      </BlurView>
+    );
+  }
+
+  return content;
 }
 
 const styles = StyleSheet.create({
@@ -140,6 +157,29 @@ const styles = StyleSheet.create({
     fontSize: 15,
     lineHeight: 24,
     textAlignVertical: 'top',
-  }
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalCenterContainer: {
+    width: '100%',
+    maxWidth: 700,
+    height: '90%',
+  },
+  modalContent: {
+    borderRadius: 24,
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 20 },
+    shadowOpacity: 0.15,
+    shadowRadius: 40,
+    elevation: 10,
+    overflow: 'hidden',
+    flex: 1,
+  },
 });
 

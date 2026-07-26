@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, TextInput, Modal, Platform } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable, TextInput, Modal, Platform, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { useLocalSearchParams, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -104,11 +105,14 @@ export default function LifeAreaDetailScreen() {
     setProjTitle(''); setProjDesc(''); setProjDueDate(''); setSelectedGoalId(null);
   };
 
-  return (
+  const { width: windowWidth } = useWindowDimensions();
+  const isWide = windowWidth > 750;
+
+  const content = (
     <View style={[styles.root, { backgroundColor: colors.background }]}>
       <LinearGradient 
         colors={[areaColor + '20', colors.background]} 
-        style={{ paddingTop: insets.top + 16, paddingBottom: 24, paddingHorizontal: 20 }}
+        style={{ paddingTop: (Platform.OS === 'web' && isWide) ? 24 : insets.top + 16, paddingBottom: 24, paddingHorizontal: 20 }}
       >
         <Pressable onPress={() => router.back()} style={styles.backBtn} hitSlop={15}>
           <Ionicons name="arrow-back" size={26} color={colors.foreground} />
@@ -246,147 +250,153 @@ export default function LifeAreaDetailScreen() {
       </ScrollView>
 
       {/* Goal Modal */}
-      <Modal visible={goalModalVisible} animationType="slide" presentationStyle="pageSheet">
-        <View style={[styles.modalRoot, { backgroundColor: colors.background, paddingTop: insets.top + 20 }]}>
-          <View style={styles.modalHeader}>
-            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Create Goal</Text>
-            <Pressable onPress={() => setGoalModalVisible(false)} hitSlop={15}>
-              <Ionicons name="close" size={24} color={colors.mutedForeground} />
-            </Pressable>
-          </View>
-          <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
-            <Text style={[styles.modalLabel, { color: colors.foreground }]}>Goal Title</Text>
-            <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]} placeholder="e.g. Hit $10k MRR" placeholderTextColor={colors.mutedForeground} value={goalTitle} onChangeText={setGoalTitle} />
-            
-            <View style={{ flexDirection: 'row', marginTop: 24, gap: 12 }}>
-              <Pressable onPress={() => setGoalType('boolean')} style={[styles.typeBtn, { borderColor: colors.border }, goalType === 'boolean' && { backgroundColor: areaColor, borderColor: areaColor }]}>
-                <Ionicons name="checkbox-outline" size={20} color={goalType === 'boolean' ? '#FFF' : colors.mutedForeground} style={{ marginBottom: 4 }} />
-                <Text style={{ color: goalType === 'boolean' ? '#FFF' : colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 13 }}>Simple</Text>
-              </Pressable>
-              <Pressable onPress={() => setGoalType('numeric')} style={[styles.typeBtn, { borderColor: colors.border }, goalType === 'numeric' && { backgroundColor: areaColor, borderColor: areaColor }]}>
-                <Ionicons name="bar-chart-outline" size={20} color={goalType === 'numeric' ? '#FFF' : colors.mutedForeground} style={{ marginBottom: 4 }} />
-                <Text style={{ color: goalType === 'numeric' ? '#FFF' : colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 13 }}>Numerical</Text>
-              </Pressable>
-            </View>
-
-            {goalType === 'numeric' && (
-              <View style={{ flexDirection: 'row', gap: 12, marginTop: 20 }}>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.modalLabel, { color: colors.foreground }]}>Current</Text>
-                  <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border, paddingVertical: 12 }]} keyboardType="numeric" value={goalNumericCurrent} onChangeText={setGoalNumericCurrent} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.modalLabel, { color: colors.foreground }]}>Target</Text>
-                  <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border, paddingVertical: 12 }]} keyboardType="numeric" value={goalNumericTarget} onChangeText={setGoalNumericTarget} />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[styles.modalLabel, { color: colors.foreground }]}>Unit</Text>
-                  <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border, paddingVertical: 12 }]} placeholder="kg, $" placeholderTextColor={colors.mutedForeground} value={goalNumericUnit} onChangeText={setGoalNumericUnit} />
-                </View>
+      <Modal visible={goalModalVisible} animationType="fade" transparent>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <Pressable style={styles.modalOverlay} onPress={() => setGoalModalVisible(false)}>
+            <Pressable style={[styles.modalContent, { backgroundColor: colors.background, borderColor: colors.border }]} onPress={(e) => e.stopPropagation()}>
+              <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+                <Text style={[styles.modalTitle, { color: colors.foreground }]}>Create Goal</Text>
+                <Pressable onPress={() => setGoalModalVisible(false)} hitSlop={15}>
+                  <Ionicons name="close" size={24} color={colors.mutedForeground} />
+                </Pressable>
               </View>
-            )}
-            
-            <Text style={[styles.modalLabel, { color: colors.foreground, marginTop: 24 }]}>Target Date</Text>
-            <Pressable 
-              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, justifyContent: 'center' }]}
-              onPress={() => setShowDatePicker(true)}
-            >
-              <Text style={{ color: goalTargetDate ? colors.foreground : colors.mutedForeground, fontSize: 16 }}>
-                {goalTargetDate || 'Select Date'}
-              </Text>
-            </Pressable>
-            
-            {showDatePicker ? (
-              <View style={{ marginTop: 12, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
-                <Calendar
-                  current={goalTargetDate || new Date().toISOString().split('T')[0]}
-                  onDayPress={(day: any) => {
-                    setGoalTargetDate(day.dateString);
-                    setShowDatePicker(false);
-                  }}
-                  theme={{
-                    backgroundColor: colors.card,
-                    calendarBackground: colors.card,
-                    textSectionTitleColor: colors.mutedForeground,
-                    selectedDayBackgroundColor: areaColor,
-                    selectedDayTextColor: '#FFF',
-                    todayTextColor: areaColor,
-                    dayTextColor: colors.foreground,
-                    textDisabledColor: colors.mutedForeground + '50',
-                    monthTextColor: colors.foreground,
-                    arrowColor: colors.foreground,
-                  }}
-                />
-              </View>
-            ) : null}
+              <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                <Text style={[styles.modalLabel, { color: colors.foreground }]}>Goal Title</Text>
+                <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]} placeholder="e.g. Hit $10k MRR" placeholderTextColor={colors.mutedForeground} value={goalTitle} onChangeText={setGoalTitle} />
+                
+                <View style={{ flexDirection: 'row', marginTop: 24, gap: 12 }}>
+                  <Pressable onPress={() => setGoalType('boolean')} style={[styles.typeBtn, { borderColor: colors.border }, goalType === 'boolean' && { backgroundColor: areaColor, borderColor: areaColor }]}>
+                    <Ionicons name="checkbox-outline" size={20} color={goalType === 'boolean' ? '#FFF' : colors.mutedForeground} style={{ marginBottom: 4 }} />
+                    <Text style={{ color: goalType === 'boolean' ? '#FFF' : colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 13 }}>Simple</Text>
+                  </Pressable>
+                  <Pressable onPress={() => setGoalType('numeric')} style={[styles.typeBtn, { borderColor: colors.border }, goalType === 'numeric' && { backgroundColor: areaColor, borderColor: areaColor }]}>
+                    <Ionicons name="bar-chart-outline" size={20} color={goalType === 'numeric' ? '#FFF' : colors.mutedForeground} style={{ marginBottom: 4 }} />
+                    <Text style={{ color: goalType === 'numeric' ? '#FFF' : colors.foreground, fontFamily: 'Inter_600SemiBold', fontSize: 13 }}>Numerical</Text>
+                  </Pressable>
+                </View>
 
-            <Text style={[styles.modalLabel, { color: colors.foreground, marginTop: 24 }]}>Why? (Motivation)</Text>
-            <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border, height: 100, textAlignVertical: 'top' }]} placeholder="Why is this important?" placeholderTextColor={colors.mutedForeground} multiline value={goalWhy} onChangeText={setGoalWhy} />
+                {goalType === 'numeric' && (
+                  <View style={{ flexDirection: 'row', gap: 12, marginTop: 20 }}>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.modalLabel, { color: colors.foreground }]}>Current</Text>
+                      <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border, paddingVertical: 12 }]} keyboardType="numeric" value={goalNumericCurrent} onChangeText={setGoalNumericCurrent} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.modalLabel, { color: colors.foreground }]}>Target</Text>
+                      <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border, paddingVertical: 12 }]} keyboardType="numeric" value={goalNumericTarget} onChangeText={setGoalNumericTarget} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={[styles.modalLabel, { color: colors.foreground }]}>Unit</Text>
+                      <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border, paddingVertical: 12 }]} placeholder="kg, $" placeholderTextColor={colors.mutedForeground} value={goalNumericUnit} onChangeText={setGoalNumericUnit} />
+                    </View>
+                  </View>
+                )}
+                
+                <Text style={[styles.modalLabel, { color: colors.foreground, marginTop: 24 }]}>Target Date</Text>
+                <Pressable 
+                  style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, justifyContent: 'center' }]}
+                  onPress={() => setShowDatePicker(!showDatePicker)}
+                >
+                  <Text style={{ color: goalTargetDate ? colors.foreground : colors.mutedForeground, fontSize: 16 }}>
+                    {goalTargetDate || 'Select Date'}
+                  </Text>
+                </Pressable>
+                
+                {showDatePicker ? (
+                  <View style={{ marginTop: 12, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
+                    <Calendar
+                      current={goalTargetDate || new Date().toISOString().split('T')[0]}
+                      onDayPress={(day: any) => {
+                        setGoalTargetDate(day.dateString);
+                        setShowDatePicker(false);
+                      }}
+                      theme={{
+                        backgroundColor: colors.card,
+                        calendarBackground: colors.card,
+                        textSectionTitleColor: colors.mutedForeground,
+                        selectedDayBackgroundColor: areaColor,
+                        selectedDayTextColor: '#FFF',
+                        todayTextColor: areaColor,
+                        dayTextColor: colors.foreground,
+                        textDisabledColor: colors.mutedForeground + '50',
+                        monthTextColor: colors.foreground,
+                        arrowColor: colors.foreground,
+                      }}
+                    />
+                  </View>
+                ) : null}
 
-            <Pressable onPress={handleCreateGoal} style={[styles.submitBtn, { backgroundColor: areaColor }]}>
-              <Text style={{ color: '#FFF', fontFamily: 'Inter_600SemiBold', fontSize: 16 }}>Create Goal</Text>
+                <Text style={[styles.modalLabel, { color: colors.foreground, marginTop: 24 }]}>Why? (Motivation)</Text>
+                <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border, height: 100, textAlignVertical: 'top' }]} placeholder="Why is this important?" placeholderTextColor={colors.mutedForeground} multiline value={goalWhy} onChangeText={setGoalWhy} />
+
+                <Pressable onPress={handleCreateGoal} style={[styles.submitBtn, { backgroundColor: areaColor }]}>
+                  <Text style={{ color: '#FFF', fontFamily: 'Inter_600SemiBold', fontSize: 16 }}>Create Goal</Text>
+                </Pressable>
+              </ScrollView>
             </Pressable>
-            <View style={{ height: 40 }} />
-          </ScrollView>
-        </View>
+          </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Project Modal */}
-      <Modal visible={projectModalVisible} animationType="slide" presentationStyle="pageSheet">
-        <View style={[styles.modalRoot, { backgroundColor: colors.background, paddingTop: insets.top + 20 }]}>
-          <View style={styles.modalHeader}>
-            <Text style={[styles.modalTitle, { color: colors.foreground }]}>Create Project</Text>
-            <Pressable onPress={() => setProjectModalVisible(false)} hitSlop={15}>
-              <Ionicons name="close" size={24} color={colors.mutedForeground} />
-            </Pressable>
-          </View>
-          <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled">
-            <Text style={[styles.modalLabel, { color: colors.foreground }]}>Project Title</Text>
-            <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]} placeholder="e.g. Launch Marketing Campaign" placeholderTextColor={colors.mutedForeground} value={projTitle} onChangeText={setProjTitle} />
-
-            <Text style={[styles.modalLabel, { color: colors.foreground, marginTop: 24 }]}>Due Date</Text>
-            <Pressable 
-              style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, justifyContent: 'center' }]}
-              onPress={() => setShowProjDatePicker(true)}
-            >
-              <Text style={{ color: projDueDate ? colors.foreground : colors.mutedForeground, fontSize: 16 }}>
-                {projDueDate || 'Select Deadline'}
-              </Text>
-            </Pressable>
-            
-            {showProjDatePicker ? (
-              <View style={{ marginTop: 12, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
-                <Calendar
-                  current={projDueDate || new Date().toISOString().split('T')[0]}
-                  onDayPress={(day: any) => {
-                    setProjDueDate(day.dateString);
-                    setShowProjDatePicker(false);
-                  }}
-                  theme={{
-                    backgroundColor: colors.card,
-                    calendarBackground: colors.card,
-                    textSectionTitleColor: colors.mutedForeground,
-                    selectedDayBackgroundColor: colors.primary,
-                    selectedDayTextColor: '#000',
-                    todayTextColor: colors.primary,
-                    dayTextColor: colors.foreground,
-                    textDisabledColor: colors.mutedForeground + '50',
-                    monthTextColor: colors.foreground,
-                    arrowColor: colors.foreground,
-                  }}
-                />
+      <Modal visible={projectModalVisible} animationType="fade" transparent>
+        <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <Pressable style={styles.modalOverlay} onPress={() => setProjectModalVisible(false)}>
+            <Pressable style={[styles.modalContent, { backgroundColor: colors.background, borderColor: colors.border }]} onPress={(e) => e.stopPropagation()}>
+              <View style={[styles.modalHeader, { borderBottomColor: colors.border }]}>
+                <Text style={[styles.modalTitle, { color: colors.foreground }]}>Create Project</Text>
+                <Pressable onPress={() => setProjectModalVisible(false)} hitSlop={15}>
+                  <Ionicons name="close" size={24} color={colors.mutedForeground} />
+                </Pressable>
               </View>
-            ) : null}
+              <ScrollView contentContainerStyle={styles.modalBody} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                <Text style={[styles.modalLabel, { color: colors.foreground }]}>Project Title</Text>
+                <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border }]} placeholder="e.g. Launch Marketing Campaign" placeholderTextColor={colors.mutedForeground} value={projTitle} onChangeText={setProjTitle} />
 
-            <Text style={[styles.modalLabel, { color: colors.foreground, marginTop: 24 }]}>Description</Text>
-            <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border, height: 100, textAlignVertical: 'top' }]} placeholder="Project scope..." placeholderTextColor={colors.mutedForeground} multiline value={projDesc} onChangeText={setProjDesc} />
+                <Text style={[styles.modalLabel, { color: colors.foreground, marginTop: 24 }]}>Due Date</Text>
+                <Pressable 
+                  style={[styles.input, { backgroundColor: colors.card, borderColor: colors.border, justifyContent: 'center' }]}
+                  onPress={() => setShowProjDatePicker(!showProjDatePicker)}
+                >
+                  <Text style={{ color: projDueDate ? colors.foreground : colors.mutedForeground, fontSize: 16 }}>
+                    {projDueDate || 'Select Deadline'}
+                  </Text>
+                </Pressable>
+                
+                {showProjDatePicker ? (
+                  <View style={{ marginTop: 12, borderRadius: 16, overflow: 'hidden', borderWidth: 1, borderColor: colors.border }}>
+                    <Calendar
+                      current={projDueDate || new Date().toISOString().split('T')[0]}
+                      onDayPress={(day: any) => {
+                        setProjDueDate(day.dateString);
+                        setShowProjDatePicker(false);
+                      }}
+                      theme={{
+                        backgroundColor: colors.card,
+                        calendarBackground: colors.card,
+                        textSectionTitleColor: colors.mutedForeground,
+                        selectedDayBackgroundColor: colors.primary,
+                        selectedDayTextColor: '#000',
+                        todayTextColor: colors.primary,
+                        dayTextColor: colors.foreground,
+                        textDisabledColor: colors.mutedForeground + '50',
+                        monthTextColor: colors.foreground,
+                        arrowColor: colors.foreground,
+                      }}
+                    />
+                  </View>
+                ) : null}
 
-            <Pressable onPress={handleCreateProject} style={[styles.submitBtn, { backgroundColor: colors.primary }]}>
-              <Text style={{ color: '#000', fontFamily: 'Inter_600SemiBold', fontSize: 16 }}>Create Project</Text>
+                <Text style={[styles.modalLabel, { color: colors.foreground, marginTop: 24 }]}>Description</Text>
+                <TextInput style={[styles.input, { backgroundColor: colors.card, color: colors.foreground, borderColor: colors.border, height: 100, textAlignVertical: 'top' }]} placeholder="Project scope..." placeholderTextColor={colors.mutedForeground} multiline value={projDesc} onChangeText={setProjDesc} />
+
+                <Pressable onPress={handleCreateProject} style={[styles.submitBtn, { backgroundColor: colors.primary }]}>
+                  <Text style={{ color: '#000', fontFamily: 'Inter_600SemiBold', fontSize: 16 }}>Create Project</Text>
+                </Pressable>
+              </ScrollView>
             </Pressable>
-            <View style={{ height: 40 }} />
-          </ScrollView>
-        </View>
+          </Pressable>
+        </KeyboardAvoidingView>
       </Modal>
 
       {/* Delete Goal Modal */}
@@ -421,6 +431,37 @@ export default function LifeAreaDetailScreen() {
       </Modal>
 
     </View>
+  );
+
+  return (
+    <KeyboardAvoidingView 
+      style={{ flex: 1 }} 
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      {Platform.OS === 'web' && isWide ? (
+        <BlurView intensity={80} tint="dark" style={StyleSheet.absoluteFill}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => router.back()} />
+          <View style={{ flex: 1, alignItems: 'center', paddingTop: 60, paddingBottom: 60 }} pointerEvents="box-none">
+            <View style={{ 
+              width: 750, 
+              flex: 1,
+              backgroundColor: colors.background, 
+              borderRadius: 24, 
+              overflow: 'hidden',
+              borderWidth: 1,
+              borderColor: colors.border,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 20 },
+              shadowOpacity: 0.15,
+              shadowRadius: 40,
+              elevation: 10
+            }}>
+              {content}
+            </View>
+          </View>
+        </BlurView>
+      ) : content}
+    </KeyboardAvoidingView>
   );
 }
 
@@ -576,8 +617,9 @@ const styles = StyleSheet.create({
   archiveCard: { flexDirection: 'row', alignItems: 'center', gap: 16, padding: 16, borderRadius: 16, borderWidth: 1 },
   emptyState: { padding: 40, alignItems: 'center', justifyContent: 'center', borderRadius: 24, borderWidth: 1, borderStyle: 'dashed' },
   
-  modalRoot: { flex: 1 },
-  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingBottom: 20, borderBottomWidth: 1, borderBottomColor: 'rgba(0,0,0,0.05)' },
+  modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', alignItems: 'center', padding: 24 },
+  modalContent: { width: '100%', maxWidth: 600, maxHeight: '90%', borderRadius: 24, borderWidth: 1, overflow: 'hidden', shadowColor: '#000', shadowOffset: { width: 0, height: 20 }, shadowOpacity: 0.15, shadowRadius: 40, elevation: 10 },
+  modalHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 24, paddingVertical: 20, borderBottomWidth: 1 },
   modalTitle: { fontSize: 22, fontFamily: 'Inter_700Bold' },
   modalBody: { padding: 24 },
   modalLabel: { fontSize: 14, fontFamily: 'Inter_600SemiBold', marginBottom: 8 },

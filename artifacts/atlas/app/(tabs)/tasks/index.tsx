@@ -19,6 +19,7 @@ export default function TasksDirectoryScreen() {
   const { user } = useAuth();
   const { tags, tasks, addTag, deleteTag, completeTask, deleteTask, focusSessions } = useAtlas();
   const [search, setSearch] = useState('');
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
   
   const [isCreatingTag, setIsCreatingTag] = useState(false);
   const [newTagName, setNewTagName] = useState('');
@@ -176,14 +177,24 @@ export default function TasksDirectoryScreen() {
             
             {/* LEFT COLUMN - MAIN CONTENT */}
             <View style={{ flex: isDesktop ? 1 : undefined, width: '100%', gap: 32 }}>
-              <View style={[styles.searchContainer, { backgroundColor: colors.card, borderColor: colors.border }]}>
-                <Search size={20} color={colors.mutedForeground} strokeWidth={2} />
+              <View style={[
+                styles.searchContainer, 
+                { 
+                  backgroundColor: colors.card, 
+                  borderColor: isSearchFocused ? colors.primary : colors.border,
+                  borderWidth: isSearchFocused ? 2 : 1,
+                  paddingHorizontal: isSearchFocused ? 11 : 12
+                }
+              ]}>
+                <Search size={20} color={isSearchFocused ? colors.primary : colors.mutedForeground} strokeWidth={2} />
                 <TextInput 
                   placeholder="Search tasks..."
                   placeholderTextColor={colors.mutedForeground}
-                  style={[styles.searchInput, { color: colors.foreground }]}
+                  style={[styles.searchInput, { color: colors.foreground, outlineStyle: 'none' } as any]}
                   value={search}
                   onChangeText={setSearch}
+                  onFocus={() => setIsSearchFocused(true)}
+                  onBlur={() => setIsSearchFocused(false)}
                 />
               </View>
 

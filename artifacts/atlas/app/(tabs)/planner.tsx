@@ -31,24 +31,23 @@ export default function PlannerScreen() {
       {Platform.OS === 'web' ? (
         <View style={styles.splitContainer}>
           {/* Left Panel: Inbox */}
-          <View style={[styles.inboxPanel, { borderColor: colors.border, backgroundColor: colors.card }]}>
+          <View style={[styles.inboxPanel, { borderColor: colors.border, backgroundColor: colors.background }]}>
             <View style={[styles.inboxHeader, { borderBottomColor: colors.border }]}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
                 <Text style={[styles.inboxTitle, { color: colors.foreground }]}>Inbox ({inboxTasks.length})</Text>
                 
-                <View style={[styles.segmentContainer, { borderColor: colors.border }]}>
+                <View style={[styles.segmentContainer, { backgroundColor: colors.border + '40' }]}>
                   <Pressable 
-                    style={[styles.segmentBtn, timelineView === 'intent' && { backgroundColor: colors.primary }]} 
+                    style={[styles.segmentBtn, timelineView === 'intent' && styles.segmentBtnActive]} 
                     onPress={() => setTimelineView('intent')}
                   >
-                    <Text style={[styles.segmentText, { color: timelineView === 'intent' ? colors.primaryForeground : colors.mutedForeground }]}>Intent</Text>
+                    <Text style={[styles.segmentText, { color: timelineView === 'intent' ? colors.foreground : colors.mutedForeground }]}>Intent</Text>
                   </Pressable>
-                  <View style={[styles.segmentDivider, { backgroundColor: colors.border }]} />
                   <Pressable 
-                    style={[styles.segmentBtn, timelineView === 'reality' && { backgroundColor: colors.primary }]} 
+                    style={[styles.segmentBtn, timelineView === 'reality' && styles.segmentBtnActive]} 
                     onPress={() => setTimelineView('reality')}
                   >
-                    <Text style={[styles.segmentText, { color: timelineView === 'reality' ? colors.primaryForeground : colors.mutedForeground }]}>Reality</Text>
+                    <Text style={[styles.segmentText, { color: timelineView === 'reality' ? colors.foreground : colors.mutedForeground }]}>Reality</Text>
                   </Pressable>
                 </View>
               </View>
@@ -60,18 +59,18 @@ export default function PlannerScreen() {
                     flexDirection: 'row', 
                     alignItems: 'center', 
                     gap: 8,
-                    backgroundColor: colors.background, 
-                    paddingHorizontal: 12, 
-                    paddingVertical: 10,
-                    borderRadius: 8,
+                    backgroundColor: colors.primary + '15', 
+                    paddingHorizontal: 16, 
+                    paddingVertical: 12,
+                    borderRadius: 12,
                     borderWidth: 1,
-                    borderColor: colors.border,
-                    opacity: pressed ? 0.7 : 1
+                    borderColor: colors.primary + '30',
+                    transform: [{ scale: pressed ? 0.98 : 1 }]
                   }
                 ]}
               >
-                <Plus size={16} color={colors.mutedForeground} strokeWidth={2.5} />
-                <Text style={{ color: colors.mutedForeground, fontFamily: 'Inter_500Medium', fontSize: 14 }}>
+                <Plus size={18} color={colors.primary} strokeWidth={2.5} />
+                <Text style={{ color: colors.primary, fontFamily: 'Inter_600SemiBold', fontSize: 14 }}>
                   Add Task...
                 </Text>
               </Pressable>
@@ -159,22 +158,27 @@ const styles = StyleSheet.create({
   },
   segmentContainer: {
     flexDirection: 'row',
-    borderWidth: 1,
-    borderRadius: 6,
-    overflow: 'hidden',
+    borderRadius: 10,
+    padding: 4,
   },
   segmentBtn: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 6,
+  },
+  segmentBtnActive: {
+    backgroundColor: '#FFFFFF',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.1,
+    shadowRadius: 2,
+    elevation: 2,
   },
   segmentText: {
-    fontSize: 11,
+    fontSize: 12,
     fontFamily: 'Inter_600SemiBold',
-  },
-  segmentDivider: {
-    width: 1,
   },
   inboxList: {
     padding: 16,

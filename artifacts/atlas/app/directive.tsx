@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator } from 'react-native';
+import { View, Text, ScrollView, StyleSheet, Pressable, ActivityIndicator, Platform, KeyboardAvoidingView, useWindowDimensions } from 'react-native';
+import { BlurView } from 'expo-blur';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -89,9 +90,12 @@ export default function DirectiveScreen() {
     );
   };
 
-  return (
-    <View style={[styles.root, { backgroundColor: colors.background }]}>
-      <View style={[styles.header, { paddingTop: insets.top + 16 }]}>
+  const { width: windowWidth } = useWindowDimensions();
+  const isWide = windowWidth > 750;
+
+  const content = (
+    <View style={[styles.root, { backgroundColor: Platform.OS === 'web' && isWide ? 'transparent' : colors.background }]}>
+      <View style={[styles.header, { paddingTop: Platform.OS === 'web' && isWide ? 24 : insets.top + 16 }]}>
         <Pressable onPress={() => router.back()} hitSlop={10} style={styles.backBtn}>
           <Ionicons name="arrow-back" size={24} color={colors.primary} />
         </Pressable>
@@ -146,6 +150,37 @@ export default function DirectiveScreen() {
         )}
       </ScrollView>
     </View>
+  );
+
+  return (
+    <KeyboardAvoidingView 
+      style={{ flex: 1 }} 
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      {Platform.OS === 'web' && isWide ? (
+        <BlurView intensity={80} tint="dark" style={StyleSheet.absoluteFill}>
+          <Pressable style={StyleSheet.absoluteFill} onPress={() => router.back()} />
+          <View style={{ flex: 1, alignItems: 'center', paddingTop: 60 }} pointerEvents="box-none">
+            <View style={{ 
+              width: 750, 
+              maxHeight: '85%',
+              backgroundColor: colors.background, 
+              borderRadius: 24, 
+              overflow: 'hidden',
+              borderWidth: 1,
+              borderColor: colors.border,
+              shadowColor: '#000',
+              shadowOffset: { width: 0, height: 20 },
+              shadowOpacity: 0.15,
+              shadowRadius: 40,
+              elevation: 10
+            }}>
+              {content}
+            </View>
+          </View>
+        </BlurView>
+      ) : content}
+    </KeyboardAvoidingView>
   );
 }
 

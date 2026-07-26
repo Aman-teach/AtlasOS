@@ -23,6 +23,8 @@ import { AnimatedPressable } from '@/components/AnimatedPressable';
 import { DotsLoader } from '@/components/DotsLoader';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
+import { LifeAreaCard } from '@/components/brain/LifeAreaCard';
+import { useDynamicMomentum } from '@/hooks/useDynamicMomentum';
 
 if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -130,6 +132,7 @@ export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { tasks, lifeAreas, tags, fetchDailyBrief, refresh, isLoading, completeTask, deleteTask, goals, projects, dailyDirective, habits, habitLogs, toggleHabitLog, saveHabitLog, dayStartTime, dayEndTime } = useAtlas();
+  const dynamicAreas = useDynamicMomentum();
   const [brief, setBrief] = useState('');
   const [briefLoading, setBriefLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -641,34 +644,19 @@ export default function HomeScreen() {
             </View>
             
             {areasExpanded && (
-            <ResponsiveScrollRow isDesktop={isDesktop} innerStyle={styles.areaRow}>
-                {lifeAreas.map(area => {
+              <View style={{ gap: 12 }}>
+                {dynamicAreas.map(area => {
                   const areaColor = getAreaColor(area.name, colors);
                   return (
-                    <Pressable
+                    <LifeAreaCard
                       key={area.id}
+                      area={area}
+                      color={areaColor}
                       onPress={() => router.push(`/life-area/${area.id}`)}
-                      style={({ pressed }) => [
-                        styles.areaChip, 
-                        { 
-                          backgroundColor: pressed ? areaColor + '40' : areaColor + '25', 
-                          borderColor: areaColor + '60',
-                          transform: [{ scale: pressed ? 0.95 : 1 }]
-                        }
-                      ]}
-                    >
-                      <View style={[styles.areaStateDot, {
-                        backgroundColor: area.state === 'momentum' ? colors.craftColor
-                          : area.state === 'attention' ? colors.businessColor
-                          : colors.healthColor
-                      }]} />
-                      <Text style={[styles.areaChipText, { color: areaColor, fontFamily: 'Inter_600SemiBold' }]}>
-                        {area.name}
-                      </Text>
-                    </Pressable>
+                    />
                   );
                 })}
-              </ResponsiveScrollRow>
+              </View>
             )}
           </View>
         )}

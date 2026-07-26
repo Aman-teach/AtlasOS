@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { View, Text, ScrollView, TextInput, Pressable, StyleSheet, ActivityIndicator, Alert, Platform } from 'react-native';
+import { View, Text, ScrollView, TextInput, Pressable, StyleSheet, ActivityIndicator, Alert, Platform, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,6 +9,8 @@ import * as storage from '@/services/storage';
 import * as Haptics from 'expo-haptics';
 import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
 import { VoiceRecorder } from '@/components/reflect/VoiceRecorder';
+import { BlurView } from 'expo-blur';
+import { Frown, Annoyed, Meh, Smile, Laugh } from 'lucide-react-native';
 import { DraftLesson, DraftTask, ReviewType } from '@/types/atlas';
 
 export default function ReflectEntryScreen() {
@@ -17,6 +19,8 @@ export default function ReflectEntryScreen() {
   const colors = useColors();
   const insets = useSafeAreaInsets();
   const { generateGuidedQuestion, draftReflectionInsights, refresh, generateAtlasRecap, tasks, addTask } = useAtlas();
+  const { width: windowWidth } = useWindowDimensions();
+  const isWide = windowWidth > 900;
 
   const today = new Date().toISOString().slice(0, 10);
   const formattedDate = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
@@ -234,7 +238,7 @@ export default function ReflectEntryScreen() {
     }
   };
 
-  return (
+  const content = (
     <View style={[styles.root, { backgroundColor: colors.background, paddingTop: topPad }]}>
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }} keyboardVerticalOffset={20}>
         
@@ -321,26 +325,48 @@ export default function ReflectEntryScreen() {
               {/* MOOD & ENERGY */}
               <View style={{ flexDirection: 'row', gap: 12, marginBottom: 24 }}>
                  {/* Energy Selector */}
-                 <View style={{ flex: 1, backgroundColor: colors.card, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
-                    <Text style={{ fontSize: 11, fontFamily: 'Inter_600SemiBold', color: colors.mutedForeground, textTransform: 'uppercase', marginBottom: 12 }}>Energy Level</Text>
+                 <View style={{ flex: 1, backgroundColor: colors.card, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ fontSize: 11, fontFamily: 'Inter_600SemiBold', color: colors.mutedForeground, textTransform: 'uppercase', marginBottom: 16 }}>Energy Level</Text>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                        {[1,2,3,4,5].map(val => (
-                          <Pressable key={val} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setEnergy(val); }} style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: energy === val ? colors.primary : colors.background, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: energy === val ? colors.primary : colors.border }}>
-                             <Text style={{ fontSize: 11, fontFamily: 'Inter_600SemiBold', color: energy === val ? '#fff' : colors.mutedForeground }}>{val}</Text>
+                          <Pressable key={val} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setEnergy(val); }} style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: energy === val ? colors.primary : colors.background, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: energy === val ? colors.primary : colors.border, shadowColor: energy === val ? colors.primary : 'transparent', shadowOpacity: 0.3, shadowRadius: 4, shadowOffset: {width: 0, height: 2} }}>
+                             <Text style={{ fontSize: 14, fontFamily: 'Inter_600SemiBold', color: energy === val ? '#fff' : colors.mutedForeground }}>{val}</Text>
                           </Pressable>
                        ))}
                     </View>
                  </View>
                  
                  {/* Mood Selector */}
-                 <View style={{ flex: 1, backgroundColor: colors.card, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.border }}>
-                    <Text style={{ fontSize: 11, fontFamily: 'Inter_600SemiBold', color: colors.mutedForeground, textTransform: 'uppercase', marginBottom: 12 }}>Overall Mood</Text>
+                 <View style={{ flex: 1, backgroundColor: colors.card, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border }}>
+                    <Text style={{ fontSize: 11, fontFamily: 'Inter_600SemiBold', color: colors.mutedForeground, textTransform: 'uppercase', marginBottom: 16 }}>Overall Mood</Text>
                     <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                       {['😢','😕','😐','🙂','🤩'].map((emoji, idx) => (
-                          <Pressable key={idx} onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setMood(idx+1); }} style={{ opacity: mood === idx+1 ? 1 : 0.4, transform: [{ scale: mood === idx+1 ? 1.2 : 1 }] }}>
-                             <Text style={{ fontSize: 18 }}>{emoji}</Text>
-                          </Pressable>
-                       ))}
+                       {[
+                         { Icon: Frown, color: '#ef4444' },
+                         { Icon: Annoyed, color: '#f97316' },
+                         { Icon: Meh, color: '#eab308' },
+                         { Icon: Smile, color: '#84cc16' },
+                         { Icon: Laugh, color: '#22c55e' }
+                       ].map((item, idx) => {
+                          const isSelected = mood === idx + 1;
+                          const IconComponent = item.Icon;
+                          return (
+                            <Pressable 
+                              key={idx} 
+                              onPress={() => { Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light); setMood(idx+1); }} 
+                              style={{ 
+                                width: 36, height: 36, borderRadius: 18, 
+                                backgroundColor: isSelected ? item.color + '15' : colors.background,
+                                alignItems: 'center', justifyContent: 'center',
+                                borderWidth: 1, borderColor: isSelected ? item.color + '40' : colors.border,
+                                opacity: isSelected ? 1 : 0.6,
+                                transform: [{ scale: isSelected ? 1.15 : 1 }],
+                                shadowColor: isSelected ? item.color : 'transparent', shadowOpacity: 0.2, shadowRadius: 6, shadowOffset: {width: 0, height: 2}
+                              }}
+                            >
+                               <IconComponent size={20} color={isSelected ? item.color : colors.mutedForeground} strokeWidth={isSelected ? 2.5 : 2} />
+                            </Pressable>
+                          )
+                       })}
                     </View>
                  </View>
               </View>
@@ -533,6 +559,20 @@ export default function ReflectEntryScreen() {
       </KeyboardAvoidingView>
     </View>
   );
+
+  if (Platform.OS === 'web' && isWide) {
+    return (
+      <BlurView intensity={20} tint="dark" style={styles.modalBackdrop}>
+        <View style={styles.modalCenterContainer}>
+          <View style={[styles.modalContent, { backgroundColor: colors.background, borderColor: colors.border }]}>
+             {content}
+          </View>
+        </View>
+      </BlurView>
+    );
+  }
+
+  return content;
 }
 
 const AutoExpandingTextInput = (props: any) => {
@@ -568,6 +608,29 @@ const styles = StyleSheet.create({
     marginBottom: 8,
     textTransform: 'uppercase',
     letterSpacing: 0.5
-  }
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalCenterContainer: {
+    width: '100%',
+    maxWidth: 700,
+    height: '90%',
+  },
+  modalContent: {
+    borderRadius: 24,
+    borderWidth: 1,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 20 },
+    shadowOpacity: 0.15,
+    shadowRadius: 40,
+    elevation: 10,
+    overflow: 'hidden',
+    flex: 1,
+  },
 });
 
