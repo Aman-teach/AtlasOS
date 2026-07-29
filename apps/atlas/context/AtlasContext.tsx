@@ -226,35 +226,13 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
     try {
       const prompt = `Based on the following journal entry, suggest EXACTLY THREE specific, probing follow-up questions to help the user dig deeper into their thoughts, problems, or reflections. Do NOT ask surface level questions. Ask the questions on a 5th-grade reading level so they are easy to understand. Return ONLY the 3 questions separated by a pipe character '|' and nothing else. Example: Question 1?|Question 2?|Question 3?. Journal entry: "${journal}"`;
       
-      const apiKey = process.env.EXPO_PUBLIC_CEREBRAS_API_KEY;
-      if (!apiKey) {
-         console.warn("No Cerebras API Key found");
-         return [];
-      }
-
-      const res = await fetch('https://api.cerebras.ai/v1/chat/completions', {
-        method: 'POST',
-        headers: { 
-           'Content-Type': 'application/json',
-           'Authorization': `Bearer ${apiKey}`
-        },
-        body: JSON.stringify({ 
-           model: 'llama3.1-70b',
-           messages: [{ role: 'user', content: prompt }] 
-        }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        const reply = data.choices?.[0]?.message?.content;
-        if (reply) {
-           // Split by pipe and clean up
-           const questions = reply.split('|').map((q: string) => q.trim()).filter((q: string) => q.length > 0);
-           return questions.slice(0, 3);
-        }
-      } else {
-         const errData = await res.text();
-         console.error('Cerebras Error:', errData);
+      const aiResponse = await generateAiResponse([{ role: 'user', content: prompt }], undefined, true);
+      
+      if (aiResponse && aiResponse.content) {
+         const reply = aiResponse.content;
+         // Split by pipe and clean up
+         const questions = reply.split('|').map((q: string) => q.trim()).filter((q: string) => q.length > 0);
+         return questions.slice(0, 3);
       }
     } catch (e) {
       console.error("Failed to generate guided question", e);

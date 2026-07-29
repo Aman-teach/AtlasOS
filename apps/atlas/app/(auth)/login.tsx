@@ -7,27 +7,27 @@ import {
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useColors } from '@/hooks/useColors';
 import { useAuth } from '@/context/AuthContext';
+import { useColors } from '@/hooks/useColors';
 import * as Haptics from 'expo-haptics';
-import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, FadeIn } from 'react-native-reanimated';
 import { Ionicons } from '@expo/vector-icons';
-import { Fonts, UI } from '@/constants/theme';
 
 export default function LoginScreen() {
-  const colors = useColors();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const { login } = useAuth();
+  const colors = useColors();
   
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [appwriteError, setAppwriteError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
 
-  const topPad = Platform.OS === 'web' ? 67 : Math.max(insets.top, 40);
   const isWide = width > 768;
+  const bgColor = '#F4F1EA'; // aesthetic beige
 
   const handleAppwriteLogin = async () => {
     if (!email.trim() || !password.trim()) {
@@ -38,13 +38,15 @@ export default function LoginScreen() {
     setAppwriteError('');
     try {
       await login(email.trim(), password);
-      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      if (Platform.OS !== 'web') {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      }
       router.replace('/(tabs)');
     } catch (err: unknown) {
       console.error('Login error:', err);
       const raw = err instanceof Error ? err.message : String(err);
       if (raw.includes('CORS') || raw.includes('Network') || raw.includes('fetch') || raw.includes('Invalid Origin')) {
-        setAppwriteError('Appwrite blocked the request. Please check your network connection.');
+        setAppwriteError('Network error. Please check your connection.');
       } else {
         setAppwriteError(raw || 'Login failed. Check your email and password.');
       }
@@ -53,135 +55,178 @@ export default function LoginScreen() {
     }
   };
 
+  const getContainerStyle = (field: string) => [
+    styles.inputContainer,
+    focusedField === field && {
+      borderColor: colors.primary,
+      backgroundColor: '#ffffff',
+      borderWidth: 1.5,
+    }
+  ];
+
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: colors.background }}>
-      <ScrollView
-        contentContainerStyle={{ flexGrow: 1, justifyContent: 'center' }}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <View style={styles.container}>
-          
-          <View style={[
-            styles.card, 
-            { 
-              backgroundColor: colors.background, // Clean background, no card shadow unless requested
-              paddingTop: topPad + 40,
-              width: isWide ? 460 : '100%',
-            }
-          ]}>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : 'height'} style={{ flex: 1, backgroundColor: bgColor }}>
+      <View style={[styles.mainContainer, { flexDirection: isWide ? 'row' : 'column', backgroundColor: bgColor }]}>
+        
+        {/* Left Side: Form */}
+        <View style={[styles.leftColumn, { paddingTop: isWide ? 40 : Math.max(insets.top, 40), backgroundColor: bgColor }]}>
+          <ScrollView contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             
-            <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.header}>
-              <Text style={[styles.title, { color: colors.foreground }]}>Login</Text>
-            </Animated.View>
+            <View style={styles.formWrapper}>
+              
+              <Animated.View entering={FadeIn.duration(500)} style={styles.brandContainer}>
+                <Ionicons name="aperture" size={36} color={colors.primary} />
+              </Animated.View>
 
-            <Animated.View entering={FadeInUp.delay(200).springify()} style={styles.form}>
-              {appwriteError ? (
-                <View style={[styles.errorBox, { backgroundColor: colors.destructive + '10', borderColor: colors.destructive + '30' }]}>
-                  <Text style={[styles.errorText, { color: colors.destructive }]}>
-                    {appwriteError}
-                  </Text>
+              <Animated.View entering={FadeInDown.delay(100).springify().damping(20)} style={styles.header}>
+                <Text style={styles.title}>Welcome back, Commander</Text>
+                <Text style={styles.subtitle}>Your systems are online. Ready to build momentum?</Text>
+              </Animated.View>
+
+              <Animated.View entering={FadeInUp.delay(200).springify().damping(20)} style={styles.form}>
+                {appwriteError ? (
+                  <View style={[styles.errorBox, { backgroundColor: 'rgba(255, 0, 0, 0.05)', borderColor: 'rgba(255, 0, 0, 0.1)' }]}>
+                    <Text style={[styles.errorText, { color: '#dc2626' }]}>
+                      {appwriteError}
+                    </Text>
+                  </View>
+                ) : null}
+
+                <View style={styles.fieldGroup}>
+                  <View style={getContainerStyle('email')}>
+                    <TextInput
+                      value={email}
+                      onChangeText={setEmail}
+                      onFocus={() => setFocusedField('email')}
+                      onBlur={() => setFocusedField(null)}
+                      placeholder="Email address"
+                      placeholderTextColor="rgba(0, 0, 0, 0.4)"
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      style={styles.input}
+                    />
+                  </View>
                 </View>
-              ) : null}
 
-              <View style={styles.fieldGroup}>
-                <Text style={[styles.label, { color: colors.foreground }]}>Email</Text>
-                <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                  <TextInput
-                    value={email}
-                    onChangeText={setEmail}
-                    placeholder="Email"
-                    placeholderTextColor={colors.mutedForeground}
-                    keyboardType="email-address"
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    style={[styles.input, { color: colors.foreground }]}
-                  />
+                <View style={styles.fieldGroup}>
+                  <View style={getContainerStyle('password')}>
+                    <TextInput
+                      value={password}
+                      onChangeText={setPassword}
+                      onFocus={() => setFocusedField('password')}
+                      onBlur={() => setFocusedField(null)}
+                      placeholder="Password"
+                      placeholderTextColor="rgba(0, 0, 0, 0.4)"
+                      secureTextEntry={!showPassword}
+                      style={styles.input}
+                    />
+                    <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={15} style={styles.rightIcon}>
+                      <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color="rgba(0, 0, 0, 0.4)" />
+                    </Pressable>
+                  </View>
                 </View>
-              </View>
 
-              <View style={styles.fieldGroup}>
-                <Text style={[styles.label, { color: colors.foreground }]}>Password</Text>
-                <View style={[styles.inputContainer, { backgroundColor: colors.background, borderColor: colors.border }]}>
-                  <TextInput
-                    value={password}
-                    onChangeText={setPassword}
-                    placeholder="Password"
-                    placeholderTextColor={colors.mutedForeground}
-                    secureTextEntry={!showPassword}
-                    style={[styles.input, { color: colors.foreground }]}
-                  />
-                  <Pressable onPress={() => setShowPassword(!showPassword)} hitSlop={15} style={styles.rightIcon}>
-                    <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color={colors.mutedForeground} />
+                <Pressable
+                  onPress={handleAppwriteLogin}
+                  disabled={isLoading}
+                  style={({ pressed }) => [
+                    styles.btn, 
+                    { 
+                      backgroundColor: colors.primary,
+                      transform: [{ scale: pressed ? 0.98 : 1 }],
+                      opacity: isLoading ? 0.8 : 1
+                    }
+                  ]}
+                >
+                  {isLoading
+                    ? <ActivityIndicator color="#ffffff" />
+                    : <Text style={[styles.btnText, { color: '#ffffff' }]}>Initialize Session</Text>
+                  }
+                </Pressable>
+
+                <View style={styles.registerContainer}>
+                  <Text style={styles.switchText}>New to Atlas? </Text>
+                  <Pressable onPress={() => router.push('/(auth)/register')} hitSlop={10}>
+                    <Text style={[styles.switchTextAction, { color: colors.primary }]}>Create an account</Text>
                   </Pressable>
                 </View>
-                <Pressable onPress={() => {}} style={styles.forgotBtn}>
-                  <Text style={[styles.forgotText, { color: colors.destructive }]}>Forgot Password?</Text>
-                </Pressable>
-              </View>
+              </Animated.View>
+            </View>
+            
+            <View style={styles.footerLinks}>
+              <Text style={styles.footerText}>Help   ·   Terms   ·   Privacy</Text>
+            </View>
 
-              <Pressable
-                onPress={handleAppwriteLogin}
-                disabled={isLoading}
-                style={({ pressed }) => [
-                  styles.btn, 
-                  { 
-                    backgroundColor: colors.primary, 
-                    opacity: pressed || isLoading ? 0.8 : 1
-                  }
-                ]}
-              >
-                {isLoading
-                  ? <ActivityIndicator color={colors.primaryForeground} />
-                  : <Text style={[styles.btnText, { color: colors.primaryForeground }]}>Sign in</Text>
-                }
-              </Pressable>
-
-              <View style={styles.footerContainer}>
-                <Text style={[styles.termsText, { color: colors.mutedForeground }]}>
-                  By signing in, you are indicating that you have read and agree to the <Text style={{ textDecorationLine: 'underline' }}>Terms of Service</Text> and <Text style={{ textDecorationLine: 'underline' }}>Privacy Policy</Text>
-                </Text>
-              </View>
-
-              <View style={styles.registerContainer}>
-                <Text style={[styles.switchText, { color: colors.mutedForeground }]}>
-                  Don't have an account?{' '}
-                </Text>
-                <Pressable onPress={() => router.push('/(auth)/register')} hitSlop={10}>
-                  <Text style={[styles.switchTextAction, { color: colors.destructive }]}>Sign up</Text>
-                </Pressable>
-              </View>
-
-            </Animated.View>
-          </View>
-
+          </ScrollView>
         </View>
-      </ScrollView>
+
+        {/* Right Side: Image */}
+        {isWide && (
+          <View style={[styles.rightColumn, { backgroundColor: bgColor }]}>
+             <Image 
+               source={require('../../assets/images/auth_bg.jpg')} 
+               style={styles.bgImage} 
+               contentFit="cover" 
+             />
+          </View>
+        )}
+
+      </View>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { 
-    flex: 1, 
-    alignItems: 'center', 
+  mainContainer: {
+    flex: 1,
   },
-  card: {
-    paddingHorizontal: 32,
-    paddingBottom: 48,
-    alignItems: 'stretch',
+  leftColumn: {
+    flex: 1,
+  },
+  rightColumn: {
+    flex: 1.2,
+    padding: 64,
+  },
+  scrollContent: {
+    flexGrow: 1,
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 24,
+    paddingBottom: 40,
+  },
+  formWrapper: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 340,
+    justifyContent: 'center',
+    paddingVertical: 40,
+  },
+  brandContainer: {
+    alignItems: 'flex-start',
+    marginBottom: 24,
   },
   header: { 
-    alignItems: 'center', 
+    alignItems: 'flex-start',
     marginBottom: 40, 
   },
   title: { 
-    fontSize: 28, 
-    fontFamily: Fonts.Heading.bold,
-    letterSpacing: -0.5,
+    fontSize: 36, 
+    fontFamily: 'Inter_400Regular',
+    color: '#111827',
+    letterSpacing: -1,
+    marginBottom: 8,
+    textAlign: 'left',
+  },
+  subtitle: {
+    fontSize: 15,
+    fontFamily: 'Inter_400Regular',
+    color: '#6b7280',
+    textAlign: 'left',
+    lineHeight: 22,
   },
   form: { 
-    gap: 20 
+    gap: 16 
   },
   errorBox: { 
     borderRadius: 8, 
@@ -190,76 +235,74 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   errorText: { 
-    fontSize: 13, 
-    fontFamily: Fonts.Body.medium,
-    lineHeight: 18,
-    textAlign: 'center',
+    fontSize: 14, 
+    fontFamily: 'Inter_500Medium',
+    lineHeight: 20,
   },
   fieldGroup: {
-    gap: 8,
-  },
-  label: {
-    fontSize: 14,
-    fontFamily: Fonts.Body.semiBold,
+    width: '100%',
   },
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    height: 48,
-    borderRadius: 8,
+    height: 52,
+    borderRadius: 10,
     borderWidth: 1,
-    paddingHorizontal: 12,
+    borderColor: 'rgba(0, 0, 0, 0.1)',
+    backgroundColor: 'rgba(0, 0, 0, 0.03)',
+    paddingHorizontal: 16,
   },
   input: { 
     flex: 1,
     fontSize: 15,
-    fontFamily: Fonts.Body.regular,
+    fontFamily: 'Inter_400Regular',
+    color: '#111827',
     height: '100%',
-  },
+    outlineStyle: 'none',
+  } as any,
   rightIcon: {
-    marginLeft: 8,
-  },
-  forgotBtn: {
-    alignSelf: 'flex-end',
-    marginTop: 4,
-  },
-  forgotText: {
-    fontSize: 13,
-    fontFamily: Fonts.Body.medium,
+    marginLeft: 12,
   },
   btn: { 
-    height: 48, 
-    borderRadius: 8, 
+    height: 52, 
+    borderRadius: 10, 
     alignItems: 'center', 
     justifyContent: 'center',
-    marginTop: 12,
+    marginTop: 8,
   },
   btnText: { 
-    fontSize: 16, 
-    fontFamily: Fonts.Body.medium,
-  },
-  footerContainer: {
-    marginTop: 16,
-    paddingHorizontal: 16,
-  },
-  termsText: {
-    fontSize: 12,
-    fontFamily: Fonts.Body.regular,
-    textAlign: 'center',
-    lineHeight: 18,
+    fontSize: 15, 
+    fontFamily: 'Inter_600SemiBold',
   },
   registerContainer: {
     flexDirection: 'row',
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     alignItems: 'center',
     marginTop: 16,
   },
   switchText: { 
     fontSize: 14, 
-    fontFamily: Fonts.Body.regular 
+    fontFamily: 'Inter_400Regular',
+    color: '#6b7280',
   },
   switchTextAction: {
     fontSize: 14,
-    fontFamily: Fonts.Body.semiBold,
+    fontFamily: 'Inter_600SemiBold',
+  },
+  footerLinks: {
+    marginTop: 40,
+    alignItems: 'center',
+  },
+  footerText: {
+    fontSize: 12,
+    fontFamily: 'Inter_500Medium',
+    color: '#9ca3af',
+    letterSpacing: 0.5,
+  },
+  bgImage: {
+    flex: 1,
+    width: '100%',
+    height: '100%',
+    borderRadius: 32,
   }
 });

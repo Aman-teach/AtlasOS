@@ -113,10 +113,6 @@ export default function ReflectEntryScreen() {
   };
 
   const handleDigDeeper = async () => {
-    if (!journalText.trim()) {
-      Alert.alert("Empty Entry", "Please write your initial thoughts first before digging deeper.");
-      return;
-    }
     
     // Check if the last block is an empty user answer
     if (chatHistory.length > 0) {

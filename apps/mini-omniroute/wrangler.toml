@@ -1,0 +1,9 @@
+name = "mini-omniroute"
+main = "src/index.js"
+compatibility_date = "2024-07-29"
+
+[observability]
+enabled = true
+
+# The actual keys will be injected securely via `npx wrangler secret put`
+# so they are not exposed in this file.
