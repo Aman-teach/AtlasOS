@@ -1,0 +1,13 @@
+Scope: all 11 workspace projects
+[ERR_PNPM_META_FETCH_FAIL] GET https://registry.npmjs.org/pnpm: fetch failed
+
+   ╭──────────────────────────────────────────╮
+   │                                          │
+   │   Update available! 11.10.0 → 11.16.0.   │
+   │   Changelog: https://pnpm.io/v/11.16.0   │
+   │     To update, run: pnpm add -g pnpm     │
+   │                                          │
+   ╰──────────────────────────────────────────╯
+
+? The modules directories will be removed and reinstalled from scratch. Proceed?
+ (Y/n)[1A[88G
