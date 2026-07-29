@@ -836,6 +836,40 @@ export const getReviews = async (): Promise<Review[]> => {
         draftTasks: d.draftTasksJson ? JSON.parse(d.draftTasksJson) : [],
         createdAt: d.$createdAt
     })) as Review[];
+    const localReviews = await getLocal<Review[]>('reviews', []);
+    const cloudIds = new Set(reviews.map(r => r.id));
+    
+    let updatedCloud = false;
+    for (const r of localReviews) {
+      if (!cloudIds.has(r.id)) {
+        try {
+          await databases.createDocument(DATABASE_ID, 'reviews', r.id, {
+            type: r.type,
+            date: r.date,
+            periodStart: r.periodStart,
+            periodEnd: r.periodEnd,
+            title: r.title || '',
+            atlasRecap: r.atlasRecap || '',
+            journalContent: r.journalContent || '',
+            aiAnalysis: r.aiAnalysis || '',
+            status: r.status || 'approved',
+            mood: r.mood || 3,
+            draftLessonsJson: r.draftLessons?.length ? JSON.stringify(r.draftLessons) : null,
+            draftTasksJson: r.draftTasks?.length ? JSON.stringify(r.draftTasks) : null,
+          }, getUserPerms());
+          reviews.push(r);
+          updatedCloud = true;
+        } catch (e) {
+          console.warn('Failed to sync offline review to cloud:', e);
+          reviews.push(r); // Keep it so it isn't lost from the UI
+        }
+      }
+    }
+
+    if (updatedCloud) {
+      reviews.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    }
+
     // Cache locally for offline access
     if (reviews.length > 0) await setLocal('reviews', reviews);
     return reviews;

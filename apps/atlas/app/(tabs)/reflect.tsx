@@ -382,15 +382,15 @@ export default function ReflectDashboardScreen() {
                         </View>
                       ) : null}
                       
-                      {(selectedHistoryReview.draftLessons.length > 0 || selectedHistoryReview.draftGoals.length > 0) && (
+                      {(selectedHistoryReview.draftLessons?.length > 0 || (selectedHistoryReview as any).draftGoals?.length > 0) && (
                         <View style={{ gap: 16 }}>
-                          {selectedHistoryReview.draftLessons.map((l, i) => (
+                          {selectedHistoryReview.draftLessons?.map((l, i) => (
                             <View key={`dl-${i}`} style={{ flexDirection: 'row', gap: 12 }}>
                               <Ionicons name="bulb" size={20} color={colors.primary} style={{ marginTop: 2 }} />
                               <Text style={{ color: colors.foreground, fontSize: 15, flex: 1, lineHeight: 24 }}>{l.content}</Text>
                             </View>
                           ))}
-                          {selectedHistoryReview.draftGoals.map((g, i) => (
+                          {(selectedHistoryReview as any).draftGoals?.map((g: any, i: number) => (
                             <View key={`dg-${i}`} style={{ flexDirection: 'row', gap: 12 }}>
                               <Ionicons name="flag" size={20} color={colors.primary} style={{ marginTop: 2 }} />
                               <Text style={{ color: colors.foreground, fontSize: 15, flex: 1, lineHeight: 24 }}>{g.title}</Text>
