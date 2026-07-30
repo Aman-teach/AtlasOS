@@ -1,3 +1,4 @@
+import { enqueueOperation } from './syncQueue';
 import { ID, Query, Permission, Role } from 'react-native-appwrite';
 import { databases, storage as appwriteStorage, DATABASE_ID, VOICE_NOTES_BUCKET_ID } from './appwrite';
 import type {
@@ -106,6 +107,23 @@ export const saveLifeAreas = async (areas: LifeArea[]) => {
   } catch (e) {
     console.warn('Failed to save life areas to cloud:', e);
   }
+};
+
+
+export const updateLifeArea = async (id: string, updates: Partial<LifeArea>): Promise<void> => {
+  const payload = compact(updates);
+  if (!isLocalUser()) {
+    try {
+      await databases.updateDocument(DATABASE_ID, 'life_areas', id, payload);
+    } catch (e) {
+      console.warn('Life Area update saved locally, will sync to cloud when online:', e);
+      await enqueueOperation({ action: 'UPDATE', collectionId: 'life_areas', documentId: id, payload });
+    }
+  }
+  
+  const areas = await getLocal<LifeArea[]>('lifeAreas', []);
+  const next = areas.map(a => a.id === id ? { ...a, ...updates } : a);
+  await setLocal('lifeAreas', next);
 };
 
 export const deleteLifeArea = async (id: string): Promise<void> => {
@@ -294,6 +312,7 @@ export const addTask = async (task: Omit<Task, 'id' | 'createdAt' | 'updatedAt'>
             return cloudTask;
         } catch (e) {
             console.warn('Task saved locally, will sync to cloud when online:', e);
+            await enqueueOperation({ action: 'CREATE', collectionId: 'tasks', documentId: localId, payload });
         }
     }
 
@@ -362,6 +381,7 @@ export const updateTask = async (id: string, updates: Partial<Task>, currentTask
             await databases.updateDocument(DATABASE_ID, 'tasks', id, payload);
         } catch (e) {
             console.warn('Task update saved locally, will sync to cloud when online:', e);
+            await enqueueOperation({ action: 'UPDATE', collectionId: 'tasks', documentId: id, payload });
         }
     }
 };
@@ -376,6 +396,7 @@ export const deleteTask = async (id: string): Promise<void> => {
             await databases.deleteDocument(DATABASE_ID, 'tasks', id);
         } catch (e) {
             console.warn('Failed to delete task from cloud:', e);
+            await enqueueOperation({ action: 'DELETE', collectionId: 'tasks', documentId: id });
         }
     }
 };
@@ -778,6 +799,7 @@ export const addFocusSession = async (s: Omit<FocusSession, 'id'>): Promise<Focu
       return { ...session, id: doc.$id };
     } catch (e) {
       console.warn('Failed to add cloud focus session, using local fallback:', e);
+      await enqueueOperation({ action: 'CREATE', collectionId: 'focus_sessions', documentId: session.id, payload: s });
     }
   }
 
@@ -794,6 +816,8 @@ export const updateFocusSession = async (id: string, updates: Partial<FocusSessi
       return;
     } catch (e) {
       console.warn('Failed to update cloud focus session, using local fallback:', e);
+      const { id: _id, ...payload } = updates;
+      await enqueueOperation({ action: 'UPDATE', collectionId: 'focus_sessions', documentId: id, payload });
     }
   }
 
@@ -809,6 +833,7 @@ export const deleteFocusSession = async (id: string): Promise<void> => {
       return;
     } catch (e) {
       console.warn('Failed to delete cloud focus session, using local fallback:', e);
+      await enqueueOperation({ action: 'DELETE', collectionId: 'focus_sessions', documentId: id });
     }
   }
 
@@ -1073,6 +1098,7 @@ export const addHabit = async (habit: Omit<Habit, 'id' | 'createdAt'>): Promise<
             return cloudHabit;
         } catch (e) {
             console.warn('Habit saved locally, will sync to cloud when online:', e);
+            await enqueueOperation({ action: 'CREATE', collectionId: 'habits', documentId: localId, payload });
         }
     }
     return localHabit;
@@ -1106,6 +1132,7 @@ export const updateHabit = async (id: string, updates: Partial<Habit>): Promise<
             await databases.updateDocument(DATABASE_ID, 'habits', id, payload);
         } catch (e) {
             console.warn('Habit update saved locally, will sync to cloud when online:', e);
+            await enqueueOperation({ action: 'UPDATE', collectionId: 'habits', documentId: id, payload });
         }
     }
 };
@@ -1128,6 +1155,7 @@ export const deleteHabit = async (id: string): Promise<void> => {
             await databases.deleteDocument(DATABASE_ID, 'habits', id);
         } catch (e) {
             console.warn('Failed to delete habit from cloud:', e);
+            await enqueueOperation({ action: 'DELETE', collectionId: 'habits', documentId: id });
         }
     }
 };
@@ -1182,6 +1210,7 @@ export const addHabitLog = async (log: Omit<HabitLog, 'id' | 'createdAt'>): Prom
             return cloudLog;
         } catch (e) {
             console.warn('Habit log saved locally, will sync to cloud when online:', e);
+            await enqueueOperation({ action: 'CREATE', collectionId: 'habit_logs', documentId: localId, payload });
         }
     }
     return localLog;
@@ -1204,6 +1233,7 @@ export const deleteHabitLog = async (id: string): Promise<void> => {
             await databases.deleteDocument(DATABASE_ID, 'habit_logs', id);
         } catch (e) {
             console.warn('Failed to delete habit log from cloud:', e);
+            await enqueueOperation({ action: 'DELETE', collectionId: 'habit_logs', documentId: id });
         }
     }
 };
@@ -1395,6 +1425,18 @@ export const getWorkspaceOverview = async (): Promise<WorkspaceOverview> => {
   const tasks = await getTasks();
   const areas = await getLifeAreas();
   const artifacts = await getIntelligenceArtifacts();
+  const allReviews = await getReviews();
+  const allFocus = await getFocusSessions();
+  
+  const threeDaysAgoObj = new Date();
+  threeDaysAgoObj.setDate(threeDaysAgoObj.getDate() - 3);
+  const threeDaysIsoStr = threeDaysAgoObj.toISOString().split('T')[0];
+  
+  const recentJournals = allReviews.filter(r => r.date >= threeDaysIsoStr).slice(0, 5);
+  const recentFocusSessions = allFocus.filter(f => {
+     const d = f.endedAt || f.startedAt || '';
+     return d >= threeDaysIsoStr;
+  });
 
   const activeGoals = goals.filter(g => g.status === 'active');
   const activeProjects = projects.filter(p => p.status === 'active');

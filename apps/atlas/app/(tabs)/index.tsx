@@ -196,8 +196,10 @@ export default function HomeScreen() {
   const activeProjects = projects.filter(p => p.status === 'active');
 
   useEffect(() => {
-    loadBrief();
-  }, []);
+    if (!isLoading) {
+      loadBrief();
+    }
+  }, [isLoading]);
 
   const loadBrief = async () => {
     setBriefLoading(true);
@@ -456,28 +458,43 @@ export default function HomeScreen() {
                       <AnimatedPressable 
                         key={goal.id} 
                         onPress={() => router.push(`/life-area/${goal.lifeAreaId}`)}
-                        style={[styles.goalCard, { backgroundColor: '#FFFFFF', borderColor: colors.border, width: 240 }]}
+                        style={[
+                          styles.goalCard, 
+                          { 
+                            backgroundColor: colors.card, 
+                            borderColor: colors.border, 
+                            minWidth: 280,
+                            flexGrow: 1,
+                            flexBasis: isDesktop ? '30%' : '80%',
+                            padding: 18,
+                            shadowColor: colors.foreground,
+                            shadowOffset: { width: 0, height: 3 },
+                            shadowOpacity: 0.04,
+                            shadowRadius: 10,
+                            elevation: 2
+                          }
+                        ]}
                         scaleTo={0.97}
                       >
-                        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 12 }}>
-                          <Text style={[styles.goalTitle, { color: colors.foreground, flex: 1 }]} numberOfLines={2}>{goal.title}</Text>
+                        <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 14 }}>
+                          <Text style={[styles.goalTitle, { color: colors.foreground, flex: 1, fontSize: 15, lineHeight: 22 }]} numberOfLines={2}>{goal.title}</Text>
                         </View>
                         {goal.type === 'numeric' && (
                           <View style={styles.progressContainer}>
-                            <View style={[styles.progressBar, { backgroundColor: colors.border }]}>
+                            <View style={[styles.progressBar, { backgroundColor: colors.border, height: 10 }]}>
                               <View style={[styles.progressFill, { width: `${progress}%`, backgroundColor: laColor }]} />
                             </View>
-                            <Text style={[styles.progressText, { color: colors.mutedForeground }]}>{progress}%</Text>
+                            <Text style={[styles.progressText, { color: colors.mutedForeground, fontSize: 12, fontWeight: '600' }]}>{progress}%</Text>
                           </View>
                         )}
-                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 12 }}>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
                            {lifeArea && (
-                            <View style={[styles.laTag, { backgroundColor: laColor + '25', borderColor: laColor + '60', borderWidth: 1, marginLeft: 0 }]}>
-                              <Text style={[styles.laTagText, { color: laColor }]}>{lifeArea.name}</Text>
+                            <View style={[styles.laTag, { backgroundColor: laColor + '15', borderColor: laColor + '30', borderWidth: 1, marginLeft: 0 }]}>
+                              <Text style={[styles.laTagText, { color: laColor, fontWeight: '600', fontSize: 11 }]}>{lifeArea.name}</Text>
                             </View>
                           )}
                           {goal.type === 'numeric' && (
-                             <Text style={[styles.progressText, { color: colors.mutedForeground }]}>{goal.numericCurrent} / {goal.numericTarget}</Text>
+                             <Text style={[styles.progressText, { color: colors.mutedForeground, fontSize: 12 }]}>{goal.numericCurrent} / {goal.numericTarget}</Text>
                           )}
                         </View>
                       </AnimatedPressable>
@@ -510,17 +527,32 @@ export default function HomeScreen() {
                   <Pressable 
                     key={project.id} 
                     onPress={() => router.push(`/project/${project.id}`)}
-                    style={[styles.projectCard, { backgroundColor: colors.card, borderColor: colors.border }]}
+                    style={[
+                      styles.projectCard, 
+                      { 
+                        backgroundColor: colors.card, 
+                        borderColor: colors.border,
+                        minWidth: 160,
+                        flexGrow: 1,
+                        flexBasis: isDesktop ? '20%' : '40%',
+                        padding: 16,
+                        shadowColor: colors.foreground,
+                        shadowOffset: { width: 0, height: 2 },
+                        shadowOpacity: 0.03,
+                        shadowRadius: 8,
+                        elevation: 1
+                      }
+                    ]}
                   >
                     <View>
-                      <Text style={[styles.projectTitle, { color: colors.foreground }]} numberOfLines={2}>{project.title}</Text>
+                      <Text style={[styles.projectTitle, { color: colors.foreground, fontSize: 15, lineHeight: 20 }]} numberOfLines={2}>{project.title}</Text>
                       {lifeArea && (
-                        <View style={[styles.laTag, { backgroundColor: laColor + '25', borderColor: laColor + '60', borderWidth: 1, alignSelf: 'flex-start', marginTop: 6 }]}>
-                          <Text style={[styles.laTagText, { color: laColor }]}>{lifeArea.name}</Text>
+                        <View style={[styles.laTag, { backgroundColor: laColor + '15', borderColor: laColor + '30', borderWidth: 1, alignSelf: 'flex-start', marginTop: 10 }]}>
+                          <Text style={[styles.laTagText, { color: laColor, fontWeight: '600', fontSize: 11 }]}>{lifeArea.name}</Text>
                         </View>
                       )}
                     </View>
-                    {project.dueDate && <Text style={[styles.projectDate, { color: colors.mutedForeground }]}>{project.dueDate}</Text>}
+                    {project.dueDate && <Text style={[styles.projectDate, { color: colors.mutedForeground, marginTop: 12, fontWeight: '500' }]}>{project.dueDate}</Text>}
                   </Pressable>
                   );
                 })}

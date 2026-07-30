@@ -320,4 +320,6 @@ export interface WorkspaceOverview {
   recentCommitments: IntelligenceArtifact[];
   currentBlockers: IntelligenceArtifact[];
   lastUpdated: string;
+  recentJournals?: any[];
+  recentFocusSessions?: any[];
 }

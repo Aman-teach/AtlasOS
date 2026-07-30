@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+import NetInfo from '@react-native-community/netinfo';
+import { processQueue } from '@/services/syncQueue';
 import type {
   Task, Project, Goal, Capture, Memory, FocusSession,
   JournalEntry, DailyPlan, ChatMessage, LifeArea, ExtractedTask, ExtractedMemory, Tag, DailyDirective,
@@ -124,6 +126,7 @@ interface AtlasContextType {
   updateDayStartTime?: (time: string) => Promise<void>;
   updateDayEndTime?: (time: string) => Promise<void>;
   getDirectiveByDate?: (dateStr: string) => Promise<DailyDirective | null>;
+  isSyncing: boolean;
 }
 
 const AtlasContext = createContext<AtlasContextType | null>(null);
@@ -146,6 +149,7 @@ export function AtlasProvider({ children }: { children: React.ReactNode }) {
   const [habitLogs, setHabitLogs] = useState<HabitLog[]>([]);
   const [dailyFocusGoal, setDailyFocusGoal] = useState<number>(180);
   const [isLoading, setIsLoading] = useState(true);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   const markDirectiveRead = async () => {
     if (dailyDirective && !dailyDirective.read) {
@@ -1397,42 +1401,72 @@ ${convState.currentEntities.map((e: any) => `- [${e.type.toUpperCase()}] ID: ${e
   // ─── Daily brief ──────────────────────────────────────────────
   const fetchDailyBrief = async (): Promise<string> => {
     try {
-      const activeProjects = projects.filter(p => p.status === 'active').map(p => p.title).join(', ');
-      const activeGoals = goals.filter(g => g.status === 'active').map(g => g.title).join(', ');
-      const activeTasks = tasks.filter(t => t.status !== 'done');
+      // Always fetch fresh data directly from storage — never rely on stale React state
+      const [freshTasks, freshProjects, freshGoals, freshFocusSessions, freshHabitLogs, freshHabits, freshLifeAreas, freshCaptures] = await Promise.all([
+        storage.getTasks(),
+        storage.getProjects(),
+        storage.getGoals(),
+        storage.getFocusSessions(),
+        storage.getHabitLogs(),
+        storage.getHabits(),
+        storage.getLifeAreas(),
+        storage.getCaptures(),
+      ]);
+
+      const activeProjects = freshProjects.filter(p => p.status === 'active').map(p => p.title).join(', ');
+      const activeGoals = freshGoals.filter(g => g.status === 'active').map(g => g.title).join(', ');
+      const activeTasks = freshTasks.filter(t => t.status !== 'done');
       
       const yesterday = new Date();
       yesterday.setDate(yesterday.getDate() - 1);
       const yesterdayIso = yesterday.toISOString().split('T')[0];
-      const recentMissed = habitLogs.filter(l => l.date >= yesterdayIso && l.completionStatus === 'missed');
-      const missedStr = recentMissed.map(l => {
-          const h = habits.find(hab => hab.id === l.habitId);
-          return `${h?.habitName} (Note: ${l.notes || 'None'})`;
-      }).join(', ');
-      
-      // Recent activity: completed tasks and focus sessions from last 3 days
+
       const threeDaysAgo = new Date();
       threeDaysAgo.setDate(threeDaysAgo.getDate() - 3);
       const threeDaysIso = threeDaysAgo.toISOString().split('T')[0];
-      const recentCompleted = tasks.filter(t => t.status === 'done' && t.completedAt && t.completedAt >= threeDaysIso);
-      const recentFocus = focusSessions.filter(f => f.endedAt && f.endedAt >= threeDaysIso);
+
+      const recentCompleted = freshTasks.filter(t => {
+        if (t.status !== 'done') return false;
+        const d = t.completedAt || t.updatedAt || '';
+        return d >= threeDaysIso;
+      });
+
+      const recentFocus = freshFocusSessions.filter(f => {
+        const d = f.endedAt || f.startedAt || '';
+        return d >= threeDaysIso;
+      });
+
+      const recentCaptures = freshCaptures.filter(c => {
+        const d = c.createdAt || '';
+        return d >= threeDaysIso;
+      });
+
       const recentCompletedStr = recentCompleted.length > 0 
         ? recentCompleted.map(t => t.title).join(', ') 
         : 'None';
+      const recentCapturesStr = recentCaptures.length > 0
+        ? recentCaptures.map(c => c.rawText).slice(0, 5).join(' | ')
+        : 'None';
       const totalFocusMin = recentFocus.reduce((sum, f) => sum + (f.actualMin || 0), 0);
-      
-      // Recent habit completions
-      const recentDone = habitLogs.filter(l => l.date >= yesterdayIso && l.completionStatus === 'done');
+
+      const recentMissed = freshHabitLogs.filter(l => l.date >= yesterdayIso && l.completionStatus === 'missed');
+      const missedStr = recentMissed.map(l => {
+        const h = freshHabits.find(hab => hab.id === l.habitId);
+        return `${h?.habitName} (Note: ${l.notes || 'None'})`;
+      }).join(', ');
+
+      const recentDone = freshHabitLogs.filter(l => l.date >= yesterdayIso && l.completionStatus === 'done');
       const doneStr = recentDone.map(l => {
-          const h = habits.find(hab => hab.id === l.habitId);
-          return h?.habitName;
+        const h = freshHabits.find(hab => hab.id === l.habitId);
+        return h?.habitName;
       }).filter(Boolean).join(', ');
 
-      let contextStr = `Life Areas: ${JSON.stringify(lifeAreas.map(la => ({ name: la.name, state: la.state })))}\n`;
+      let contextStr = `Life Areas: ${JSON.stringify(freshLifeAreas.map(la => ({ name: la.name, state: la.state })))}\n`;
       contextStr += `Goals: ${activeGoals || 'None'}\n`;
       contextStr += `Projects: ${activeProjects || 'None'}\n`;
-      contextStr += `Active Tasks: ${activeTasks.length} pending.\n`;
-      contextStr += `Recent Activity (last 3 days): Completed ${recentCompleted.length} tasks (${recentCompletedStr}), ${recentFocus.length} focus sessions (${totalFocusMin} total min).\n`;
+      contextStr += `Active Pending Tasks (${activeTasks.length}): ${activeTasks.map(t => t.title).join(', ') || 'None'}\n`;
+      contextStr += `Recent Activity (last 3 days): Completed ${recentCompleted.length} tasks (${recentCompletedStr}), ${recentFocus.length} focus sessions totalling ${totalFocusMin} minutes.\n`;
+      contextStr += `Recent Journals/Thoughts (last 3 days): ${recentCapturesStr}\n`;
       if (doneStr) contextStr += `Recent Habits Completed: ${doneStr}\n`;
       if (missedStr) contextStr += `Recent Habit Failures/Relapses: ${missedStr}\n`;
       if (dailyDirective) contextStr += `Daily Directive: ${dailyDirective.directive}\n`;
@@ -1440,15 +1474,17 @@ ${convState.currentEntities.map((e: any) => `- [${e.type.toUpperCase()}] ID: ${e
       const hour = new Date().getHours();
       const timeOfDay = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
       
-      const prompt = `Act as Atlas, an objective AI executive assistant. Give a 2-3 sentence ${timeOfDay} briefing.
+      const prompt = `Act as Atlas, an elite AI executive mentor. Give a 2-3 sentence ${timeOfDay} briefing.
 Here is the user's current life context:
 ${contextStr}
 IMPORTANT TONE RULES:
-- Be firm but warm. You are a trusted mentor, not a drill sergeant.
-- Acknowledge what they HAVE done recently before pointing out gaps. If they completed tasks or did focus sessions, recognize that progress.
-- Do not guilt-trip or catastrophize. No "zero action pushes everything into failure" type language.
-- Be specific and actionable. Tell them what to focus on next based on their actual data.
-- Keep it grounded and human. You genuinely care about their progress.
+- Be firm, objective, and highly perceptive.
+- Analyze their last 3 days of activity (tasks, focus sessions, habits, journals).
+- If they completed tasks recently (Completed X tasks > 0), acknowledge that momentum and push them toward the next highest leverage task.
+- If you spot genuine stagnation or recurring problems in their journals, call it out directly.
+- NEVER claim zero completed tasks or zero focus sessions if the data shows otherwise. Read the context carefully.
+- Do not repeat the same phrasing every time. Be dynamic, sharp, and personalized.
+- Keep it grounded and human — 2-3 sentences max.
 
 ${ATLAS_WRITING_SOUL}`;
 
@@ -1593,7 +1629,7 @@ ${ATLAS_WRITING_SOUL}`;
 
   return (
     <AtlasContext.Provider value={{
-      tasks, projects, goals, captures, memories, lifeAreas, tags,
+      isSyncing, tasks, projects, goals, captures, memories, lifeAreas, tags,
       calendarEvents,
       chatMessages, focusSessions, reviews, isLoading, dailyDirective, markDirectiveRead,
       addTask, updateTask, deleteTask, completeTask,
