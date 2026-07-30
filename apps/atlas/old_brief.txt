@@ -1,0 +1,44 @@
+      const recentCompleted = tasks.filter(t => {
+        if (t.status !== 'done') return false;
+        const d = t.completedAt || t.updatedAt || '';
+        return d >= threeDaysIso;
+      });
+      const recentFocus = focusSessions.filter(f => {
+        const d = f.endedAt || f.startedAt || '';
+        return d >= threeDaysIso;
+      });
+      const recentCompletedStr = recentCompleted.length > 0 
+        ? recentCompleted.map(t => t.title).join(', ') 
+        : 'None';
+      const totalFocusMin = recentFocus.reduce((sum, f) => sum + (f.actualMin || 0), 0);
+      
+      // Recent habit completions
+      const recentDone = habitLogs.filter(l => l.date >= yesterdayIso && l.completionStatus === 'done');
+      const doneStr = recentDone.map(l => {
+          const h = habits.find(hab => hab.id === l.habitId);
+          return h?.habitName;
+      }).filter(Boolean).join(', ');
+
+      let contextStr = `Life Areas: ${JSON.stringify(lifeAreas.map(la => ({ name: la.name, state: la.state })))}\n`;
+      contextStr += `Goals: ${activeGoals || 'None'}\n`;
+      contextStr += `Projects: ${activeProjects || 'None'}\n`;
+      contextStr += `Active Tasks: ${activeTasks.length} pending.\n`;
+      contextStr += `Recent Activity (last 3 days): Completed ${recentCompleted.length} tasks (${recentCompletedStr}), ${recentFocus.length} focus sessions (${totalFocusMin} total min).\n`;
+      if (doneStr) contextStr += `Recent Habits Completed: ${doneStr}\n`;
+      if (missedStr) contextStr += `Recent Habit Failures/Relapses: ${missedStr}\n`;
+      if (dailyDirective) contextStr += `Daily Directive: ${dailyDirective.directive}\n`;
+      
+      const hour = new Date().getHours();
+      const timeOfDay = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+      
+      const prompt = `Act as Atlas, an elite AI executive mentor. Give a 2-3 sentence ${timeOfDay} briefing.
+Here is the user's current life context:
+${contextStr}
+IMPORTANT TONE RULES:
+- Be firm, warm, and highly motivational. You are a trusted mentor.
+- NEVER mention past inactivity, stagnation, or zero completed tasks. Do NOT lecture them about what they haven't done.
+- Instead, focus purely on the present. Look at their 'Active Tasks' and explicitly tell them which ONE specific task to crush right now to build momentum.
+- Keep your wording fresh, dynamic, and direct. Do not repeat the same phrases. 
+- Keep it grounded and human.
+
+${ATLAS_WRITING_SOUL}`;

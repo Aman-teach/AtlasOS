@@ -1,0 +1,54 @@
+      const recentCompleted = tasks.filter(t => {
+        if (t.status !== 'done') return false;
+        const d = t.completedAt || t.updatedAt || '';
+        return d >= threeDaysIso;
+      });
+      const recentFocus = focusSessions.filter(f => {
+        const d = f.endedAt || f.startedAt || '';
+        return d >= threeDaysIso;
+      });
+      const recentCaptures = captures.filter(c => {
+        const d = c.createdAt || '';
+        return d >= threeDaysIso;
+      });
+      const recentCompletedStr = recentCompleted.length > 0 
+        ? recentCompleted.map(t => t.title).join(', ') 
+        : 'None';
+      const recentCapturesStr = recentCaptures.length > 0
+        ? recentCaptures.map(c => c.rawText).join(' | ')
+        : 'None';
+      const totalFocusMin = recentFocus.reduce((sum, f) => sum + (f.actualMin || 0), 0);
+      
+      // Recent habit completions
+      const recentDone = habitLogs.filter(l => l.date >= yesterdayIso && l.completionStatus === 'done');
+      const doneStr = recentDone.map(l => {
+          const h = habits.find(hab => hab.id === l.habitId);
+          return h?.habitName;
+      }).filter(Boolean).join(', ');
+
+      let contextStr = `Life Areas: ${JSON.stringify(lifeAreas.map(la => ({ name: la.name, state: la.state })))}\n`;
+      contextStr += `Goals: ${activeGoals || 'None'}\n`;
+      contextStr += `Projects: ${activeProjects || 'None'}\n`;
+      contextStr += `Active Tasks: ${activeTasks.length} pending.\n`;
+      contextStr += `Recent Activity (last 3 days): Completed ${recentCompleted.length} tasks (${recentCompletedStr}), ${recentFocus.length} focus sessions (${totalFocusMin} total min).\n`;
+      contextStr += `Recent Journals/Thoughts (last 3 days): ${recentCapturesStr}\n`;
+      if (doneStr) contextStr += `Recent Habits Completed: ${doneStr}\n`;
+      if (missedStr) contextStr += `Recent Habit Failures/Relapses: ${missedStr}\n`;
+      if (dailyDirective) contextStr += `Daily Directive: ${dailyDirective.directive}\n`;
+      
+      const hour = new Date().getHours();
+      const timeOfDay = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+      
+      const prompt = `Act as Atlas, an elite AI executive mentor. Give a 2-3 sentence ${timeOfDay} briefing.
+Here is the user's current life context:
+${contextStr}
+IMPORTANT TONE RULES:
+- Be firm, objective, and highly perceptive.
+- Analyze their last 3 days of activity (tasks, focus sessions, habits, journals).
+- If you spot genuine stagnation, a recurring problem, or a mindset block in their journals/activity, call it out directly and tell them exactly how to fix it today.
+- If they have been highly productive, acknowledge the momentum and push them to tackle their highest leverage pending task.
+- NEVER claim they have zero completed tasks if the data clearly lists completed tasks (Completed X tasks > 0). Look carefully at the 'Recent Activity' line.
+- Do not repeat the exact same phrasing every time. Be dynamic.
+- Keep it grounded and human.
+
+${ATLAS_WRITING_SOUL}`;
