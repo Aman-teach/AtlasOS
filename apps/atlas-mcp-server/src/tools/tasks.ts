@@ -64,11 +64,20 @@ export function registerTasksTools(server: McpServer) {
         const focusMin = args.defaultFocusMin ?? (args.estimateMin && args.estimateMin <= 30 ? args.estimateMin : 25);
         const sessionCount = args.estimateMin ? Math.ceil(args.estimateMin / focusMin) : undefined;
 
-        // Build notes with subtasks encoded in Atlas format
+        // Build notes with subtasks and extras encoded in Atlas format
         let finalNotes = args.notes ?? "";
         if (args.subtasks && args.subtasks.length > 0) {
           const subtasksJson = JSON.stringify(args.subtasks);
           finalNotes = finalNotes + (finalNotes ? "\n\n" : "") + `<!--ATLAS_SUBTASKS:${subtasksJson}-->`;
+        }
+        if (args.estimateMin || focusMin) {
+          const extrasJson = JSON.stringify({
+            estimateMin: args.estimateMin ?? null,
+            defaultFocusMin: focusMin,
+            sessionCount: sessionCount ?? null,
+            sessionDurationMin: focusMin,
+          });
+          finalNotes = finalNotes + (finalNotes ? "\n\n" : "") + `<!--ATLAS_EXTRAS:${extrasJson}-->`;
         }
 
         // Build tagIds — include life area as a special "lifeAreaId:xxx" entry
@@ -82,13 +91,9 @@ export function registerTasksTools(server: McpServer) {
           priority: args.priority,
           leverageScore: args.leverageScore,
           estimateMin: args.estimateMin ?? null,
-          defaultFocusMin: args.estimateMin ? focusMin : null,
-          sessionCount: sessionCount ?? null,
-          accumulatedFocusMin: 0,
           tagIds: finalTagIds,
           scheduledFor: args.scheduledFor ?? null,
           dueDate: args.dueDate ?? null,
-          completedAt: null,
         };
 
         const doc = await createDocument(COLLECTIONS.TASKS, payload);
