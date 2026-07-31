@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express, { type Express } from "express";
 import cors from "cors";
+import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { registerAllTools, TOOL_COUNT } from "./tools/index.js";
@@ -78,7 +79,7 @@ app.get("/health", (_req, res) => {
 // Supports both modern Streamable HTTP (GET/POST on same endpoint) and legacy SSE.
 
 const streamableTransport = new StreamableHTTPServerTransport({
-  sessionIdGenerator: undefined, // Stateless mode works seamlessly across serverless & persistent servers
+  sessionIdGenerator: () => randomUUID(),
 });
 
 // Connect transport once
