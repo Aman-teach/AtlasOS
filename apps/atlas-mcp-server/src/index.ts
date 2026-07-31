@@ -50,6 +50,69 @@ app.use("/sse", (req, res, next) => {
   next();
 });
 
+// ─── OAuth Discovery (Gemini Spark requires this before connecting) ───────────
+// Gemini hits /.well-known/oauth-authorization-server on the server host first.
+// Without valid OAuth metadata, it shows "could not be reached" immediately.
+
+const BASE_URL = process.env.SERVER_BASE_URL ?? "https://atlasos-mcp-server.onrender.com";
+
+app.get("/.well-known/oauth-authorization-server", (_req, res) => {
+  res.json({
+    issuer: BASE_URL,
+    authorization_endpoint: `${BASE_URL}/oauth/authorize`,
+    token_endpoint: `${BASE_URL}/oauth/token`,
+    registration_endpoint: `${BASE_URL}/oauth/register`,
+    response_types_supported: ["code"],
+    grant_types_supported: ["authorization_code"],
+    code_challenge_methods_supported: ["S256"],
+    scopes_supported: ["mcp"],
+  });
+});
+
+app.get("/.well-known/openid-configuration", (_req, res) => {
+  res.json({
+    issuer: BASE_URL,
+    authorization_endpoint: `${BASE_URL}/oauth/authorize`,
+    token_endpoint: `${BASE_URL}/oauth/token`,
+    registration_endpoint: `${BASE_URL}/oauth/register`,
+    response_types_supported: ["code"],
+  });
+});
+
+// ─── Stub OAuth endpoints (no real auth, Gemini just needs them to exist) ─────
+app.post("/oauth/register", (_req, res) => {
+  // Dynamic Client Registration stub — Gemini registers itself here
+  res.json({
+    client_id: "gemini-spark-client",
+    client_secret: "not-required",
+    redirect_uris: [],
+    grant_types: ["authorization_code"],
+  });
+});
+
+app.get("/oauth/authorize", (req, res) => {
+  // Immediately redirect back with an authorization code (no real auth needed
+  // since the MCP tools don't hold private user data beyond our own Appwrite DB)
+  const redirectUri = req.query["redirect_uri"] as string;
+  const state = req.query["state"] as string;
+  if (!redirectUri) {
+    res.status(400).send("Missing redirect_uri");
+    return;
+  }
+  const separator = redirectUri.includes("?") ? "&" : "?";
+  res.redirect(`${redirectUri}${separator}code=atlas-auth-code&state=${state ?? ""}`);
+});
+
+app.post("/oauth/token", (_req, res) => {
+  // Issue a static bearer token — we don't enforce auth on MCP endpoints
+  res.json({
+    access_token: "atlas-mcp-open-access-token",
+    token_type: "Bearer",
+    expires_in: 86400,
+    scope: "mcp",
+  });
+});
+
 // ─── Root & Health check endpoints ────────────────────────────────────────────
 
 app.get("/", (_req, res) => {
