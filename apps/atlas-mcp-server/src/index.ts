@@ -79,9 +79,14 @@ app.get("/health", (_req, res) => {
 
 const transports = new Map<string, SSEServerTransport>();
 
-app.get("/sse", async (req, res) => {
+const handleSseConnection = async (req: express.Request, res: express.Response) => {
   console.log(`[MCP] New SSE connection from ${req.ip}`);
-  const transport = new SSEServerTransport("/messages", res);
+  // Use absolute HTTPS URL so Google Spark never fails relative URL resolution
+  const proto = req.headers["x-forwarded-proto"] ?? req.protocol;
+  const host = req.headers["x-forwarded-host"] ?? req.get("host");
+  const baseUrl = `${proto}://${host}`;
+  
+  const transport = new SSEServerTransport(`${baseUrl}/messages`, res);
   transports.set(transport.sessionId, transport);
 
   res.on("close", () => {
@@ -90,7 +95,10 @@ app.get("/sse", async (req, res) => {
   });
 
   await mcpServer.connect(transport);
-});
+};
+
+app.get("/sse", handleSseConnection);
+app.get("/mcp", handleSseConnection);
 
 app.post("/messages", async (req, res) => {
   // Route message to the correct SSE transport session
