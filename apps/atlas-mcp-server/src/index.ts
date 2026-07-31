@@ -2,7 +2,7 @@ import "dotenv/config";
 import express, { type Express } from "express";
 import cors from "cors";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
+import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { registerAllTools, TOOL_COUNT } from "./tools/index.js";
 import { registerResources } from "./resources/index.js";
 import { registerPrompts } from "./prompts/index.js";
@@ -74,44 +74,35 @@ app.get("/health", (_req, res) => {
   });
 });
 
-// ─── SSE transport (Google Spark connects here) ───────────────────────────────
-// Each client connection gets its own SSEServerTransport instance.
+// ─── Streamable HTTP / SSE transport (Google Spark connects here) ──────────────
+// Supports both modern Streamable HTTP (GET/POST on same endpoint) and legacy SSE.
 
-const transports = new Map<string, SSEServerTransport>();
+const streamableTransport = new StreamableHTTPServerTransport({
+  sessionIdGenerator: undefined, // Stateless mode works seamlessly across serverless & persistent servers
+});
 
-const handleSseConnection = async (req: express.Request, res: express.Response) => {
-  console.log(`[MCP] New SSE connection from ${req.ip}`);
-  // Use absolute HTTPS URL so Google Spark never fails relative URL resolution
-  const proto = req.headers["x-forwarded-proto"] ?? req.protocol;
-  const host = req.headers["x-forwarded-host"] ?? req.get("host");
-  const baseUrl = `${proto}://${host}`;
-  
-  const transport = new SSEServerTransport(`${baseUrl}/messages`, res);
-  transports.set(transport.sessionId, transport);
+// Connect transport once
+mcpServer.connect(streamableTransport).catch(err => {
+  console.error("[MCP] Error connecting transport:", err);
+});
 
-  res.on("close", () => {
-    console.log(`[MCP] SSE connection closed: ${transport.sessionId}`);
-    transports.delete(transport.sessionId);
-  });
-
-  await mcpServer.connect(transport);
+const handleMcpRequest = async (req: express.Request, res: express.Response) => {
+  console.log(`[MCP] ${req.method} ${req.url} from ${req.ip}`);
+  try {
+    await streamableTransport.handleRequest(req, res, req.body);
+  } catch (error) {
+    console.error(`[MCP] Error handling ${req.method} ${req.url}:`, error);
+    if (!res.headersSent) {
+      res.status(500).json({ error: "Internal MCP Server Error" });
+    }
+  }
 };
 
-app.get("/sse", handleSseConnection);
-app.get("/mcp", handleSseConnection);
-
-app.post("/messages", async (req, res) => {
-  // Route message to the correct SSE transport session
-  const sessionId = req.query["sessionId"] as string;
-  const transport = transports.get(sessionId);
-
-  if (!transport) {
-    res.status(404).json({ error: `No active SSE session: ${sessionId}` });
-    return;
-  }
-
-  await transport.handlePostMessage(req, res);
-});
+// Mount on all standard MCP endpoint paths for both GET (SSE stream) and POST (JSON-RPC)
+app.all("/sse", handleMcpRequest);
+app.all("/mcp", handleMcpRequest);
+app.all("/messages", handleMcpRequest);
+app.all("/api/mcp", handleMcpRequest);
 
 // ─── Start Server ─────────────────────────────────────────────────────────────
 
