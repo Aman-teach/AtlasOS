@@ -1,7 +1,6 @@
 import "dotenv/config";
 import express, { type Express } from "express";
 import cors from "cors";
-import { randomUUID } from "node:crypto";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { registerAllTools, TOOL_COUNT } from "./tools/index.js";
@@ -19,17 +18,21 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-// ─── Create Atlas MCP Server ──────────────────────────────────────────────────
+// ─── MCP Server Factory ───────────────────────────────────────────────────────
+// McpServer.connect() can only be called ONCE per instance.
+// In stateless mode, we create a fresh McpServer + transport per HTTP request.
+// This is the correct pattern from the MCP SDK docs for stateless servers.
 
-const mcpServer = new McpServer({
-  name: "AtlasOS-MCP-Server",
-  version: "1.0.0",
-});
-
-// Register all tools, resources, and prompts
-registerAllTools(mcpServer);
-registerResources(mcpServer);
-registerPrompts(mcpServer);
+function createMcpServer(): McpServer {
+  const server = new McpServer({
+    name: "AtlasOS-MCP-Server",
+    version: "1.0.0",
+  });
+  registerAllTools(server);
+  registerResources(server);
+  registerPrompts(server);
+  return server;
+}
 
 // ─── Express App ──────────────────────────────────────────────────────────────
 
@@ -138,18 +141,23 @@ app.get("/health", (_req, res) => {
   });
 });
 
-// ─── Stateless Streamable HTTP Transport (Google Spark connects here) ─────────
-// In stateless mode (sessionIdGenerator: undefined), a new transport is created
-// per request. This eliminates session ID requirements on GET /sse and works
-// seamlessly across all modern MCP clients (Gemini, Claude, Cursor, etc.).
+// ─── Stateless MCP request handler (Google Spark connects here) ───────────────
+// Each request gets a FRESH McpServer + StreamableHTTPServerTransport instance.
+// This is required because McpServer.connect() can only be called once per instance.
 
 const handleMcpRequest = async (req: express.Request, res: express.Response) => {
   console.log(`[MCP] ${req.method} ${req.url} from ${req.ip}`);
   try {
+    const server = createMcpServer();
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
     });
-    await mcpServer.connect(transport);
+    // Clean up when the request finishes
+    res.on("close", async () => {
+      await transport.close();
+      await server.close();
+    });
+    await server.connect(transport);
     await transport.handleRequest(req, res, req.body);
   } catch (error) {
     console.error(`[MCP] Error handling ${req.method} ${req.url}:`, error);
