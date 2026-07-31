@@ -75,22 +75,19 @@ app.get("/health", (_req, res) => {
   });
 });
 
-// ─── Streamable HTTP / SSE transport (Google Spark connects here) ──────────────
-// Supports both modern Streamable HTTP (GET/POST on same endpoint) and legacy SSE.
-
-const streamableTransport = new StreamableHTTPServerTransport({
-  sessionIdGenerator: () => randomUUID(),
-});
-
-// Connect transport once
-mcpServer.connect(streamableTransport).catch(err => {
-  console.error("[MCP] Error connecting transport:", err);
-});
+// ─── Stateless Streamable HTTP Transport (Google Spark connects here) ─────────
+// In stateless mode (sessionIdGenerator: undefined), a new transport is created
+// per request. This eliminates session ID requirements on GET /sse and works
+// seamlessly across all modern MCP clients (Gemini, Claude, Cursor, etc.).
 
 const handleMcpRequest = async (req: express.Request, res: express.Response) => {
   console.log(`[MCP] ${req.method} ${req.url} from ${req.ip}`);
   try {
-    await streamableTransport.handleRequest(req, res, req.body);
+    const transport = new StreamableHTTPServerTransport({
+      sessionIdGenerator: undefined,
+    });
+    await mcpServer.connect(transport);
+    await transport.handleRequest(req, res, req.body);
   } catch (error) {
     console.error(`[MCP] Error handling ${req.method} ${req.url}:`, error);
     if (!res.headersSent) {
