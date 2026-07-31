@@ -49,7 +49,11 @@ app.use("/sse", (req, res, next) => {
   next();
 });
 
-// ─── Health check endpoint ────────────────────────────────────────────────────
+// ─── Root & Health check endpoints ────────────────────────────────────────────
+
+app.get("/", (_req, res) => {
+  res.redirect("/health");
+});
 
 app.get("/health", (_req, res) => {
   res.json({
