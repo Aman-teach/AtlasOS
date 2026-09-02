@@ -914,28 +914,29 @@ export const addReview = async (r: Omit<Review, 'id' | 'createdAt'>): Promise<Re
   await setLocal('reviews', [localReview, ...cached]);
 
   if (!isLocalUser()) {
+    const payload = {
+        type: r.type,
+        date: r.date,
+        periodStart: r.periodStart,
+        periodEnd: r.periodEnd,
+        title: r.title || '',
+        atlasRecap: r.atlasRecap || '',
+        journalContent: r.journalContent || '',
+        aiAnalysis: r.aiAnalysis || '',
+        status: r.status || 'approved',
+        mood: r.mood || 3,
+        draftLessonsJson: r.draftLessons?.length ? JSON.stringify(r.draftLessons) : null,
+        draftTasksJson: r.draftTasks?.length ? JSON.stringify(r.draftTasks) : null,
+    };
     try {
-      const doc = await databases.createDocument(DATABASE_ID, 'reviews', localId, {
-          type: r.type,
-          date: r.date,
-          periodStart: r.periodStart,
-          periodEnd: r.periodEnd,
-          title: r.title || '',
-          atlasRecap: r.atlasRecap || '',
-          journalContent: r.journalContent || '',
-          aiAnalysis: r.aiAnalysis || '',
-          status: r.status || 'approved',
-          mood: r.mood || 3,
-          // BUG 9 FIX: serialize draftLessons and draftTasks
-          draftLessonsJson: r.draftLessons?.length ? JSON.stringify(r.draftLessons) : null,
-          draftTasksJson: r.draftTasks?.length ? JSON.stringify(r.draftTasks) : null,
-      }, getUserPerms());
+      const doc = await databases.createDocument(DATABASE_ID, 'reviews', localId, payload, getUserPerms());
       const cloudReview: Review = { ...localReview, id: doc.$id, createdAt: doc.$createdAt };
       const all = await getLocal<Review[]>('reviews', []);
       await setLocal('reviews', all.map(rev => rev.id === localId ? cloudReview : rev));
       return cloudReview;
     } catch (e) {
       console.warn('Review saved locally, will sync to cloud when online:', e);
+      await enqueueOperation({ action: 'CREATE', collectionId: 'reviews', documentId: localId, payload });
     }
   }
 
@@ -968,13 +969,24 @@ export const updateReview = async (id: string, updates: Partial<Review>): Promis
         await databases.updateDocument(DATABASE_ID, 'reviews', id, payload);
       } catch (e) {
         console.warn('Review update saved locally, will sync to cloud when online:', e);
+        await enqueueOperation({ action: 'UPDATE', collectionId: 'reviews', documentId: id, payload });
       }
     }
   }
 };
 
 export const deleteReview = async (id: string): Promise<void> => {
-  await databases.deleteDocument(DATABASE_ID, 'reviews', id);
+  const cached = await getLocal<Review[]>('reviews', []);
+  await setLocal('reviews', cached.filter(r => r.id !== id));
+
+  if (!isLocalUser()) {
+    try {
+      await databases.deleteDocument(DATABASE_ID, 'reviews', id);
+    } catch (e) {
+      console.warn('Failed to delete review from cloud:', e);
+      await enqueueOperation({ action: 'DELETE', collectionId: 'reviews', documentId: id });
+    }
+  }
 };
 
 export const getDailyPlan = async () => null;
